@@ -1,0 +1,435 @@
+import { LivePlayer } from "../world/Entities.js";
+import { World } from "../world/World.js";
+import { registerInventoryCommands } from "./InventoryCommands.js";
+import { PlayerPersistence } from "../db/PlayerPersistence.js";
+import { registerShopCommands } from "./ShopCommands.js";
+import { CombatManager } from "../combat/CombatManager.js";
+import { registerContainerCommands } from "./ContainerCommands.js";
+import { registerDoorCommands } from "./DoorCommands.js";
+import { QuestTracker, registerQuestCommands } from "./QuestCommands.js";
+import { registerCraftingCommands } from "./CraftingCommands.js";
+import { registerHousingCommands } from "./HousingCommands.js";
+import { db } from "../db/index.js";
+import { playerHouses } from "../db/schema.js";
+import { eq } from "drizzle-orm";
+import { ItemStats } from "../world/ItemStats.js";
+import { registerMapCommands } from "./MapCommands.js";
+import { registerSkillCommands } from "./SkillCommands.js";
+
+export type CommandHandler = (
+  player: LivePlayer,
+  args: string,
+  world: World,
+) => void | Promise<void>;
+export interface CommandMeta {
+  name: string;
+  aliases: string[];
+  category: string;
+  builderOnly: boolean;
+}
+export class CommandRegistry {
+  private commands: Map<string, CommandHandler> = new Map();
+  private registryMeta: CommandMeta[] = [];
+
+  constructor() {
+    this.registerDefaults();
+    registerInventoryCommands(this);
+    registerSkillCommands(this);
+    registerShopCommands(this);
+    registerContainerCommands(this);
+    registerDoorCommands(this);
+    registerQuestCommands(this);
+    registerCraftingCommands(this);
+    registerHousingCommands(this);
+    registerMapCommands(this);
+  }
+
+  public register(
+    name: string,
+    handler: CommandHandler,
+    aliases: string[] = [],
+    options: { category?: string; builderOnly?: boolean } = {},
+  ): void {
+    const primary = name.toLowerCase();
+    this.commands.set(primary, handler);
+    for (const alias of aliases) {
+      this.commands.set(alias.toLowerCase(), handler);
+    }
+
+    // Track primary command metadata once for dynamic `help`
+    if (!this.registryMeta.some((m) => m.name === primary)) {
+      this.registryMeta.push({
+        name: primary,
+        aliases: aliases.map((a) => a.toLowerCase()),
+        category: options.category ?? "General",
+        builderOnly: options.builderOnly ?? false,
+      });
+    }
+  }
+
+  public async execute(
+    player: LivePlayer,
+    rawInput: string,
+    world: World,
+  ): Promise<void> {
+    const trimmed = rawInput.trim();
+    if (!trimmed) return;
+
+    const spaceIdx = trimmed.indexOf(" ");
+    const verb = (
+      spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)
+    ).toLowerCase();
+    const args = spaceIdx === -1 ? "" : trimmed.slice(spaceIdx + 1).trim();
+
+    const handler = this.commands.get(verb);
+    if (!handler) {
+      player.session.sendLine("Huh? Type 'help' for a list of commands.");
+      return;
+    }
+
+    await handler(player, args, world);
+  }
+
+  private registerDefaults(): void {
+    this.register(
+      "look",
+      (player, _args, world) => this.handleLook(player, world),
+      ["l"],
+    );
+    this.register("north", (p, _, w) => this.handleMove(p, "north", w), ["n"]);
+    this.register("south", (p, _, w) => this.handleMove(p, "south", w), ["s"]);
+    this.register("east", (p, _, w) => this.handleMove(p, "east", w), ["e"]);
+    this.register("west", (p, _, w) => this.handleMove(p, "west", w), ["w"]);
+    this.register("up", (p, _, w) => this.handleMove(p, "up", w), ["u"]);
+    this.register("down", (p, _, w) => this.handleMove(p, "down", w), ["d"]);
+
+    this.register(
+      "say",
+      (player, args, world) => {
+        if (!args) {
+          player.session.sendLine("Say what?");
+          return;
+        }
+        const room = world.rooms.get(player.roomId);
+        if (!room) return;
+        player.session.sendLine(`{CYou say, '${args}'{x`);
+        room.broadcast(
+          `{C${player.name} says, '${args}'{x`,
+          player.characterId,
+        );
+      },
+      ["'"],
+    );
+
+    this.register("who", (player, _args, world) => {
+      player.session.sendLine("\r\n{Y=== Players Online ==={x");
+      for (const p of world.players.values()) {
+        player.session.sendLine(`  [{G${p.level}{x] ${p.name}`);
+      }
+      player.session.sendLine(`Total online: ${world.players.size}\r\n`);
+    });
+
+    this.register(
+      "help",
+      (player) => {
+        const isStaff = player.role === "BUILDER" || player.role === "ADMIN";
+        const grouped = new Map<string, CommandMeta[]>();
+
+        for (const meta of this.registryMeta) {
+          if (meta.builderOnly && !isStaff) continue;
+          const list = grouped.get(meta.category) ?? [];
+          list.push(meta);
+          grouped.set(meta.category, list);
+        }
+
+        const cmdColWidth = 15;
+        const aliasColWidth = 22;
+        const cmdCols = Math.max(
+          3,
+          Math.floor((player.session.terminalWidth - 4) / cmdColWidth),
+        );
+        const aliasCols = Math.max(
+          2,
+          Math.floor((player.session.terminalWidth - 4) / aliasColWidth),
+        );
+
+        player.session.sendLine("\r\n{Y=== Available Commands ==={x");
+        player.session.sendLine(
+          "  {WWhite{x = Command   {cCyan{x = Alias {D(Command){x",
+        );
+
+        for (const [category, metas] of grouped.entries()) {
+          const sorted = [...metas].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          );
+          const primaryNames = sorted.map((m) => m.name);
+          const aliasPairs = sorted
+            .flatMap((m) =>
+              m.aliases.map((alias) => ({ alias, target: m.name })),
+            )
+            .sort((a, b) => a.alias.localeCompare(b.alias));
+
+          player.session.sendLine(`\r\n  {Y[ ${category} ]{x`);
+
+          for (let i = 0; i < primaryNames.length; i += cmdCols) {
+            const row = primaryNames
+              .slice(i, i + cmdCols)
+              .map((name) => `{W${name.padEnd(cmdColWidth)}{x`)
+              .join("");
+            player.session.sendLine(`    ${row.trimEnd()}`);
+          }
+
+          if (aliasPairs.length > 0) {
+            player.session.sendLine(`    {D--- Aliases ---{x`);
+            for (let i = 0; i < aliasPairs.length; i += aliasCols) {
+              const row = aliasPairs
+                .slice(i, i + aliasCols)
+                .map(({ alias, target }) => {
+                  const plain = `${alias} (${target})`;
+                  const pad = " ".repeat(
+                    Math.max(1, aliasColWidth - plain.length),
+                  );
+                  return `{c${alias}{x {D(${target}){x${pad}`;
+                })
+                .join("");
+              player.session.sendLine(`    ${row.trimEnd()}`);
+            }
+          }
+        }
+        player.session.sendLine("");
+      },
+      ["?", "commands"],
+      { category: "General" },
+    );
+
+    this.register(
+      "kill",
+      (player, args, world) => {
+        if (!args) {
+          player.session.sendLine("Kill whom?");
+          return;
+        }
+        const room = world.rooms.get(player.roomId);
+        if (!room) return;
+        if (room.flags.includes("SAFE")) {
+          player.session.sendLine(
+            "{YFighting is forbidden in this peaceful sanctuary.{x",
+          );
+          return;
+        }
+
+        const keyword = args.toLowerCase();
+        const target = Array.from(room.mobs.values()).find((m) =>
+          m.keywords
+            .toLowerCase()
+            .split(/\s+/)
+            .some((k) => k.startsWith(keyword)),
+        );
+
+        if (!target) {
+          player.session.sendLine("They aren't here.");
+          return;
+        }
+
+        player.targetId = target.instanceId;
+        if (!target.targetId) target.targetId = String(player.characterId);
+        player.session.sendLine(
+          `{RYou engage ${target.shortDesc} in combat!{x`,
+        );
+      },
+      ["k", "attack"],
+    );
+
+    this.register("bash", (player, args, world) => {
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
+
+      const target = player.targetId
+        ? room.mobs.get(player.targetId)
+        : Array.from(room.mobs.values()).find(
+            (m) =>
+              args && m.keywords.toLowerCase().includes(args.toLowerCase()),
+          );
+
+      if (!target) {
+        player.session.sendLine("Bash whom?");
+        return;
+      }
+      if (room.flags.includes("SAFE")) {
+        player.session.sendLine("{YFighting is forbidden here.{x");
+        return;
+      }
+
+      player.targetId = target.instanceId;
+      if (!target.targetId) target.targetId = String(player.characterId);
+
+      const dmg = Math.max(2, Math.floor(player.stats.str * 0.75));
+      target.hp -= dmg;
+      player.waitTicks = 8; // 2-second wait-state cooldown (8 ticks @ 250ms)
+
+      player.session.sendLine(
+        `{YYou slam into ${target.shortDesc} with a heavy bash for ${dmg} damage!{x`,
+      );
+      room.broadcast(
+        `${player.name} slams into ${target.shortDesc}!`,
+        player.characterId,
+      );
+    });
+
+    this.register(
+      "score",
+      (player) => {
+        const bonuses = ItemStats.getBonuses(player);
+        const effMaxHp = ItemStats.getEffectiveMaxHp(player);
+        const effMaxMana = ItemStats.getEffectiveMaxMana(player);
+        const ac = CombatManager.getPlayerArmorClass(player);
+        const affectsList =
+          bonuses.activeAffects.size > 0
+            ? Array.from(bonuses.activeAffects).join(", ")
+            : "None";
+
+        player.session.sendLine(
+          `\r\n{Y=== ${player.name} - Level ${player.level} ${player.characterClass} ==={x`,
+        );
+        player.session.sendLine(
+          `  HP:   {G${player.hp}/${effMaxHp}{x   Mana: {C${player.mana}/${effMaxMana}{x   Moves: {Y${player.moves}/${player.maxMoves}{x`,
+        );
+        player.session.sendLine(
+          `  STR: ${player.stats.str}(+${bonuses.str})  DEX: ${player.stats.dex}(+${bonuses.dex})  CON: ${player.stats.con}(+${bonuses.con})  INT: ${player.stats.int}(+${bonuses.int})  WIS: ${player.stats.wis}(+${bonuses.wis})`,
+        );
+        player.session.sendLine(
+          `  Hitroll: {G+${bonuses.hitroll}{x   Damroll: {R+${bonuses.damroll}{x   Armor Class: {C${ac}{x`,
+        );
+        player.session.sendLine(
+          `  EXP: {Y${player.exp}{x / ${player.level * 100}   Gold: {Y${player.gold}{x`,
+        );
+        player.session.sendLine(`  Affects: {M${affectsList}{x\r\n`);
+      },
+      ["sc"],
+    );
+    this.register("quit", async (player, _args, world) => {
+      const room = world.rooms.get(player.roomId);
+      room?.players.delete(player.characterId);
+      room?.broadcast(`${player.name} has left the realm.`, player.characterId);
+      world.players.delete(player.characterId);
+
+      await PlayerPersistence.savePlayer(player);
+
+      player.session.sendLine(
+        "{YGoodbye, adventurer. Your progress has been saved.{x",
+      );
+      player.session.disconnect();
+    });
+    this.register("rest", (player, _args, world) => {
+      if (player.targetId) {
+        player.session.sendLine("You cannot rest while fighting!");
+        return;
+      }
+      player.flags["position"] = "RESTING";
+      player.session.sendLine("{GYou sit down and rest your weary bones.{x");
+      world.rooms
+        .get(player.roomId)
+        ?.broadcast(`${player.name} sits down and rests.`, player.characterId);
+    });
+
+    this.register(
+      "stand",
+      (player, _args, world) => {
+        if (player.flags["position"] !== "RESTING") {
+          player.session.sendLine("You are already standing.");
+          return;
+        }
+        delete player.flags["position"];
+        player.session.sendLine("You stand up.");
+        world.rooms
+          .get(player.roomId)
+          ?.broadcast(`${player.name} stands up.`, player.characterId);
+      },
+      ["wake"],
+    );
+  }
+
+  public handleLook(player: LivePlayer, world: World): void {
+    const room = world.rooms.get(player.roomId);
+    if (!room) {
+      player.session.sendLine("{RYou are floating in an empty void.{x");
+      return;
+    }
+
+    const exitNames = Object.entries(room.exits).map(([dir, ex]) =>
+      ex.doorFlags?.includes("CLOSED") ? `[${dir}]` : dir,
+    );
+    const exitsText = exitNames.length > 0 ? exitNames.join(" ") : "none";
+
+    player.session.sendLine(`\r\n${room.title}`);
+    player.session.sendLine(`  ${room.description}`);
+    player.session.sendLine(`{G[Exits: ${exitsText}]{x`);
+
+    for (const item of room.items) {
+      player.session.sendLine(`  {y${item.longDesc}{x`);
+    }
+    for (const mob of room.mobs.values()) {
+      player.session.sendLine(`  {R${mob.longDesc}{x`);
+    }
+    for (const other of room.players.values()) {
+      if (other.characterId !== player.characterId) {
+        player.session.sendLine(`  {W${other.name} is standing here.{x`);
+      }
+    }
+  }
+
+  private async handleMove(
+    player: LivePlayer,
+    direction: string,
+    world: World,
+  ): Promise<void> {
+    const currentRoom = world.rooms.get(player.roomId);
+    if (!currentRoom) return;
+    if (player.targetId) return; // Cannot move while in combat
+    if (player.flags["position"] === "RESTING") {
+      player.session.sendLine("You must stand up first.");
+      return;
+    }
+    const exit = currentRoom.exits[direction];
+    if (!exit) {
+      player.session.sendLine("Alas, you cannot go that way.");
+      return;
+    }
+    if (exit.doorFlags?.includes("CLOSED")) {
+      player.session.sendLine(`The door to the ${direction} is closed.`);
+      return;
+    }
+    const nextRoom = world.rooms.get(exit.targetRoomId);
+    if (!nextRoom) {
+      player.session.sendLine("{RThat path leads nowhere.{x");
+      return;
+    }
+    const [house] = await db
+      .select()
+      .from(playerHouses)
+      .where(eq(playerHouses.roomId, nextRoom.id));
+    if (
+      house &&
+      house.ownerCharacterId !== player.characterId &&
+      !house.guests.includes(player.name) &&
+      player.role === "PLAYER"
+    ) {
+      player.session.sendLine(
+        "{RThat is a private residence and you are not on the guest list.{x",
+      );
+      return;
+    }
+    currentRoom.players.delete(player.characterId);
+    currentRoom.broadcast(
+      `${player.name} leaves ${direction}.`,
+      player.characterId,
+    );
+
+    player.roomId = nextRoom.id;
+    nextRoom.players.set(player.characterId, player);
+    nextRoom.broadcast(`${player.name} has arrived.`, player.characterId);
+
+    this.handleLook(player, world);
+    QuestTracker.onRoomEntered(player, nextRoom.id, world);
+  }
+}

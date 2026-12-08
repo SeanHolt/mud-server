@@ -1,0 +1,114 @@
+import { CommandRegistry } from "../commands/CommandRegistry.js";
+import { LivePlayer } from "../world/Entities.js";
+import { World } from "../world/World.js";
+import { CombatManager } from "../combat/CombatManager.js";
+import { PlayerPersistence } from "../db/PlayerPersistence.js";
+import { RegenManager } from "./RegenManager.js";
+import { NpcAiManager } from "./NpcAiManager.js";
+import { ItemStats } from "../world/ItemStats.js";
+
+export class GameEngine {
+  private tickCount = 0;
+  private interval?: NodeJS.Timeout;
+
+  constructor(
+    public readonly world: World,
+    public readonly commands: CommandRegistry,
+  ) {}
+
+  public start(tickMs = 250): void {
+    this.interval = setInterval(() => {
+      void this.pulse();
+    }, tickMs);
+    console.log(`[Engine] Pulse loop running at ${tickMs}ms per tick.`);
+  }
+
+  public stop(): void {
+    if (this.interval) clearInterval(this.interval);
+  }
+
+  public addPlayerToWorld(player: LivePlayer): void {
+    const startRoom =
+      this.world.rooms.get(player.roomId) ?? this.world.rooms.get(1);
+    if (startRoom) {
+      player.roomId = startRoom.id;
+      startRoom.players.set(player.characterId, player);
+      startRoom.broadcast(
+        `${player.name} appears in a flash of light.`,
+        player.characterId,
+      );
+    }
+    this.world.players.set(player.characterId, player);
+    this.commands.handleLook(player, this.world);
+    this.sendPrompt(player);
+  }
+
+  public sendPrompt(player: LivePlayer): void {
+    const effMaxHp = ItemStats.getEffectiveMaxHp(player);
+    const effMaxMana = ItemStats.getEffectiveMaxMana(player);
+    player.session.send(
+      `\r\n<{G${player.hp}/${effMaxHp}hp {C${player.mana}/${effMaxMana}m {Y${player.moves}/${player.maxMoves}mv{x> `,
+    );
+  }
+
+  private async pulse(): Promise<void> {
+    this.tickCount++;
+
+    // Drain up to 1 command per player per pulse
+    for (const player of this.world.players.values()) {
+      if (player.waitTicks > 0) {
+        player.waitTicks--;
+        continue;
+      }
+
+      const nextCmd = player.session.commandQueue.shift();
+      if (nextCmd) {
+        await this.commands.execute(player, nextCmd, this.world);
+        if (this.world.players.has(player.characterId)) {
+          this.sendPrompt(player);
+        }
+      }
+    }
+
+    // Combat round every 2 seconds (8 ticks @ 250ms)
+    if (this.tickCount % 8 === 0) {
+      CombatManager.processCombatRound(this.world, (p) => this.sendPrompt(p));
+    }
+    // NPC AI behavior every 3 seconds (12 ticks @ 250ms)
+    if (this.tickCount % 12 === 0) {
+      NpcAiManager.processAiTick(this.world, (p) => this.sendPrompt(p));
+    }
+
+    // Vital regeneration every 10 seconds (40 ticks @ 250ms)
+    if (this.tickCount % 40 === 0) {
+      RegenManager.processRegenTick(this.world, (p) => this.sendPrompt(p));
+    }
+    // Decay expired corpses/ground items every 15 seconds (60 ticks @ 250ms)
+    if (this.tickCount % 60 === 0) {
+      const now = Date.now();
+      for (const room of this.world.rooms.values()) {
+        room.items = room.items.filter((item) => {
+          if (item.expiresAt && item.expiresAt <= now) {
+            room.broadcast(`\r\n{D${item.shortDesc} crumbles into dust.{x`);
+            for (const p of room.players.values()) {
+              this.sendPrompt(p);
+            }
+            return false;
+          }
+          return true;
+        });
+      }
+    }
+
+    // Zone respawn check every 60 seconds (240 ticks @ 250ms)
+    if (this.tickCount % 240 === 0) {
+      this.world.resetWorld();
+    }
+    // Autosave all connected players every 2 minutes (480 ticks @ 250ms)
+    if (this.tickCount % 480 === 0) {
+      for (const player of this.world.players.values()) {
+        void PlayerPersistence.savePlayer(player);
+      }
+    }
+  }
+}

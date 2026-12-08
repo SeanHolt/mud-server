@@ -1,0 +1,252 @@
+import { eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import {
+  accounts,
+  characters,
+  itemInstances,
+  itemTemplates,
+} from "../db/schema.js";
+import { ClientSession } from "../network/ClientSession.js";
+import { ConnectionState, SessionRouter } from "./ConnectionState.js";
+import { LiveItem, LivePlayer } from "../world/Entities.js";
+import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
+
+type AccountRow = typeof accounts.$inferSelect;
+type CharacterRow = typeof characters.$inferSelect;
+
+export class CharacterSelectState implements ConnectionState {
+  private chars: CharacterRow[] = [];
+
+  constructor(
+    private router: SessionRouter,
+    private account: AccountRow,
+  ) {}
+
+  public async enter(session: ClientSession): Promise<void> {
+    this.chars = await db
+      .select()
+      .from(characters)
+      .where(eq(characters.accountId, this.account.id));
+    session.sendLine("\r\n{Y--- Your Characters ---{x");
+    this.chars.forEach((c, idx) => {
+      session.sendLine(`  [{G${idx + 1}{x] ${c.name} (Level ${c.level})`);
+    });
+    session.sendLine("  [{CN{x] Create a new character");
+    session.send("Select an option: ");
+  }
+
+  public async handleInput(
+    session: ClientSession,
+    input: string,
+  ): Promise<void> {
+    const choice = input.trim().toLowerCase();
+    if (!choice) {
+      session.send("Select an option: ");
+      return;
+    }
+    if (choice === "n") {
+      this.router.setState(
+        session,
+        new CharacterCreateNameState(this.router, this.account),
+      );
+      return;
+    }
+
+    const index = Number.parseInt(choice, 10) - 1;
+    const selected = this.chars[index];
+    if (!selected) {
+      session.send("Invalid choice. Select a number or [N]: ");
+      return;
+    }
+
+    await this.spawnPlayer(session, selected);
+  }
+
+  private async spawnPlayer(
+    session: ClientSession,
+    charRow: CharacterRow,
+  ): Promise<void> {
+    const ownedRows = await db
+      .select({ instance: itemInstances, template: itemTemplates })
+      .from(itemInstances)
+      .innerJoin(itemTemplates, eq(itemInstances.templateId, itemTemplates.id))
+      .where(eq(itemInstances.ownerCharacterId, charRow.id));
+
+    const inventory: LiveItem[] = [];
+    const equipment: Record<string, LiveItem> = {};
+
+    for (const { instance, template } of ownedRows) {
+      const liveItem: LiveItem = {
+        instanceId: instance.id,
+        templateId: template.id,
+        keywords: template.keywords,
+        shortDesc: instance.customName ?? template.shortDesc,
+        longDesc: template.longDesc,
+        itemType: template.itemType,
+        wearSlot: template.wearSlot,
+        properties: { ...template.properties, ...instance.overrides },
+      };
+      if (instance.equippedSlot) {
+        equipment[instance.equippedSlot] = liveItem;
+      } else {
+        inventory.push(liveItem);
+      }
+    }
+
+    const player: LivePlayer = {
+      characterId: charRow.id,
+      accountId: this.account.id,
+      role: this.account.role,
+      session,
+      name: charRow.name,
+      level: charRow.level,
+      exp: charRow.exp,
+      gold: charRow.gold,
+      hp: charRow.hp,
+      maxHp: charRow.maxHp,
+      mana: charRow.mana,
+      maxMana: charRow.maxMana,
+      moves: charRow.moves,
+      maxMoves: charRow.maxMoves,
+      stats: charRow.stats,
+      roomId: charRow.roomId,
+      flags: charRow.flags,
+      inventory,
+      equipment,
+      waitTicks: 0,
+      characterClass: charRow.characterClass,
+    };
+
+    session.characterId = player.characterId;
+    this.router.setState(session, new PlayingState(player));
+    this.router.onEnterWorld(player);
+  }
+}
+
+class CharacterCreateNameState implements ConnectionState {
+  constructor(
+    private router: SessionRouter,
+    private account: AccountRow,
+  ) {}
+
+  public enter(session: ClientSession): void {
+    session.send("Enter your new character name (3-16 letters): ");
+  }
+
+  public async handleInput(
+    session: ClientSession,
+    input: string,
+  ): Promise<void> {
+    const raw = input.trim();
+    if (!/^[a-zA-Z]{3,16}$/.test(raw)) {
+      session.sendLine("{RName must be 3-16 letters only.{x");
+      session.send("Enter your new character name: ");
+      return;
+    }
+
+    const formattedName =
+      raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+    const [existing] = await db
+      .select()
+      .from(characters)
+      .where(eq(characters.name, formattedName));
+    if (existing) {
+      session.sendLine("{RThat character name is already taken.{x");
+      session.send("Choose another name: ");
+      return;
+    }
+
+    await db.insert(characters).values({
+      accountId: this.account.id,
+      name: formattedName,
+      stats: { str: 14, dex: 13, con: 14, int: 10, wis: 10 },
+      roomId: 1,
+    });
+
+    session.sendLine(`{GCharacter ${formattedName} created!{x`);
+    this.router.setState(
+      session,
+      new CharacterCreateClassState(this.router, this.account, formattedName),
+    );
+  }
+}
+class CharacterCreateClassState implements ConnectionState {
+  constructor(
+    private router: SessionRouter,
+    private account: AccountRow,
+    private charName: string,
+  ) {}
+
+  public enter(session: ClientSession): void {
+    session.sendLine("\r\n{YChoose your class:{x");
+    session.sendLine(
+      "  [{GW{x] Warrior  - High HP and brutal melee strikes (Bash, Cleave)",
+    );
+    session.sendLine(
+      "  [{CM{x] Mage     - Devastating arcane spells (Magic Missile, Fireball)",
+    );
+    session.sendLine(
+      "  [{YC{x] Cleric   - Divine healing and radiant smites (Heal, Smite)",
+    );
+    session.sendLine(
+      "  [{MR{x] Rogue    - High dexterity and lethal openers (Backstab)",
+    );
+    session.send("Select class [W/M/C/R]: ");
+  }
+
+  public async handleInput(
+    session: ClientSession,
+    input: string,
+  ): Promise<void> {
+    const map: Record<string, CharacterClass> = {
+      w: "WARRIOR",
+      warrior: "WARRIOR",
+      m: "MAGE",
+      mage: "MAGE",
+      c: "CLERIC",
+      cleric: "CLERIC",
+      r: "ROGUE",
+      rogue: "ROGUE",
+    };
+    const chosen = map[input.trim().toLowerCase()];
+    if (!chosen) {
+      session.send(
+        "Invalid choice. Select [W]arrior, [M]age, [C]leric, or [R]ogue: ",
+      );
+      return;
+    }
+
+    const cfg = CLASS_CONFIG[chosen];
+    await db.insert(characters).values({
+      accountId: this.account.id,
+      name: this.charName,
+      characterClass: chosen,
+      hp: cfg.baseHp,
+      maxHp: cfg.baseHp,
+      mana: cfg.baseMana,
+      maxMana: cfg.baseMana,
+      stats: cfg.stats,
+      roomId: 1,
+    });
+
+    session.sendLine(`{G${this.charName} the ${cfg.label} has been created!{x`);
+    this.router.setState(
+      session,
+      new CharacterSelectState(this.router, this.account),
+    );
+  }
+}
+
+export class PlayingState implements ConnectionState {
+  constructor(public readonly player: LivePlayer) {}
+
+  public enter(session: ClientSession): void {
+    session.sendLine(
+      `\r\n{GEntering the realm as ${this.player.name}...{x\r\n`,
+    );
+  }
+
+  public handleInput(_session: ClientSession, _input: string): void {
+    // Active gameplay commands are drained from session.commandQueue by the Pulse Loop
+  }
+}

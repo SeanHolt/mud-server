@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TypeScript MUD - Web Terminal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e14; color: #d0d7de; font-family: 'Consolas', 'Courier New', monospace;
+      height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    header {
+      background: #141923; border-bottom: 1px solid #263042; padding: 8px 16px;
+      display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+    }
+    #status-badge { padding: 2px 8px; border-radius: 4px; background: #3b1d1d; color: #ff7b72; }
+    #status-badge.connected { background: #163322; color: #56d364; }
+    #terminal {
+      flex: 1; padding: 14px 18px; overflow-y: auto; white-space: pre-wrap;
+      word-break: break-word; font-size: 15px; line-height: 1.45;
+    }
+    #hud {
+      background: #141923; border-top: 1px solid #263042; padding: 8px 16px;
+      display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+    }
+    .vital { flex: 1; min-width: 140px; }
+    .vital-label { font-size: 12px; margin-bottom: 3px; display: flex; justify-content: space-between; }
+    .bar-bg { background: #1f2633; height: 10px; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.2s ease; }
+    #hp-fill { background: #3fb950; }
+    #mana-fill { background: #58a6ff; }
+    #mv-fill { background: #d29922; }
+    #input-row {
+      display: flex; background: #0d1117; border-top: 1px solid #263042; padding: 8px 12px; gap: 8px;
+    }
+    #cmd-input {
+      flex: 1; background: #161b22; border: 1px solid #30363d; color: #f0f6fc;
+      padding: 8px 12px; font-family: inherit; font-size: 15px; border-radius: 4px; outline: none;
+    }
+    #cmd-input:focus { border-color: #58a6ff; }
+    button {
+      background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 12px;
+      font-family: inherit; cursor: pointer; border-radius: 4px;
+    }
+    button:hover { background: #30363d; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>REALM OF TYPESCRIPT</strong> &mdash; Web Terminal</div>
+    <div>
+      <span id="status-badge">Disconnected</span>
+      <button id="reconnect-btn" style="margin-left:8px;">Reconnect</button>
+    </div>
+  </header>
+  <div id="terminal"></div>
+  <div id="hud">
+    <div class="vital">
+      <div class="vital-label"><span>HP</span><span id="hp-text">--/--</span></div>
+      <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
+    </div>
+    <div class="vital">
+      <div class="vital-label"><span>MANA</span><span id="mana-text">--/--</span></div>
+      <div class="bar-bg"><div id="mana-fill" class="bar-fill"></div></div>
+    </div>
+    <div class="vital">
+      <div class="vital-label"><span>MOVES</span><span id="mv-text">--/--</span></div>
+      <div class="bar-bg"><div id="mv-fill" class="bar-fill"></div></div>
+    </div>
+    <div>
+      <button onclick="sendQuick('look')">Look</button>
+      <button onclick="sendQuick('map')">Map</button>
+      <button onclick="sendQuick('north')">N</button>
+      <button onclick="sendQuick('south')">S</button>
+      <button onclick="sendQuick('east')">E</button>
+      <button onclick="sendQuick('west')">W</button>
+    </div>
+  </div>
+  <form id="input-row">
+    <input id="cmd-input" type="text" placeholder="Enter command..." autocomplete="off" autofocus />
+    <button type="submit">Send</button>
+  </form>
+  <script src="/config.js"></script>
+  <script>
+    const terminal = document.getElementById('terminal');
+    const input = document.getElementById('cmd-input');
+    const badge = document.getElementById('status-badge');
+    const history = [];
+    let historyIdx = -1;
+    let ws;
+
+    const ANSI_COLORS = {
+      30: '#484f58', 31: '#da3633', 32: '#2ea043', 33: '#bb8009',
+      34: '#388bfd', 35: '#a371f7', 36: '#39c5cf', 37: '#b1bac4',
+      90: '#6e7681', 91: '#ff7b72', 92: '#56d364', 93: '#e3b341',
+      94: '#79c0ff', 95: '#d2a8ff', 96: '#56d4dd', 97: '#ffffff',
+    };
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function ansiToHtml(raw) {
+      const parts = raw.split(/(\x1b\[[0-9;]*m)/g);
+      let html = '';
+      let openSpan = false;
+
+      for (const part of parts) {
+        const match = /^\x1b\[([0-9;]*)m$/.exec(part);
+        if (!match) {
+          html += escapeHtml(part);
+          continue;
+        }
+        const codes = match[1].split(';').map(Number);
+        if (codes.includes(0) || match[1] === '') {
+          if (openSpan) { html += '</span>'; openSpan = false; }
+          continue;
+        }
+        const isBold = codes.includes(1);
+        const fg = codes.find((c) => (c >= 30 && c <= 37) || (c >= 90 && c <= 97));
+        if (fg) {
+          if (openSpan) html += '</span>';
+          const colorCode = isBold && fg >= 30 && fg <= 37 ? fg + 60 : fg;
+          html += `<span style="color:${ANSI_COLORS[colorCode] || '#d0d7de'}">`;
+          openSpan = true;
+        }
+      }
+      if (openSpan) html += '</span>';
+      return html;
+    }
+
+    function updateVitalsFromPrompt(plainText) {
+      const m = /<(\d+)\/(\d+)hp\s+(\d+)\/(\d+)m\s+(\d+)\/(\d+)mv>/.exec(plainText);
+      if (!m) return;
+      const [, hp, maxHp, mana, maxMana, mv, maxMv] = m.map(Number);
+      document.getElementById('hp-text').textContent = `${hp}/${maxHp}`;
+      document.getElementById('mana-text').textContent = `${mana}/${maxMana}`;
+      document.getElementById('mv-text').textContent = `${mv}/${maxMv}`;
+      document.getElementById('hp-fill').style.width = `${Math.min(100, (hp / Math.max(1, maxHp)) * 100)}%`;
+      document.getElementById('mana-fill').style.width = `${Math.min(100, (mana / Math.max(1, maxMana)) * 100)}%`;
+      document.getElementById('mv-fill').style.width = `${Math.min(100, (mv / Math.max(1, maxMv)) * 100)}%`;
+    }
+
+    function appendOutput(text) {
+      const plain = text.replace(/\x1b\[[0-9;]*m/g, '');
+      updateVitalsFromPrompt(plain);
+      const span = document.createElement('span');
+      span.innerHTML = ansiToHtml(text);
+      terminal.appendChild(span);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function sendCommand(cmd) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(cmd + '\r\n');
+      appendOutput(`\x1b[1;30m> ${cmd}\x1b[0m\r\n`);
+      if (cmd.trim()) {
+        history.unshift(cmd);
+        if (history.length > 50) history.pop();
+      }
+      historyIdx = -1;
+    }
+
+    window.sendQuick = (cmd) => { sendCommand(cmd); input.focus(); };
+
+    function connect() {
+      const port = window.MUD_WS_PORT || 8080;
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.hostname || 'localhost'}:${port}`);
+      ws.onopen = () => { badge.textContent = 'Connected'; badge.classList.add('connected'); };
+      ws.onmessage = (e) => appendOutput(e.data);
+      ws.onclose = () => { badge.textContent = 'Disconnected'; badge.classList.remove('connected'); appendOutput('\r\n\x1b[1;31m[Connection closed]\x1b[0m\r\n'); };
+    }
+
+    document.getElementById('input-row').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendCommand(input.value);
+      input.value = '';
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp' && historyIdx + 1 < history.length) {
+        historyIdx++; input.value = history[historyIdx]; e.preventDefault();
+      } else if (e.key === 'ArrowDown') {
+        historyIdx = Math.max(-1, historyIdx - 1);
+        input.value = historyIdx === -1 ? '' : history[historyIdx];
+        e.preventDefault();
+      }
+    });
+
+    document.getElementById('reconnect-btn').addEventListener('click', connect);
+    connect();
+  </script>
+</body>
+</html>

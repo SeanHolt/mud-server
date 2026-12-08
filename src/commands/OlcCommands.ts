@@ -1,0 +1,575 @@
+import { eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import {
+  zones,
+  roomTemplates,
+  mobTemplates,
+  itemTemplates,
+  quests,
+  recipes,
+} from "../db/schema.js";
+import { CommandRegistry } from "./CommandRegistry.js";
+import { SessionRouter } from "../states/ConnectionState.js";
+import { RoomEditState } from "../states/OlcStates.js";
+import { MobEditState, ItemEditState } from "../states/OlcEntityStates.js";
+import { LivePlayer } from "../world/Entities.js";
+import { ZoneEditState } from "../states/ZoneEditState.js";
+import { randomUUID } from "node:crypto";
+import { QuestEditState } from "../states/QuestEditState.js";
+import { CraftEditState } from "../states/CraftEditState.js";
+
+function isBuilder(player: LivePlayer): boolean {
+  if (player.role === "BUILDER" || player.role === "ADMIN") return true;
+  player.session.sendLine("{RYou do not have builder permissions.{x");
+  return false;
+}
+
+export function registerOlcCommands(
+  registry: CommandRegistry,
+  router: SessionRouter,
+): void {
+  registry.register("redit", (player, _args, world) => {
+    if (!isBuilder(player)) return;
+    const room = world.rooms.get(player.roomId);
+    if (room)
+      router.setState(player.session, new RoomEditState(router, player, room));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("medit", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    if (args === "create") {
+      const room = world.rooms.get(player.roomId);
+      const [created] = await db
+        .insert(mobTemplates)
+        .values({
+          zoneId: room?.zoneId ?? 1,
+          keywords: "new mob",
+          shortDesc: "a newly created mob",
+          longDesc: "A newly created mob stands here.",
+          spawnRoomId: player.roomId,
+        })
+        .returning();
+      world.mobPrototypes.set(created.id, created);
+      router.setState(
+        player.session,
+        new MobEditState(router, player, created),
+      );
+      return;
+    }
+    const proto = world.mobPrototypes.get(Number.parseInt(args, 10));
+    if (!proto)
+      return player.session.sendLine("Usage: medit <mobId> or medit create");
+    router.setState(player.session, new MobEditState(router, player, proto));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("oedit", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    if (args === "create") {
+      const room = world.rooms.get(player.roomId);
+      const [created] = await db
+        .insert(itemTemplates)
+        .values({
+          zoneId: room?.zoneId ?? 1,
+          keywords: "new item",
+          shortDesc: "a newly forged item",
+          longDesc: "A newly forged item rests on the ground.",
+        })
+        .returning();
+      world.itemPrototypes.set(created.id, created);
+      router.setState(
+        player.session,
+        new ItemEditState(router, player, created),
+      );
+      return;
+    }
+    const proto = world.itemPrototypes.get(Number.parseInt(args, 10));
+    if (!proto)
+      return player.session.sendLine("Usage: oedit <itemId> or oedit create");
+    router.setState(player.session, new ItemEditState(router, player, proto));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("oload", (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const proto = world.itemPrototypes.get(Number.parseInt(args, 10));
+    if (!proto) return player.session.sendLine("Usage: oload <itemId>");
+    player.inventory.push({
+      templateId: proto.id,
+      keywords: proto.keywords,
+      shortDesc: proto.shortDesc,
+      longDesc: proto.longDesc,
+      itemType: proto.itemType,
+      wearSlot: proto.wearSlot,
+      properties: proto.properties,
+    });
+    player.session.sendLine(
+      `{GLoaded ${proto.shortDesc} into your inventory.{x`,
+    );
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("zreset", (player, _args, world) => {
+    if (!isBuilder(player)) return;
+    world.resetWorld();
+    player.session.sendLine("{GWorld zone spawns refreshed.{x");
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+  registry.register("zlist", (player, _args, world) => {
+    if (!isBuilder(player)) return;
+    player.session.sendLine("\r\n{Y=== Zones ==={x");
+    for (const z of world.zones.values()) {
+      player.session.sendLine(
+        `  [{G#${z.id}{x] ${z.name} (Lvls ${z.minLevel}-${z.maxLevel}, Reset: ${z.resetIntervalMinutes}m)`,
+      );
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("zedit", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    if (args === "create") {
+      const [created] = await db
+        .insert(zones)
+        .values({
+          name: "New Uncharted Zone",
+          resetIntervalMinutes: 15,
+          minLevel: 1,
+          maxLevel: 50,
+        })
+        .returning();
+      world.zones.set(created.id, created);
+      router.setState(
+        player.session,
+        new ZoneEditState(router, player, created),
+      );
+      return;
+    }
+    const room = world.rooms.get(player.roomId);
+    const targetId = args ? Number.parseInt(args, 10) : (room?.zoneId ?? 1);
+    const zone = world.zones.get(targetId);
+    if (!zone)
+      return player.session.sendLine("Usage: zedit [zoneId] or zedit create");
+    router.setState(player.session, new ZoneEditState(router, player, zone));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+  registry.register(
+    "mspawn",
+    (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const proto = world.mobPrototypes.get(Number.parseInt(args, 10));
+      if (!proto) return player.session.sendLine("Usage: mspawn <mobId>");
+
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
+
+      const instanceId = randomUUID();
+      room.mobs.set(instanceId, {
+        instanceId,
+        templateId: proto.id,
+        keywords: proto.keywords,
+        shortDesc: proto.shortDesc,
+        longDesc: proto.longDesc,
+        level: proto.level,
+        hp: proto.maxHp,
+        maxHp: proto.maxHp,
+        damageDice: proto.damageDice,
+        expReward: proto.expReward,
+        goldReward: proto.goldReward,
+        aiFlags: [...proto.aiFlags],
+        roomId: room.id,
+      });
+
+      player.session.sendLine(`{GSpawned ${proto.shortDesc} into the room.{x`);
+      room.broadcast(
+        `${proto.shortDesc} appears in a puff of smoke.`,
+        player.characterId,
+      );
+    },
+    ["mload"],{ category: 'OLC / Admin', builderOnly: true }
+  );
+  // --- LISTING PROTOTYPES (zone | all) ---
+  registry.register("rlist", (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const currentRoom = world.rooms.get(player.roomId);
+    const showAll = args.toLowerCase() === "all";
+    const targetZoneId =
+      args && !showAll ? Number.parseInt(args, 10) : currentRoom?.zoneId;
+
+    player.session.sendLine(
+      `\r\n{Y=== Rooms (${showAll ? "All Zones" : `Zone #${targetZoneId}`}) ==={x`,
+    );
+    for (const r of world.rooms.values()) {
+      if (showAll || r.zoneId === targetZoneId) {
+        player.session.sendLine(`  [{G#${r.id}{x] (Z:${r.zoneId}) ${r.title}`);
+      }
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("mlist", (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const currentRoom = world.rooms.get(player.roomId);
+    const showAll = args.toLowerCase() === "all";
+    const targetZoneId =
+      args && !showAll ? Number.parseInt(args, 10) : currentRoom?.zoneId;
+
+    player.session.sendLine(
+      `\r\n{Y=== Mob Prototypes (${showAll ? "All Zones" : `Zone #${targetZoneId}`}) ==={x`,
+    );
+    for (const m of world.mobPrototypes.values()) {
+      if (showAll || m.zoneId === targetZoneId) {
+        player.session.sendLine(
+          `  [{G#${m.id}{x] Lvl ${m.level} - ${m.shortDesc} (Spawn: ${m.spawnRoomId ?? "none"})`,
+        );
+      }
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("olist", (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const currentRoom = world.rooms.get(player.roomId);
+    const showAll = args.toLowerCase() === "all";
+    const targetZoneId =
+      args && !showAll ? Number.parseInt(args, 10) : currentRoom?.zoneId;
+
+    player.session.sendLine(
+      `\r\n{Y=== Item Prototypes (${showAll ? "All Zones" : `Zone #${targetZoneId}`}) ==={x`,
+    );
+    for (const i of world.itemPrototypes.values()) {
+      if (showAll || i.zoneId === targetZoneId) {
+        player.session.sendLine(
+          `  [{G#${i.id}{x] [${i.itemType}] ${i.shortDesc}`,
+        );
+      }
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  // --- SAFE PROTOTYPE DELETION ---
+  registry.register("rdel", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const targetId = Number.parseInt(args, 10);
+    if (Number.isNaN(targetId))
+      return player.session.sendLine("Usage: rdel <roomId>");
+    if (targetId === 1)
+      return player.session.sendLine(
+        "{RRoom #1 (Default Recall) cannot be deleted.{x",
+      );
+
+    const targetRoom = world.rooms.get(targetId);
+    if (!targetRoom)
+      return player.session.sendLine(`Room #${targetId} does not exist.`);
+    if (targetRoom.players.size > 0) {
+      return player.session.sendLine(
+        "{RCannot delete a room while players are inside it.{x",
+      );
+    }
+
+    // Clean up any exits in other rooms pointing to this deleted room
+    for (const room of world.rooms.values()) {
+      let modified = false;
+      for (const [dir, exit] of Object.entries(room.exits)) {
+        if (exit.targetRoomId === targetId) {
+          delete room.exits[dir];
+          modified = true;
+        }
+      }
+      if (modified) {
+        await db
+          .update(roomTemplates)
+          .set({ exits: room.exits })
+          .where(eq(roomTemplates.id, room.id));
+      }
+    }
+
+    await db.delete(roomTemplates).where(eq(roomTemplates.id, targetId));
+    world.rooms.delete(targetId);
+    player.session.sendLine(
+      `{YDeleted Room #${targetId} and cleaned up inbound exits.{x`,
+    );
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("mdel", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const targetId = Number.parseInt(args, 10);
+    if (Number.isNaN(targetId) || !world.mobPrototypes.has(targetId)) {
+      return player.session.sendLine("Usage: mdel <mobId>");
+    }
+
+    // Despawn any live instances of this mob across all rooms
+    for (const room of world.rooms.values()) {
+      for (const [instId, mob] of room.mobs.entries()) {
+        if (mob.templateId === targetId) room.mobs.delete(instId);
+      }
+    }
+
+    await db.delete(mobTemplates).where(eq(mobTemplates.id, targetId));
+    world.mobPrototypes.delete(targetId);
+    player.session.sendLine(
+      `{YDeleted Mob Prototype #${targetId} and despawned live instances.{x`,
+    );
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("odel", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const targetId = Number.parseInt(args, 10);
+    if (Number.isNaN(targetId) || !world.itemPrototypes.has(targetId)) {
+      return player.session.sendLine("Usage: odel <itemId>");
+    }
+
+    await db.delete(itemTemplates).where(eq(itemTemplates.id, targetId));
+    world.itemPrototypes.delete(targetId);
+    player.session.sendLine(
+      `{YDeleted Item Prototype #${targetId} (and cascading DB instances).{x`,
+    );
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+  registry.register("qlist", (player, _args, world) => {
+    if (!isBuilder(player)) return;
+    player.session.sendLine("\r\n{Y=== Quests ==={x");
+    for (const q of world.quests.values()) {
+      player.session.sendLine(
+        `  [{G#${q.id}{x] ${q.name} (Giver: Mob #${q.giverMobId ?? "none"}, ${q.questType} x${q.targetCount})`,
+      );
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("qedit", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    if (args === "create") {
+      const [created] = await db
+        .insert(quests)
+        .values({
+          name: "A New Errand",
+          targetId: 1,
+          targetCount: 1,
+          introText: "Brave adventurer, could you lend me a hand?",
+          progressText: "Have you finished the task yet?",
+          completeText: "Well done! Take this reward.",
+        })
+        .returning();
+      world.quests.set(created.id, created);
+      router.setState(
+        player.session,
+        new QuestEditState(router, player, created),
+      );
+      return;
+    }
+    const q = world.quests.get(Number.parseInt(args, 10));
+    if (!q)
+      return player.session.sendLine("Usage: qedit <questId> or qedit create");
+    router.setState(player.session, new QuestEditState(router, player, q));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("qdel", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const id = Number.parseInt(args, 10);
+    if (Number.isNaN(id) || !world.quests.has(id))
+      return player.session.sendLine("Usage: qdel <questId>");
+    await db.delete(quests).where(eq(quests.id, id));
+    world.quests.delete(id);
+    player.session.sendLine(`{YDeleted Quest #${id}.{x`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+  registry.register("clist", (player, _args, world) => {
+    if (!isBuilder(player)) return;
+    player.session.sendLine("\r\n{Y=== Crafting Recipes ==={x");
+    for (const r of world.recipes.values()) {
+      player.session.sendLine(
+        `  [{G#${r.id}{x] ${r.name} -> Item #${r.resultItemId} (Station: ${r.stationFlag ?? "ANY"})`,
+      );
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("cedit", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    if (args === "create") {
+      const firstItemId = world.itemPrototypes.keys().next().value ?? 1;
+      const [created] = await db
+        .insert(recipes)
+        .values({
+          name: "New Crafted Item",
+          resultItemId: firstItemId,
+          resultCount: 1,
+        })
+        .returning();
+      world.recipes.set(created.id, created);
+      router.setState(
+        player.session,
+        new CraftEditState(router, player, created),
+      );
+      return;
+    }
+    const r = world.recipes.get(Number.parseInt(args, 10));
+    if (!r)
+      return player.session.sendLine("Usage: cedit <recipeId> or cedit create");
+    router.setState(player.session, new CraftEditState(router, player, r));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("cdel", async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const id = Number.parseInt(args, 10);
+    if (Number.isNaN(id) || !world.recipes.has(id))
+      return player.session.sendLine("Usage: cdel <recipeId>");
+    await db.delete(recipes).where(eq(recipes.id, id));
+    world.recipes.delete(id);
+    player.session.sendLine(`{YDeleted Recipe #${id}.{x`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+  registry.register("goto", (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const roomId = Number.parseInt(args.trim(), 10);
+    if (Number.isNaN(roomId)) {
+      player.session.sendLine("Usage: goto <roomId>");
+      return;
+    }
+
+    const destRoom = world.rooms.get(roomId);
+    if (!destRoom) {
+      player.session.sendLine(`{RRoom #${roomId} does not exist.{x`);
+      return;
+    }
+
+    const currentRoom = world.rooms.get(player.roomId);
+    currentRoom?.players.delete(player.characterId);
+    currentRoom?.broadcast(
+      `{D${player.name} vanishes in a swirl of arcane smoke.{x`,
+      player.characterId,
+    );
+
+    player.targetId = undefined;
+    player.roomId = destRoom.id;
+    destRoom.players.set(player.characterId, player);
+    destRoom.broadcast(
+      `{D${player.name} appears in a swirl of arcane smoke.{x`,
+      player.characterId,
+    );
+
+    registry.handleLook(player, world);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("setlevel", (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const parts = args.trim().split(/\s+/);
+    const targetName =
+      parts.length >= 2 ? parts[0].toLowerCase() : player.name.toLowerCase();
+    const newLevel = Number.parseInt(
+      parts.length >= 2 ? parts[1] : parts[0],
+      10,
+    );
+
+    if (Number.isNaN(newLevel) || newLevel < 1 || newLevel > 50) {
+      player.session.sendLine("Usage: setlevel [playerName] <1-50>");
+      return;
+    }
+
+    const target = Array.from(world.players.values()).find((p) =>
+      p.name.toLowerCase().startsWith(targetName),
+    );
+    if (!target) {
+      player.session.sendLine("Player not found online.");
+      return;
+    }
+
+    const levelDiff = newLevel - target.level;
+    target.level = newLevel;
+    target.maxHp = Math.max(50, target.maxHp + levelDiff * 15);
+    target.hp = target.maxHp;
+    target.maxMana = Math.max(30, target.maxMana + levelDiff * 10);
+    target.mana = target.maxMana;
+    target.exp = (newLevel - 1) * 100;
+
+    player.session.sendLine(`{GSet ${target.name} to Level ${newLevel}.{x`);
+    if (target.characterId !== player.characterId) {
+      target.session.sendLine(
+        `{YAn immortal has set your level to ${newLevel}!{x`,
+      );
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register("stat", (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const kw = args.trim().toLowerCase();
+    const room = world.rooms.get(player.roomId);
+    if (!room) return;
+
+    if (!kw || kw === "room") {
+      player.session.sendLine(`\r\n{Y=== Room Stat [#${room.id}] ==={x`);
+      player.session.sendLine(`  Zone: #${room.zoneId} | Title: ${room.title}`);
+      player.session.sendLine(`  Flags: [${room.flags.join(", ")}]`);
+      player.session.sendLine(`  Exits: ${JSON.stringify(room.exits)}`);
+      player.session.sendLine(
+        `  Mobs: ${room.mobs.size} | Players: ${room.players.size} | Items: ${room.items.length}`,
+      );
+      return;
+    }
+
+    // 1. Check players in room
+    const targetPlayer = Array.from(room.players.values()).find((p) =>
+      p.name.toLowerCase().startsWith(kw),
+    );
+    if (targetPlayer) {
+      player.session.sendLine(
+        `\r\n{Y=== Player Stat [${targetPlayer.name} #${targetPlayer.characterId}] ==={x`,
+      );
+      player.session.sendLine(
+        `  Class: ${targetPlayer.characterClass} | Level: ${targetPlayer.level} | Role: ${targetPlayer.role}`,
+      );
+      player.session.sendLine(
+        `  HP: ${targetPlayer.hp}/${targetPlayer.maxHp} | Mana: ${targetPlayer.mana}/${targetPlayer.maxMana} | Moves: ${targetPlayer.moves}/${targetPlayer.maxMoves}`,
+      );
+      player.session.sendLine(
+        `  Stats: ${JSON.stringify(targetPlayer.stats)} | EXP: ${targetPlayer.exp} | Gold: ${targetPlayer.gold}`,
+      );
+      player.session.sendLine(`  Flags: ${JSON.stringify(targetPlayer.flags)}`);
+      return;
+    }
+
+    // 2. Check live mobs in room
+    const targetMob = Array.from(room.mobs.values()).find((m) =>
+      m.keywords
+        .toLowerCase()
+        .split(/\s+/)
+        .some((k) => k.startsWith(kw)),
+    );
+    if (targetMob) {
+      player.session.sendLine(
+        `\r\n{Y=== Mob Stat [Template #${targetMob.templateId}] ==={x`,
+      );
+      player.session.sendLine(`  Instance: ${targetMob.instanceId}`);
+      player.session.sendLine(
+        `  Keywords: ${targetMob.keywords} | Short: ${targetMob.shortDesc}`,
+      );
+      player.session.sendLine(
+        `  Level: ${targetMob.level} | HP: ${targetMob.hp}/${targetMob.maxHp} | Dice: ${targetMob.damageDice}`,
+      );
+      player.session.sendLine(
+        `  Rewards: ${targetMob.expReward} XP, ${targetMob.goldReward} Gold | Target: ${targetMob.targetId ?? "none"}`,
+      );
+      player.session.sendLine(`  AI Flags: [${targetMob.aiFlags.join(", ")}]`);
+      return;
+    }
+
+    // 3. Check items in room, inventory, or equipment
+    const allItems = [
+      ...room.items,
+      ...player.inventory,
+      ...Object.values(player.equipment),
+    ];
+    const targetItem = allItems.find((i) =>
+      i.keywords
+        .toLowerCase()
+        .split(/\s+/)
+        .some((k) => k.startsWith(kw)),
+    );
+    if (targetItem) {
+      player.session.sendLine(
+        `\r\n{Y=== Item Stat [Template #${targetItem.templateId}] ==={x`,
+      );
+      player.session.sendLine(
+        `  Keywords: ${targetItem.keywords} | Short: ${targetItem.shortDesc}`,
+      );
+      player.session.sendLine(
+        `  Type: ${targetItem.itemType} | WearSlot: ${targetItem.wearSlot ?? "NONE"}`,
+      );
+      player.session.sendLine(
+        `  Properties: ${JSON.stringify(targetItem.properties)}`,
+      );
+      return;
+    }
+
+    player.session.sendLine(
+      `No room, player, mob, or item matching '${args}' found here.`,
+    );
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+}

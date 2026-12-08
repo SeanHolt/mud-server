@@ -1,0 +1,233 @@
+import {
+  pgTable,
+  serial,
+  varchar,
+  text,
+  integer,
+  boolean,
+  timestamp,
+  jsonb,
+  pgEnum,
+} from "drizzle-orm/pg-core";
+
+export const accountRoleEnum = pgEnum("account_role", [
+  "PLAYER",
+  "BUILDER",
+  "ADMIN",
+]);
+export const itemTypeEnum = pgEnum("item_type", [
+  "WEAPON",
+  "ARMOR",
+  "CONSUMABLE",
+  "CONTAINER",
+  "KEY",
+  "MISC",
+]);
+export const scriptTriggerEnum = pgEnum("script_trigger", [
+  "ON_ENTER",
+  "ON_SAY",
+  "ON_FIGHT_TICK",
+  "ON_DEATH",
+  "ON_USE",
+]);
+export const questTypeEnum = pgEnum("quest_type", [
+  "KILL_MOB",
+  "COLLECT_ITEM",
+  "VISIT_ROOM",
+]);
+
+// --- ACCOUNTS & CHARACTERS ---
+export const accounts = pgTable('accounts', {
+  id: serial('id').primaryKey(),
+  username: varchar('username', { length: 32 }).notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  role: accountRoleEnum('role').default('PLAYER').notNull(),
+  isBanned: boolean('is_banned').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const characters = pgTable("characters", {
+  id: serial("id").primaryKey(),
+  accountId: integer("account_id")
+    .references(() => accounts.id, { onDelete: "cascade" })
+    .notNull(),
+  name: varchar("name", { length: 24 }).notNull().unique(),
+  level: integer("level").default(1).notNull(),
+  exp: integer("exp").default(0).notNull(),
+  gold: integer("gold").default(50).notNull(),
+  hp: integer("hp").default(100).notNull(),
+  maxHp: integer("max_hp").default(100).notNull(),
+  mana: integer("mana").default(50).notNull(),
+  maxMana: integer("max_mana").default(50).notNull(),
+  moves: integer("moves").default(100).notNull(),
+  maxMoves: integer("max_moves").default(100).notNull(),
+  stats: jsonb("stats")
+    .$type<{
+      str: number;
+      dex: number;
+      con: number;
+      int: number;
+      wis: number;
+    }>()
+    .notNull(),
+  roomId: integer("room_id").default(1).notNull(),
+  flags: jsonb("flags")
+    .$type<Record<string, boolean | number | string>>()
+    .default({})
+    .notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  characterClass: varchar("character_class", { length: 16 })
+    .default("WARRIOR")
+    .notNull(),
+});
+// --- WORLD OLC PROTOTYPES ---
+export const zones = pgTable("zones", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 64 }).notNull(),
+  resetIntervalMinutes: integer("reset_interval_minutes").default(15).notNull(),
+  minLevel: integer("min_level").default(1).notNull(),
+  maxLevel: integer("max_level").default(50).notNull(),
+});
+
+export const roomTemplates = pgTable("room_templates", {
+  id: serial("id").primaryKey(),
+  zoneId: integer("zone_id")
+    .references(() => zones.id, { onDelete: "cascade" })
+    .notNull(),
+  title: varchar("title", { length: 120 }).notNull(),
+  description: text("description").notNull(),
+  exits: jsonb("exits")
+    .$type<
+      Record<
+        string,
+        { targetRoomId: number; doorFlags?: string[]; keyItemId?: number }
+      >
+    >()
+    .default({})
+    .notNull(),
+  flags: jsonb("flags").$type<string[]>().default([]).notNull(),
+});
+
+export const mobTemplates = pgTable("mob_templates", {
+  id: serial("id").primaryKey(),
+  zoneId: integer("zone_id")
+    .references(() => zones.id, { onDelete: "cascade" })
+    .notNull(),
+  keywords: varchar("keywords", { length: 120 }).notNull(),
+  shortDesc: varchar("short_desc", { length: 120 }).notNull(),
+  longDesc: text("long_desc").notNull(),
+  level: integer("level").default(1).notNull(),
+  maxHp: integer("max_hp").default(50).notNull(),
+  damageDice: varchar("damage_dice", { length: 16 }).default("1d6+1").notNull(),
+  expReward: integer("exp_reward").default(25).notNull(),
+  goldReward: integer("gold_reward").default(5).notNull(),
+  aiFlags: jsonb("ai_flags").$type<string[]>().default([]).notNull(),
+  spawnRoomId: integer("spawn_room_id").references(() => roomTemplates.id, {
+    onDelete: "set null",
+  }),
+});
+
+export const itemTemplates = pgTable("item_templates", {
+  id: serial("id").primaryKey(),
+  zoneId: integer("zone_id")
+    .references(() => zones.id, { onDelete: "cascade" })
+    .notNull(),
+  keywords: varchar("keywords", { length: 120 }).notNull(),
+  shortDesc: varchar("short_desc", { length: 120 }).notNull(),
+  longDesc: text("long_desc").notNull(),
+  itemType: itemTypeEnum("item_type").default("MISC").notNull(),
+  wearSlot: varchar("wear_slot", { length: 24 }),
+  properties: jsonb("properties")
+    .$type<Record<string, unknown>>()
+    .default({})
+    .notNull(),
+});
+
+// --- PERSISTENT INSTANCES & CUSTOM SCRIPTS ---
+export const itemInstances = pgTable("item_instances", {
+  id: serial("id").primaryKey(),
+  templateId: integer("template_id")
+    .references(() => itemTemplates.id, { onDelete: "cascade" })
+    .notNull(),
+  ownerCharacterId: integer("owner_character_id").references(
+    () => characters.id,
+    { onDelete: "cascade" },
+  ),
+  containerInstanceId: integer("container_instance_id"),
+  equippedSlot: varchar("equipped_slot", { length: 24 }),
+  customName: varchar("custom_name", { length: 120 }),
+  overrides: jsonb("overrides")
+    .$type<Record<string, unknown>>()
+    .default({})
+    .notNull(),
+});
+
+export const scripts = pgTable("scripts", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 64 }).notNull(),
+  trigger: scriptTriggerEnum("trigger").notNull(),
+  condition: varchar("condition", { length: 120 }),
+  code: text("code").notNull(),
+  targetType: varchar("target_type", { length: 16 }).notNull(), // 'ROOM' | 'MOB' | 'ITEM'
+  targetTemplateId: integer("target_template_id").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+});
+
+export const quests = pgTable("quests", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 80 }).notNull(),
+  giverMobId: integer("giver_mob_id").references(() => mobTemplates.id, {
+    onDelete: "set null",
+  }),
+  minLevel: integer("min_level").default(1).notNull(),
+  questType: questTypeEnum("quest_type").default("KILL_MOB").notNull(),
+  targetId: integer("target_id").notNull(), // mobTemplateId, itemTemplateId, or roomTemplateId
+  targetCount: integer("target_count").default(1).notNull(),
+  introText: text("intro_text").notNull(),
+  progressText: text("progress_text").notNull(),
+  completeText: text("complete_text").notNull(),
+  expReward: integer("exp_reward").default(50).notNull(),
+  goldReward: integer("gold_reward").default(25).notNull(),
+  itemRewardId: integer("item_reward_id"),
+});
+export const recipes = pgTable("recipes", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 64 }).notNull(),
+  stationFlag: varchar("station_flag", { length: 24 }), // e.g., 'FORGE', 'ALCHEMY', or null for anywhere
+  minLevel: integer("min_level").default(1).notNull(),
+  ingredients: jsonb("ingredients")
+    .$type<Array<{ itemTemplateId: number; count: number }>>()
+    .default([])
+    .notNull(),
+  resultItemId: integer("result_item_id")
+    .references(() => itemTemplates.id, { onDelete: "cascade" })
+    .notNull(),
+  resultCount: integer("result_count").default(1).notNull(),
+});
+export const playerHouses = pgTable("player_houses", {
+  id: serial("id").primaryKey(),
+  roomId: integer("room_id")
+    .references(() => roomTemplates.id, { onDelete: "cascade" })
+    .notNull()
+    .unique(),
+  ownerCharacterId: integer("owner_character_id")
+    .references(() => characters.id, { onDelete: "cascade" })
+    .notNull(),
+  guests: jsonb("guests").$type<string[]>().default([]).notNull(),
+  purchasedAt: timestamp("purchased_at").defaultNow().notNull(),
+});
+
+export const storageItems = pgTable("storage_items", {
+  id: serial("id").primaryKey(),
+  ownerCharacterId: integer("owner_character_id")
+    .references(() => characters.id, { onDelete: "cascade" })
+    .notNull(),
+  templateId: integer("template_id")
+    .references(() => itemTemplates.id, { onDelete: "cascade" })
+    .notNull(),
+  customName: varchar("custom_name", { length: 120 }),
+  overrides: jsonb("overrides")
+    .$type<Record<string, unknown>>()
+    .default({})
+    .notNull(),
+});

@@ -1,0 +1,64 @@
+import "dotenv/config";
+import { World } from "./world/World.js";
+import { CommandRegistry } from "./commands/CommandRegistry.js";
+import { GameEngine } from "./engine/GameEngine.js";
+import { SessionRouter } from "./states/ConnectionState.js";
+import { LoginUsernameState } from "./states/AuthStates.js";
+import { TelnetServer } from "./network/TelnetServer.js";
+import { WebSocketServer } from "./network/WebSocketServer.js";
+import { ClientSession } from "./network/ClientSession.js";
+import { registerOlcCommands } from "./commands/OlcCommands.js";
+import { WebClientServer } from "./network/WebClientServer.js";
+
+async function bootstrap() {
+  const world = new World();
+  await world.loadFromDatabase();
+
+  const commands = new CommandRegistry();
+  const engine = new GameEngine(world, commands);
+
+  const router = new SessionRouter(world, (player) => {
+    engine.addPlayerToWorld(player);
+  });
+  registerOlcCommands(commands, router);
+  const handleNewSession = (session: ClientSession) => {
+    router.setState(session, new LoginUsernameState(router));
+
+    session.on("input", (line: string) => {
+      if (!router.isPlaying(session)) {
+        session.commandQueue.length = 0;
+        router.handleInput(session, line);
+      }
+    });
+
+    session.on("disconnect", () => {
+      if (session.characterId) {
+        const player = world.players.get(session.characterId);
+        if (player) {
+          const room = world.rooms.get(player.roomId);
+          room?.players.delete(player.characterId);
+          room?.broadcast(
+            `${player.name} loses their link to the realm.`,
+            player.characterId,
+          );
+          world.players.delete(player.characterId);
+        }
+      }
+      router.removeSession(session);
+    });
+  };
+
+  const telnetPort = Number(process.env.TELNET_PORT ?? 4000);
+  const wsPort = Number(process.env.WS_PORT ?? 8080);
+
+  new TelnetServer(handleNewSession).listen(telnetPort);
+  new WebSocketServer(handleNewSession).listen(wsPort);
+  const webPort = Number(process.env.WEB_PORT ?? 3000);
+  new WebClientServer(wsPort).listen(webPort);
+  engine.start(250);
+}
+
+bootstrap().catch((err) => {
+  console.error("Fatal startup error:", err);
+  process.exit(1);
+});

@@ -1,0 +1,63 @@
+import { ClientSession } from '../network/ClientSession.js';
+
+export interface RoomExit {
+  targetRoomId: number;
+  doorFlags?: string[];
+  keyItemId?: number;
+}
+
+export interface LiveItem {
+  instanceId?: number;
+  templateId: number;
+  keywords: string;
+  shortDesc: string;
+  longDesc: string;
+  itemType: string;
+  wearSlot: string | null;
+  properties: Record<string, unknown>;
+  contents?: LiveItem[];
+  gold?: number;
+  expiresAt?: number;
+}
+
+export interface LiveMob {
+  instanceId: string;
+  templateId: number;
+  keywords: string;
+  shortDesc: string;
+  longDesc: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  damageDice: string;
+  expReward: number;
+  goldReward: number;
+  aiFlags: string[];
+  roomId: number;
+  targetId?: string;
+}
+
+export interface LivePlayer {
+  characterId: number;
+  accountId: number;
+  role: 'PLAYER' | 'BUILDER' | 'ADMIN';
+  session: ClientSession;
+  name: string;
+  level: number;
+  exp: number;
+  gold: number;
+  hp: number;
+  maxHp: number;
+  mana: number;
+  maxMana: number;
+  moves: number;
+  maxMoves: number;
+  stats: { str: number; dex: number; con: number; int: number; wis: number };
+  roomId: number;
+  flags: Record<string, boolean | number | string>;
+  inventory: LiveItem[];
+  equipment: Record<string, LiveItem>;
+  waitTicks: number;
+  targetId?: string;
+  characterClass: string;
+}
