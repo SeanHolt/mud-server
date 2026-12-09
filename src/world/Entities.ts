@@ -54,10 +54,11 @@ export interface LivePlayer {
   maxMoves: number;
   stats: { str: number; dex: number; con: number; int: number; wis: number };
   roomId: number;
-  flags: Record<string, boolean | number | string>;
+  flags: Record<string, boolean | number | string | string[]>;
   inventory: LiveItem[];
   equipment: Record<string, LiveItem>;
   waitTicks: number;
   targetId?: string;
   characterClass: string;
+  bestiary: Map<number, number>;
 }

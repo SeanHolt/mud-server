@@ -14,6 +14,10 @@ export class NpcAiManager {
             const targetPlayer = room.players.get(Number(fightingAlly.targetId));
             if (targetPlayer) {
               mob.targetId = String(targetPlayer.characterId);
+              if (!targetPlayer.targetId) {
+                targetPlayer.targetId = mob.instanceId;
+                delete targetPlayer.flags['position'];
+              }
               room.broadcast(`{R${mob.shortDesc} leaps to assist ${fightingAlly.shortDesc}!{x`);
               sendPrompt(targetPlayer);
               continue;

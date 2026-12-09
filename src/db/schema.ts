@@ -8,6 +8,7 @@ import {
   timestamp,
   jsonb,
   pgEnum,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const accountRoleEnum = pgEnum("account_role", [
@@ -71,10 +72,7 @@ export const characters = pgTable("characters", {
     }>()
     .notNull(),
   roomId: integer("room_id").default(1).notNull(),
-  flags: jsonb("flags")
-    .$type<Record<string, boolean | number | string>>()
-    .default({})
-    .notNull(),
+  flags: jsonb('flags').$type<Record<string, boolean | number | string | string[]>>().default({}).notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   characterClass: varchar("character_class", { length: 16 })
     .default("WARRIOR")
@@ -231,3 +229,12 @@ export const storageItems = pgTable("storage_items", {
     .default({})
     .notNull(),
 });
+export const characterBestiary = pgTable('character_bestiary', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  mobTemplateId: integer('mob_template_id').references(() => mobTemplates.id, { onDelete: 'cascade' }).notNull(),
+  killCount: integer('kill_count').default(0).notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => ({
+  charMobUnique: uniqueIndex('char_mob_bestiary_idx').on(table.characterId, table.mobTemplateId),
+}));

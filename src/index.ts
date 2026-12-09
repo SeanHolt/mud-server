@@ -54,7 +54,7 @@ async function bootstrap() {
   new TelnetServer(handleNewSession).listen(telnetPort);
   new WebSocketServer(handleNewSession).listen(wsPort);
   const webPort = Number(process.env.WEB_PORT ?? 3000);
-  new WebClientServer(wsPort).listen(webPort);
+  new WebClientServer(wsPort, world).listen(webPort);
   engine.start(250);
 }
 

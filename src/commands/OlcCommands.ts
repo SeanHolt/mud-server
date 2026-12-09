@@ -7,6 +7,7 @@ import {
   itemTemplates,
   quests,
   recipes,
+  scripts,
 } from "../db/schema.js";
 import { CommandRegistry } from "./CommandRegistry.js";
 import { SessionRouter } from "../states/ConnectionState.js";
@@ -17,6 +18,7 @@ import { ZoneEditState } from "../states/ZoneEditState.js";
 import { randomUUID } from "node:crypto";
 import { QuestEditState } from "../states/QuestEditState.js";
 import { CraftEditState } from "../states/CraftEditState.js";
+import { ScriptEditState } from "../states/ScriptEditState.js";
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === "BUILDER" || player.role === "ADMIN") return true;
@@ -180,7 +182,7 @@ export function registerOlcCommands(
         player.characterId,
       );
     },
-    ["mload"],{ category: 'OLC / Admin', builderOnly: true }
+    ["mload"], { category: 'OLC / Admin', builderOnly: true }
   );
   // --- LISTING PROTOTYPES (zone | all) ---
   registry.register("rlist", (player, args, world) => {
@@ -572,4 +574,46 @@ export function registerOlcCommands(
       `No room, player, mob, or item matching '${args}' found here.`,
     );
   }, [], { category: 'OLC / Admin', builderOnly: true });
+  registry.register('slist', async (player) => {
+    if (!isBuilder(player)) return;
+    const allScripts = await db.select().from(scripts);
+    player.session.sendLine('\r\n{Y=== Custom Scripts ==={x');
+    for (const s of allScripts) {
+      const status = s.isActive ? '{GON{x' : '{ROFF{x';
+      player.session.sendLine(`  [{G#${s.id}{x] [${status}] ${s.name} -> ${s.trigger} on ${s.targetType} #${s.targetTemplateId}`);
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('sedit', async (player, args) => {
+    if (!isBuilder(player)) return;
+    if (args === 'create') {
+      const [created] = await db.insert(scripts).values({
+        name: 'New Trigger Script',
+        trigger: 'ON_ENTER',
+        code: 'ctx.say("Welcome, " + ctx.playerName + "!");',
+        targetType: 'ROOM',
+        targetTemplateId: player.roomId,
+        isActive: true,
+      }).returning();
+      router.world.activeScripts.push(created);
+      router.setState(player.session, new ScriptEditState(router, player, created));
+      return;
+    }
+
+    const id = Number.parseInt(args, 10);
+    if (Number.isNaN(id)) return player.session.sendLine('Usage: sedit <scriptId> or sedit create');
+    const [found] = await db.select().from(scripts).where(eq(scripts.id, id));
+    if (!found) return player.session.sendLine(`Script #${id} not found.`);
+    router.setState(player.session, new ScriptEditState(router, player, found));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('sdel', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const id = Number.parseInt(args, 10);
+    if (Number.isNaN(id)) return player.session.sendLine('Usage: sdel <scriptId>');
+    await db.delete(scripts).where(eq(scripts.id, id));
+    world.activeScripts = world.activeScripts.filter((s) => s.id !== id);
+    player.session.sendLine(`{YDeleted Script #${id}.{x`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
 }

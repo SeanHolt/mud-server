@@ -8,91 +8,80 @@ import { LivePlayer } from "../world/Entities.js";
 import { MobTemplate, ItemTemplate } from "../world/World.js";
 
 export class MobEditState implements ConnectionState {
-  constructor(
-    private router: SessionRouter,
-    private player: LivePlayer,
-    private mob: MobTemplate,
-  ) {}
+  constructor(private router: SessionRouter, private player: LivePlayer, private mob: MobTemplate) {}
 
   public enter(session: ClientSession): void {
-    const shopItems = this.mob.aiFlags
-      .filter((f) => f.startsWith("SHOP_"))
-      .map((f) => f.slice(5));
+    const shopItems = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_')).map((f) => f.slice(5));
+    const weaknesses = this.mob.aiFlags.filter((f) => f.startsWith('WEAK_')).map((f) => f.slice(5));
+    const resistances = this.mob.aiFlags.filter((f) => f.startsWith('RES_')).map((f) => f.slice(4));
     const behaviorFlags = this.mob.aiFlags.filter(
-      (f) => !f.startsWith("SHOP_"),
+      (f) => !f.startsWith('SHOP_') && !f.startsWith('WEAK_') && !f.startsWith('RES_')
     );
 
     session.sendLine(`\r\n{Y=== OLC Mob Editor [Mob #${this.mob.id}] ==={x`);
-    session.sendLine(
-      `  Keywords: ${this.mob.keywords} | Short: ${this.mob.shortDesc}`,
-    );
-    session.sendLine(
-      `  Level: ${this.mob.level} | HP: ${this.mob.maxHp} | Dice: ${this.mob.damageDice} | SpawnRoom: ${this.mob.spawnRoomId ?? "none"}`,
-    );
-    session.sendLine(
-      `  Rewards: ${this.mob.expReward} XP, ${this.mob.goldReward} Gold`,
-    );
-    session.sendLine(`  AI Flags: [${behaviorFlags.join(", ")}]`);
-    if (this.mob.aiFlags.includes("SHOPKEEPER")) {
-      session.sendLine(`  Shop Stock IDs: [${shopItems.join(", ")}]`);
+    session.sendLine(`  Keywords: ${this.mob.keywords} | Short: ${this.mob.shortDesc}`);
+    session.sendLine(`  Level: ${this.mob.level} | HP: ${this.mob.maxHp} | Dice: ${this.mob.damageDice} | SpawnRoom: ${this.mob.spawnRoomId ?? 'none'}`);
+    session.sendLine(`  Rewards: ${this.mob.expReward} XP, ${this.mob.goldReward} Gold`);
+    session.sendLine(`  AI Flags: [${behaviorFlags.join(', ')}]`);
+    session.sendLine(`  Weak: [${weaknesses.join(', ')}] | Res: [${resistances.join(', ')}]`);
+    if (this.mob.aiFlags.includes('SHOPKEEPER')) {
+      session.sendLine(`  Shop Stock IDs: [${shopItems.join(', ')}]`);
     }
-    session.sendLine(
-      `{CCommands: keywords | short | long | level | hp | dice | exp | gold | spawn | flag <NAME> | shop <add|del> <itemId> | done{x`,
-    );
-    session.send("[medit]> ");
+    session.sendLine(`{CCommands: keywords | short | long | level | hp | dice | exp | gold | spawn | flag <NAME>{x`);
+    session.sendLine(`{C         weak <FIRE|ICE|LIGHTNING|HOLY|SHADOW|PHYSICAL> | res <ELEMENT> | shop <add|del> <itemId> | done{x`);
+    session.send('[medit]> ');
   }
 
-  public async handleInput(
-    session: ClientSession,
-    input: string,
-  ): Promise<void> {
+  public async handleInput(session: ClientSession, input: string): Promise<void> {
     const [cmd, ...rest] = input.trim().split(/\s+/);
-    const arg = rest.join(" ");
+    const arg = rest.join(' ');
 
-    if (!cmd || cmd === "show") return this.enter(session);
-    if (cmd === "done")
-      return this.router.setState(session, new PlayingState(this.player));
+    if (!cmd || cmd === 'show') return this.enter(session);
+    if (cmd === 'done') return this.router.setState(session, new PlayingState(this.player));
 
-    if (cmd === "keywords" && arg) this.mob.keywords = arg;
-    else if (cmd === "short" && arg) this.mob.shortDesc = arg;
-    else if (cmd === "long" && arg) this.mob.longDesc = arg;
-    else if (cmd === "level" && arg) this.mob.level = Number.parseInt(arg, 10);
-    else if (cmd === "hp" && arg) this.mob.maxHp = Number.parseInt(arg, 10);
-    else if (cmd === "dice" && arg) this.mob.damageDice = arg;
-    else if (cmd === "exp" && arg)
-      this.mob.expReward = Math.max(0, Number.parseInt(arg, 10));
-    else if (cmd === "gold" && arg)
-      this.mob.goldReward = Math.max(0, Number.parseInt(arg, 10));
-    else if (cmd === "spawn" && arg)
-      this.mob.spawnRoomId = Number.parseInt(arg, 10);
-    else if (cmd === "flag" && arg) {
+    if (cmd === 'keywords' && arg) this.mob.keywords = arg;
+    else if (cmd === 'short' && arg) this.mob.shortDesc = arg;
+    else if (cmd === 'long' && arg) this.mob.longDesc = arg;
+    else if (cmd === 'level' && arg) this.mob.level = Number.parseInt(arg, 10);
+    else if (cmd === 'hp' && arg) this.mob.maxHp = Number.parseInt(arg, 10);
+    else if (cmd === 'dice' && arg) this.mob.damageDice = arg;
+    else if (cmd === 'exp' && arg) this.mob.expReward = Math.max(0, Number.parseInt(arg, 10));
+    else if (cmd === 'gold' && arg) this.mob.goldReward = Math.max(0, Number.parseInt(arg, 10));
+    else if (cmd === 'spawn' && arg) this.mob.spawnRoomId = Number.parseInt(arg, 10);
+    else if (cmd === 'flag' && arg) {
       const upper = arg.toUpperCase();
       this.mob.aiFlags = this.mob.aiFlags.includes(upper)
         ? this.mob.aiFlags.filter((f) => f !== upper)
         : [...this.mob.aiFlags, upper];
-    } else if (cmd === "shop" && rest.length >= 2) {
+    } else if (cmd === 'weak' && arg) {
+      const tag = `WEAK_${arg.toUpperCase()}`;
+      this.mob.aiFlags = this.mob.aiFlags.includes(tag)
+        ? this.mob.aiFlags.filter((f) => f !== tag)
+        : [...this.mob.aiFlags, tag];
+    } else if (cmd === 'res' && arg) {
+      const tag = `RES_${arg.toUpperCase()}`;
+      this.mob.aiFlags = this.mob.aiFlags.includes(tag)
+        ? this.mob.aiFlags.filter((f) => f !== tag)
+        : [...this.mob.aiFlags, tag];
+    } else if (cmd === 'shop' && rest.length >= 2) {
       const action = rest[0].toLowerCase();
       const itemId = Number.parseInt(rest[1], 10);
       const tag = `SHOP_${itemId}`;
-      if (action === "add" && !Number.isNaN(itemId)) {
-        if (!this.mob.aiFlags.includes("SHOPKEEPER"))
-          this.mob.aiFlags.push("SHOPKEEPER");
+      if (action === 'add' && !Number.isNaN(itemId)) {
+        if (!this.mob.aiFlags.includes('SHOPKEEPER')) this.mob.aiFlags.push('SHOPKEEPER');
         if (!this.mob.aiFlags.includes(tag)) this.mob.aiFlags.push(tag);
-      } else if (action === "del") {
+      } else if (action === 'del') {
         this.mob.aiFlags = this.mob.aiFlags.filter((f) => f !== tag);
       }
     } else {
-      session.sendLine("{RUnknown medit command.{x");
-      session.send("[medit]> ");
+      session.sendLine('{RUnknown medit command.{x');
+      session.send('[medit]> ');
       return;
     }
 
-    await db
-      .update(mobTemplates)
-      .set(this.mob)
-      .where(eq(mobTemplates.id, this.mob.id));
+    await db.update(mobTemplates).set(this.mob).where(eq(mobTemplates.id, this.mob.id));
     this.router.world.mobPrototypes.set(this.mob.id, this.mob);
-    session.sendLine("{GSaved mob prototype.{x");
+    session.sendLine('{GSaved mob prototype.{x');
     this.enter(session);
   }
 }

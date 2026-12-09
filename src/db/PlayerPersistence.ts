@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from './index.js';
-import { characters, itemInstances } from './schema.js';
+import { characterBestiary, characters, itemInstances } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
 export class PlayerPersistence {
@@ -45,6 +45,25 @@ export class PlayerPersistence {
 
     if (rowsToInsert.length > 0) {
       await db.insert(itemInstances).values(rowsToInsert);
+    }
+    if (player.bestiary.size > 0) {
+      const bestiaryValues = Array.from(player.bestiary.entries()).map(([mobTemplateId, killCount]) => ({
+        characterId: player.characterId,
+        mobTemplateId,
+        killCount,
+        updatedAt: new Date(),
+      }));
+
+      await db
+        .insert(characterBestiary)
+        .values(bestiaryValues)
+        .onConflictDoUpdate({
+          target: [characterBestiary.characterId, characterBestiary.mobTemplateId],
+          set: {
+            killCount: sql`excluded.kill_count`,
+            updatedAt: new Date(),
+          },
+        });
     }
   }
 }

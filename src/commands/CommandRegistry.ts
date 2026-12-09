@@ -15,6 +15,9 @@ import { eq } from "drizzle-orm";
 import { ItemStats } from "../world/ItemStats.js";
 import { registerMapCommands } from "./MapCommands.js";
 import { registerSkillCommands } from "./SkillCommands.js";
+import { ScriptRunner } from "../engine/ScriptRunner.js";
+import { registerSocialCommands } from "./SocialCommands.js";
+import { registerBestiaryCommands } from "./BestiaryCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -42,6 +45,8 @@ export class CommandRegistry {
     registerCraftingCommands(this);
     registerHousingCommands(this);
     registerMapCommands(this);
+    registerSocialCommands(this);
+    registerBestiaryCommands(this);
   }
 
   public register(
@@ -105,7 +110,7 @@ export class CommandRegistry {
 
     this.register(
       "say",
-      (player, args, world) => {
+      async (player, args, world) => {
         if (!args) {
           player.session.sendLine("Say what?");
           return;
@@ -117,6 +122,10 @@ export class CommandRegistry {
           `{C${player.name} says, '${args}'{x`,
           player.characterId,
         );
+        await ScriptRunner.trigger('ON_SAY', 'ROOM', room.id, { world, room, player, speech: args });
+        for (const mob of room.mobs.values()) {
+          await ScriptRunner.trigger('ON_SAY', 'MOB', mob.templateId, { world, room, player, mob, speech: args });
+        }
       },
       ["'"],
     );
@@ -247,9 +256,9 @@ export class CommandRegistry {
       const target = player.targetId
         ? room.mobs.get(player.targetId)
         : Array.from(room.mobs.values()).find(
-            (m) =>
-              args && m.keywords.toLowerCase().includes(args.toLowerCase()),
-          );
+          (m) =>
+            args && m.keywords.toLowerCase().includes(args.toLowerCase()),
+        );
 
       if (!target) {
         player.session.sendLine("Bash whom?");
@@ -376,6 +385,13 @@ export class CommandRegistry {
         player.session.sendLine(`  {W${other.name} is standing here.{x`);
       }
     }
+    player.session.sendGmcp('Room.Info', {
+      id: room.id,
+      zoneId: room.zoneId,
+      title: room.title.replace(/\{[a-zA-Z]/g, ''),
+      exits: Object.keys(room.exits),
+    });
+
   }
 
   private async handleMove(
@@ -431,5 +447,9 @@ export class CommandRegistry {
 
     this.handleLook(player, world);
     QuestTracker.onRoomEntered(player, nextRoom.id, world);
+    await ScriptRunner.trigger('ON_ENTER', 'ROOM', nextRoom.id, { world, room: nextRoom, player });
+    for (const mob of nextRoom.mobs.values()) {
+      await ScriptRunner.trigger('ON_ENTER', 'MOB', mob.templateId, { world, room: nextRoom, player, mob });
+    }
   }
 }

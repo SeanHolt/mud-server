@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   accounts,
+  characterBestiary,
   characters,
   itemInstances,
   itemTemplates,
@@ -92,7 +93,15 @@ export class CharacterSelectState implements ConnectionState {
         inventory.push(liveItem);
       }
     }
+    const bestiaryRows = await db
+      .select()
+      .from(characterBestiary)
+      .where(eq(characterBestiary.characterId, charRow.id));
 
+    const bestiary = new Map<number, number>();
+    for (const row of bestiaryRows) {
+      bestiary.set(row.mobTemplateId, row.killCount);
+    }
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -115,6 +124,7 @@ export class CharacterSelectState implements ConnectionState {
       equipment,
       waitTicks: 0,
       characterClass: charRow.characterClass,
+      bestiary,
     };
 
     session.characterId = player.characterId;

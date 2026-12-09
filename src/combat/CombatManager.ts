@@ -1,4 +1,6 @@
+import { BestiaryTracker } from "../commands/BestiaryCommands.js";
 import { QuestTracker } from "../commands/QuestCommands.js";
+import { ScriptRunner } from "../engine/ScriptRunner.js";
 import { LiveItem, LiveMob, LivePlayer } from "../world/Entities.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { Room } from "../world/Room.js";
@@ -22,10 +24,10 @@ export class CombatManager {
     return Math.max(1, total);
   }
 
-  public static processCombatRound(
+  public static async processCombatRound(
     world: World,
     sendPrompt: (p: LivePlayer) => void,
-  ): void {
+  ): Promise<void> {
     const affectedPlayers = new Set<LivePlayer>();
 
     const startRoundOutput = (player: LivePlayer) => {
@@ -64,10 +66,10 @@ export class CombatManager {
       if (hitRoll < 5) {
         player.session.sendLine(`You swing at ${mob.shortDesc} and miss!`);
       } else {
-        const damage = Math.max(
-          1,
-          this.rollDice(weaponDice) + strBonus + bonuses.damroll,
-        );
+        const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
+        const physElemMult = mob.aiFlags.includes('WEAK_PHYSICAL') ? 1.35 : mob.aiFlags.includes('RES_PHYSICAL') ? 0.65 : 1.0;
+        const baseDmg = this.rollDice(weaponDice) + strBonus + bonuses.damroll;
+        const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult));
         mob.hp -= damage;
         player.session.sendLine(
           `{GYou strike ${mob.shortDesc} for ${damage} damage!{x`,
@@ -117,7 +119,10 @@ export class CombatManager {
           mob.targetId = undefined;
           continue;
         }
-
+        if (!targetPlayer.targetId) {
+          targetPlayer.targetId = mob.instanceId;
+          delete targetPlayer.flags['position'];
+        }
         const rawDamage = this.rollDice(mob.damageDice);
         const mitigation = Math.floor(
           this.getPlayerArmorClass(targetPlayer) / 3,
@@ -142,7 +147,12 @@ export class CombatManager {
             );
           }
         }
-
+        void ScriptRunner.trigger('ON_FIGHT_TICK', 'MOB', mob.templateId, {
+          world,
+          room,
+          player: targetPlayer,
+          mob,
+        });
         if (targetPlayer.hp <= 0) {
           this.handlePlayerDeath(targetPlayer, mob, room, world);
         }
@@ -170,6 +180,13 @@ export class CombatManager {
     room: Room,
     world: World,
   ): void {
+    void ScriptRunner.trigger('ON_DEATH', 'MOB', mob.templateId, {
+      world,
+      room,
+      player: killer,
+      mob,
+    });
+
     room.mobs.delete(mob.instanceId);
     killer.targetId = undefined;
 
@@ -178,6 +195,7 @@ export class CombatManager {
 
     killer.exp += mob.expReward;
     killer.session.sendLine(`{YYou gain ${mob.expReward} experience!{x`);
+    BestiaryTracker.recordKill(killer, mob);
 
     const corpseContents: LiveItem[] = [];
     const zoneItems = Array.from(world.itemPrototypes.values());

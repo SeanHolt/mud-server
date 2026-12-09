@@ -14,7 +14,7 @@ export class GameEngine {
   constructor(
     public readonly world: World,
     public readonly commands: CommandRegistry,
-  ) {}
+  ) { }
 
   public start(tickMs = 250): void {
     this.interval = setInterval(() => {
@@ -46,9 +46,15 @@ export class GameEngine {
   public sendPrompt(player: LivePlayer): void {
     const effMaxHp = ItemStats.getEffectiveMaxHp(player);
     const effMaxMana = ItemStats.getEffectiveMaxMana(player);
-    player.session.send(
-      `\r\n<{G${player.hp}/${effMaxHp}hp {C${player.mana}/${effMaxMana}m {Y${player.moves}/${player.maxMoves}mv{x> `,
-    );
+    player.session.sendGmcp('Char.Vitals', {
+      hp: player.hp,
+      maxHp: effMaxHp,
+      mana: player.mana,
+      maxMana: effMaxMana,
+      moves: player.moves,
+      maxMoves: player.maxMoves,
+    });
+    player.session.send(`\r\n<{G${player.hp}/${effMaxHp}hp {C${player.mana}/${effMaxMana}m {Y${player.moves}/${player.maxMoves}mv{x> `);
   }
 
   private async pulse(): Promise<void> {
@@ -72,7 +78,7 @@ export class GameEngine {
 
     // Combat round every 2 seconds (8 ticks @ 250ms)
     if (this.tickCount % 8 === 0) {
-      CombatManager.processCombatRound(this.world, (p) => this.sendPrompt(p));
+      await CombatManager.processCombatRound(this.world, (p) => this.sendPrompt(p));
     }
     // NPC AI behavior every 3 seconds (12 ticks @ 250ms)
     if (this.tickCount % 12 === 0) {

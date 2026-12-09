@@ -2,6 +2,7 @@ import { CommandRegistry } from "./CommandRegistry.js";
 import { LiveMob, LivePlayer } from "../world/Entities.js";
 import { World, ItemTemplate } from "../world/World.js";
 import { ItemStats } from "../world/ItemStats.js";
+import { ScriptRunner } from "../engine/ScriptRunner.js";
 
 function findShopkeeper(player: LivePlayer, world: World): LiveMob | undefined {
   const room = world.rooms.get(player.roomId);
@@ -60,8 +61,8 @@ export function registerShopCommands(registry: CommandRegistry): void {
     const proto = !Number.isNaN(num)
       ? stock[num - 1]
       : stock.find((i) =>
-          i.keywords.toLowerCase().includes(args.toLowerCase()),
-        );
+        i.keywords.toLowerCase().includes(args.toLowerCase()),
+      );
 
     if (!proto)
       return player.session.sendLine(`${keeper.shortDesc} doesn't sell that.`);
@@ -113,53 +114,50 @@ export function registerShopCommands(registry: CommandRegistry): void {
     );
   });
 
-  registry.register(
-    "quaff",
-    (player, args, world) => {
-      if (!args) return player.session.sendLine("Drink or quaff what?");
+  registry.register('quaff', async (player, args, world) => {
+    if (!args) return player.session.sendLine('Drink or quaff what?');
 
-      const kw = args.toLowerCase();
-      const item = player.inventory.find((i) =>
-        i.keywords
-          .toLowerCase()
-          .split(/\s+/)
-          .some((k) => k.startsWith(kw)),
-      );
-      if (!item) return player.session.sendLine("You aren't carrying that.");
-      if (item.itemType !== "CONSUMABLE") {
-        player.session.sendLine("You can't drink that!");
-        return;
-      }
+    const kw = args.toLowerCase();
+    const item = player.inventory.find((i) =>
+      i.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
+    );
+    if (!item) return player.session.sendLine("You aren't carrying that.");
 
+    const hasUseScript = world.activeScripts.some(
+      (s) =>
+        s.isActive &&
+        s.trigger === 'ON_USE' &&
+        s.targetType === 'ITEM' &&
+        s.targetTemplateId === item.templateId
+    );
+
+    if (item.itemType !== 'CONSUMABLE' && !hasUseScript) {
+      player.session.sendLine("You can't drink or use that!");
+      return;
+    }
+
+    if (item.itemType === 'CONSUMABLE') {
       player.inventory = player.inventory.filter((i) => i !== item);
-      const healHp =
-        typeof item.properties.healHp === "number" ? item.properties.healHp : 0;
-      const healMana =
-        typeof item.properties.healMana === "number"
-          ? item.properties.healMana
-          : 0;
+    }
 
-      if (healHp > 0)
-        player.hp = Math.min(
-          ItemStats.getEffectiveMaxHp(player),
-          player.hp + healHp,
-        );
-      if (healMana > 0)
-        player.mana = Math.min(
-          ItemStats.getEffectiveMaxMana(player),
-          player.mana + healMana,
-        );
+    const healHp = typeof item.properties.healHp === 'number' ? item.properties.healHp : 0;
+    const healMana = typeof item.properties.healMana === 'number' ? item.properties.healMana : 0;
 
-      player.session.sendLine(
-        `{GYou quaff ${item.shortDesc} and feel refreshed!{x`,
-      );
-      world.rooms
-        .get(player.roomId)
-        ?.broadcast(
-          `${player.name} quaffs ${item.shortDesc}.`,
-          player.characterId,
-        );
-    },
-    ["drink", "use"],
-  );
+    if (healHp > 0) player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + healHp);
+    if (healMana > 0) player.mana = Math.min(ItemStats.getEffectiveMaxMana(player), player.mana + healMana);
+
+    const room = world.rooms.get(player.roomId);
+    player.session.sendLine(`{GYou use ${item.shortDesc}.{x`);
+    room?.broadcast(`${player.name} uses ${item.shortDesc}.`, player.characterId);
+
+    if (room) {
+      await ScriptRunner.trigger('ON_USE', 'ITEM', item.templateId, {
+        world,
+        room,
+        player,
+        item,
+      });
+    }
+  }, ['drink', 'use']);
+
 }

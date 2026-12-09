@@ -3,6 +3,7 @@ import { CombatManager } from "../combat/CombatManager.js";
 import { CommandRegistry } from "./CommandRegistry.js";
 import { LiveMob, LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
+import { BestiaryTracker } from "./BestiaryCommands.js";
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -105,7 +106,29 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
     player.mana -= ability.manaCost;
     player.waitTicks = ability.waitTicks;
+
+    const hpBefore = mob.hp;
     ability.execute(player, mob, room);
+
+    // Apply Bestiary mastery & elemental weakness/resistance multipliers to damage dealt
+    const rawDealt = Math.max(0, hpBefore - mob.hp);
+    if (rawDealt > 0) {
+      const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
+      let elemMult = 1.0;
+
+      if (ability.element) {
+        if (mob.aiFlags.includes(`WEAK_${ability.element}`)) {
+          elemMult = 1.5;
+          player.session.sendLine(`{Y[Exploited ${ability.element} Weakness!]{x`);
+        } else if (mob.aiFlags.includes(`RES_${ability.element}`)) {
+          elemMult = 0.5;
+          player.session.sendLine(`{C[${mob.shortDesc} resists ${ability.element}!]{x`);
+        }
+      }
+
+      const finalDealt = Math.max(1, Math.floor(rawDealt * masteryMult * elemMult));
+      mob.hp = hpBefore - finalDealt;
+    }
 
     // Engage combat or resolve lethal skill hit
     if (mob.hp <= 0) {

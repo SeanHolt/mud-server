@@ -1,23 +1,31 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { World } from '../world/World.js';
+import { BuilderApiHandler } from './BuilderApiHandler.js';
 
 export class WebClientServer {
   private server: http.Server;
+  private builderApi: BuilderApiHandler;
 
-  constructor(private wsPort: number) {
-    this.server = http.createServer((req, res) => {
+  constructor(private wsPort: number, world: World) {
+    this.builderApi = new BuilderApiHandler(world);
+
+    this.server = http.createServer(async (req, res) => {
+      if (await this.builderApi.handle(req, res)) return;
+
       if (req.url === '/config.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript' });
         res.end(`window.MUD_WS_PORT = ${this.wsPort};`);
         return;
       }
 
-      const filePath = path.join(process.cwd(), 'public', 'index.html');
+      const targetFile = req.url?.startsWith('/builder') ? 'builder.html' : 'index.html';
+      const filePath = path.join(process.cwd(), 'public', targetFile);
       fs.readFile(filePath, (err, content) => {
         if (err) {
-          res.writeHead(500, { 'Content-Type': 'text/plain' });
-          res.end('Failed to load web client.');
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('File not found.');
           return;
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -28,7 +36,7 @@ export class WebClientServer {
 
   public listen(port: number): void {
     this.server.listen(port, () => {
-      console.log(`[WebClient] Browser terminal available at http://localhost:${port}`);
+      console.log(`[WebClient] Terminal: http://localhost:${port} | Visual Builder: http://localhost:${port}/builder.html`);
     });
   }
 }

@@ -20,12 +20,27 @@ export class ClientSession extends EventEmitter {
   public terminalWidth = 80;
   public terminalHeight = 24;
   public clientName = "unknown";
+  public gmcpEnabled = false;
 
   constructor(id: string, protocol: ProtocolType, transport: TransportAdapter) {
     super();
     this.id = id;
     this.protocol = protocol;
     this.transport = transport;
+  }
+  public sendGmcp(pkg: string, data: unknown): void {
+    if (this.protocol === 'TELNET' && this.gmcpEnabled && this.transport.writeRaw) {
+      const payload = Buffer.from(`${pkg} ${JSON.stringify(data)}`, 'utf8');
+      const packet = Buffer.concat([
+        Buffer.from([0xff, 0xfa, 0xc9]), // IAC SB GMCP (201)
+        payload,
+        Buffer.from([0xff, 0xf0]),       // IAC SE
+      ]);
+      this.transport.writeRaw(packet);
+    } else if (this.protocol === 'WEBSOCKET') {
+      // Optional: WebSocket clients can also receive structured GMCP frames if desired
+      this.emit('gmcpOut', { pkg, data });
+    }
   }
 
   public send(message: string): void {

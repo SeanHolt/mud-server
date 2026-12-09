@@ -3,6 +3,7 @@ import { LiveMob, LivePlayer } from "../world/Entities.js";
 import { Room } from "../world/Room.js";
 import { World } from "../world/World.js";
 import { ItemStats } from "../world/ItemStats.js";
+import { ElementType } from "../commands/BestiaryCommands.js";
 
 export type CharacterClass = "WARRIOR" | "MAGE" | "CLERIC" | "ROGUE";
 
@@ -49,6 +50,7 @@ export interface AbilityDef {
   waitTicks: number;
   targetType: "OFFENSIVE" | "SELF_OR_ALLY";
   description: string;
+  element?: ElementType;
   execute(player: LivePlayer, target: LiveMob | LivePlayer, room: Room): void;
 }
 

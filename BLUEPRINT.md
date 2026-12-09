@@ -37,8 +37,8 @@
 ### Networking & Web Client (`src/network/`, `public/`)
 
 - `AnsiFormatter.ts`: `AnsiFormatter.format(text, enableColor?)`
-- `ClientSession.ts`: `id`, `protocol`, `commandQueue`, `accountId`, `characterId`, `terminalWidth`, `terminalHeight`, `clientName`, `send()`, `sendLine()`, `setEcho(bool)`, `disconnect()`
-- `TelnetServer.ts` & `TelnetNegotiator.ts`: Handles IAC `NAWS`, `TTYPE`, `SGA`, `ECHO` masking.
+* `ClientSession.ts`: `id`, `protocol`, `commandQueue`, `accountId`, `characterId`, `terminalWidth`, `terminalHeight`, `clientName`, `gmcpEnabled`, `send()`, `sendLine()`, `setEcho(bool)`, `sendGmcp(pkg, data)`, `disconnect()`
+* `TelnetServer.ts` & `TelnetNegotiator.ts`: Handles IAC `NAWS`, `TTYPE`, `SGA`, `ECHO` masking, `GMCP` (opt `201`, emits `'gmcp'`), and `MSDP` (opt `69`).
 - `WebSocketServer.ts` & `WebClientServer.ts` + `public/index.html`: Browser CRT terminal with ANSI rendering and live HP/Mana/Move bars.
 
 ### World, Items, Combat & Engine (`src/world/`, `src/combat/`, `src/engine/`)
@@ -63,6 +63,17 @@
 
 ### Sandboxed Scripting Engine (`src/engine/ScriptRunner.ts`)
 * **`src/engine/ScriptRunner.ts`**: `ScriptRunner.trigger(triggerType, targetType, targetTemplateId, execCtx)` & `ScriptRunner.runScript(script, execCtx)`. Executes builder JavaScript inside a `quickjs-emscripten` WebAssembly sandbox (`15ms` timeout, `2MB` memory limit) with curated `ctx` middleware (`roomId`, `playerName`, `playerLevel`, `mobName`, `itemName`, `speech`, `say()`, `echo()`, `sendToPlayer()`, `damagePlayer()`, `healPlayer()`, `giveGold()`, `giveItem()`, `spawnMob()`, `getFlag()`, `setFlag()`).
+
+* **`src/states/ScriptEditState.ts` & `src/commands/OlcCommands.ts`**: Interactive `sedit` editor (`name`, `trigger`, `target <ROOM|MOB|ITEM> <id>`, `cond`, `toggle`, multi-line `code` ended with `@`), plus `slist` and `sdel`.
+* **Event Hooks**: `ON_ENTER` (`CommandRegistry.handleMove`), `ON_SAY` (`CommandRegistry.say`), `ON_FIGHT_TICK` (`CombatManager.processCombatRound`), `ON_DEATH` (`CombatManager.handleMobDeath`), `ON_USE` (`ShopCommands.quaff`).
+
+### Web Visual World Builder (`src/network/BuilderApiHandler.ts`, `public/builder.html`)
+* **`src/network/BuilderApiHandler.ts`**: Basic-Auth protected REST API (`/api/builder/world`, `POST /api/builder/rooms`, `PUT /api/builder/rooms/:id`, `POST /api/builder/zones`) requiring `BUILDER` or `ADMIN` role.
+* **`public/builder.html` & `WebClientServer.ts`**: Drag-and-drop node canvas at `http://localhost:3000/builder.html` for visual room layout, exit linking, and live room property updates.
+
+### Monster Bestiary & Elemental Weaknesses (`src/commands/BestiaryCommands.ts`)
+* **`src/commands/BestiaryCommands.ts`**: `BestiaryTracker` (`getKills`, `recordKill`, `getMasteryBonusMultiplier`, `getMobWeaknesses`, `getMobResistances`) & `registerBestiaryCommands(registry)` (`bestiary [name|id]`, `study [mob]`). Tracks per-mob kill counts (`kills_<templateId>` in `player.flags`), unlocking HP/dice at 1 kill, weaknesses/resistances + `1.05x` damage at 5 kills, and rewards/AI + `1.12x` damage at 15 kills.
+* **OLC & Combat Integration**: `medit` supports `weak <ELEMENT>` (`WEAK_<ELEMENT>`) and `res <ELEMENT>` (`RES_<ELEMENT>`); `CombatManager` and `SkillCommands` apply mastery and elemental multipliers (`1.5x` weakness / `0.5x` resistance).
 
 ---
 
@@ -96,5 +107,6 @@
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)
 - [ ] Party / Group System (`src/commands/GroupCommands.ts`: `follow`, `group`, `gtell`, shared XP)
 - [ ] Day/Night Cycle, Weather & Light Sources (`src/engine/AtmosphereManager.ts`: `LIGHT` slot + `DARK` rooms)
-- [ ] Sandboxed Custom Scripting (`src/engine/ScriptRunner.ts` with `quickjs-emscripten` & `sedit` OLC)
-- [ ] Integrate sandboxed ScriptRunner (`sedit` & event hooks) *(Deferred)*
+- [x] Integrate sandboxed ScriptRunner (`sedit`, `slist`, `sdel` & `ON_ENTER` / `ON_SAY` / `ON_FIGHT_TICK` / `ON_DEATH` / `ON_USE` hooks)
+- [x] Add Social Emotes, Global Channels (`ooc`, `gossip`), Private Messaging (`tell`, `reply`), and `ignore` System
+- [x] Add Monster Bestiary, Kill Mastery Tiers & Elemental Weaknesses/Resistances (`bestiary`, `study`, `medit` `weak`/`res`)
