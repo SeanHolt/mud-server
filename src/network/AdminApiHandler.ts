@@ -6,6 +6,7 @@ import { accounts, characters } from '../db/schema.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { World } from '../world/World.js';
+import { AuditLogger } from '../db/AuditLogger.js';
 
 function verifyPassword(password: string, stored: string): boolean {
   const [salt, key] = stored.split(':');
@@ -49,7 +50,7 @@ function sendJson(res: http.ServerResponse, status: number, payload: unknown): v
 }
 
 export class AdminApiHandler {
-  constructor(private world: World) {}
+  constructor(private world: World) { }
 
   public async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
     const url = req.url ?? '';
@@ -120,6 +121,7 @@ export class AdminApiHandler {
         onlinePlayers,
         activeCombats,
         accounts: allAccounts,
+        recentAudits: await AuditLogger.getRecent(20),
       });
       return true;
     }
@@ -216,7 +218,13 @@ export class AdminApiHandler {
       sendJson(res, 200, { ok: true });
       return true;
     }
-
+    if (req.method === 'POST' && url === '/api/admin/revert') {
+      const body = await readJsonBody(req);
+      const auditId = Number(body.auditId);
+      const result = await AuditLogger.revert(auditId, adminName, this.world);
+      sendJson(res, result.ok ? 200 : 400, result);
+      return true;
+    }
     sendJson(res, 404, { error: 'Unknown admin endpoint' });
     return true;
   }

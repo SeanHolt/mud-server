@@ -2,6 +2,7 @@ import { ClientSession } from '../network/ClientSession.js';
 import { ConnectionState, SessionRouter } from './ConnectionState.js';
 import { PlayingState } from './CharacterStates.js';
 import { LivePlayer } from '../world/Entities.js';
+import { AuditLogger, AuditTargetType } from '../db/AuditLogger.js';
 
 export type MenuInputMode =
   | { kind: 'MAIN' }
@@ -20,11 +21,34 @@ export interface MenuEntry {
 export abstract class MenuOlcState implements ConnectionState {
   protected mode: MenuInputMode = { kind: 'MAIN' };
 
-  constructor(protected router: SessionRouter, protected player: LivePlayer) {}
+  constructor(protected router: SessionRouter, protected player: LivePlayer) { }
 
   protected abstract getTitle(): string;
   protected abstract getEntries(): MenuEntry[];
   protected abstract saveToDatabase(): Promise<void>;
+
+  protected abstract getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  };
+
+  private async commitWithAudit(): Promise<void> {
+    const before = this.getAuditTarget();
+    await this.saveToDatabase();
+    const after = this.getAuditTarget();
+    await AuditLogger.log({
+      actorName: this.player.name,
+      actorRole: this.player.role,
+      category: 'OLC',
+      action: `EDIT_${before.targetType}`,
+      targetType: before.targetType,
+      targetId: before.targetId,
+      summary: `Edited ${before.targetType} #${before.targetId}`,
+      beforeSnapshot: before.snapshot,
+      afterSnapshot: after.snapshot,
+    });
+  }
 
   public enter(session: ClientSession): void {
     this.mode = { kind: 'MAIN' };
@@ -78,7 +102,7 @@ export abstract class MenuOlcState implements ConnectionState {
     if (this.mode.kind === 'PROMPT') {
       if (trimmed) {
         await this.mode.onSubmit(trimmed);
-        await this.saveToDatabase();
+        await this.commitWithAudit();
         session.sendLine('{GSaved.{x');
       }
       this.enter(session);
@@ -88,7 +112,7 @@ export abstract class MenuOlcState implements ConnectionState {
     if (this.mode.kind === 'MULTILINE') {
       if (trimmed === '@') {
         await this.mode.onSave(this.mode.lines.join(' ').trim());
-        await this.saveToDatabase();
+        await this.commitWithAudit();
         session.sendLine('{GSaved text.{x');
         this.enter(session);
         return;
@@ -123,7 +147,7 @@ export abstract class MenuOlcState implements ConnectionState {
         else current.add(upper);
       }
       await this.mode.setFlags(Array.from(current));
-      await this.saveToDatabase();
+      await this.commitWithAudit();
       this.renderFlagsMenu(session);
       return;
     }

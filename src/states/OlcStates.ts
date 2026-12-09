@@ -5,6 +5,7 @@ import { SessionRouter } from './ConnectionState.js';
 import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 import { LivePlayer } from '../world/Entities.js';
 import { Room } from '../world/Room.js';
+import { AuditTargetType } from '../db/AuditLogger.js';
 
 const ROOM_FLAG_OPTIONS = ['SAFE', 'NO_MOB', 'INN', 'BANK', 'FORGE', 'ALCHEMY', 'FOR_SALE'];
 
@@ -16,6 +17,19 @@ export class RoomEditState extends MenuOlcState {
   protected getTitle(): string {
     return `OLC Room Editor [Room #${this.room.id} - Zone #${this.room.zoneId}]`;
   }
+  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+  return {
+    targetType: 'ROOM',
+    targetId: this.room.id,
+    snapshot: structuredClone({
+      zoneId: this.room.zoneId,
+      title: this.room.title,
+      description: this.room.description,
+      exits: this.room.exits,
+      flags: this.room.flags,
+    }),
+  };
+}
 
   protected async saveToDatabase(): Promise<void> {
     await db.update(roomTemplates).set({

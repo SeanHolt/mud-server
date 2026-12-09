@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import { QuestEditState } from "../states/QuestEditState.js";
 import { CraftEditState } from "../states/CraftEditState.js";
 import { ScriptEditState } from "../states/ScriptEditState.js";
+import { AuditLogger } from "../db/AuditLogger.js";
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === "BUILDER" || player.role === "ADMIN") return true;
@@ -241,83 +242,80 @@ export function registerOlcCommands(
   }, [], { category: 'OLC / Admin', builderOnly: true });
 
   // --- SAFE PROTOTYPE DELETION ---
-  registry.register("rdel", async (player, args, world) => {
+  registry.register('rdel', async (player, args, world) => {
     if (!isBuilder(player)) return;
-    const targetId = Number.parseInt(args, 10);
-    if (Number.isNaN(targetId))
-      return player.session.sendLine("Usage: rdel <roomId>");
-    if (targetId === 1)
-      return player.session.sendLine(
-        "{RRoom #1 (Default Recall) cannot be deleted.{x",
-      );
+    const id = Number.parseInt(args, 10);
+    const target = world.rooms.get(id);
+    if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: rdel <roomId>');
+    if (id === 1) return player.session.sendLine('{RCannot delete Room #1.{x');
 
-    const targetRoom = world.rooms.get(targetId);
-    if (!targetRoom)
-      return player.session.sendLine(`Room #${targetId} does not exist.`);
-    if (targetRoom.players.size > 0) {
-      return player.session.sendLine(
-        "{RCannot delete a room while players are inside it.{x",
-      );
-    }
+    const snapshot = structuredClone({
+      zoneId: target.zoneId,
+      title: target.title,
+      description: target.description,
+      exits: target.exits,
+      flags: target.flags,
+    });
 
-    // Clean up any exits in other rooms pointing to this deleted room
-    for (const room of world.rooms.values()) {
-      let modified = false;
-      for (const [dir, exit] of Object.entries(room.exits)) {
-        if (exit.targetRoomId === targetId) {
-          delete room.exits[dir];
-          modified = true;
-        }
-      }
-      if (modified) {
-        await db
-          .update(roomTemplates)
-          .set({ exits: room.exits })
-          .where(eq(roomTemplates.id, room.id));
-      }
-    }
-
-    await db.delete(roomTemplates).where(eq(roomTemplates.id, targetId));
-    world.rooms.delete(targetId);
-    player.session.sendLine(
-      `{YDeleted Room #${targetId} and cleaned up inbound exits.{x`,
-    );
+    await db.delete(roomTemplates).where(eq(roomTemplates.id, id));
+    world.rooms.delete(id);
+    await AuditLogger.log({
+      actorName: player.name,
+      actorRole: player.role,
+      category: 'OLC',
+      action: 'DELETE_ROOM',
+      targetType: 'ROOM',
+      targetId: id,
+      summary: `Deleted Room #${id} (${target.title})`,
+      beforeSnapshot: snapshot,
+    });
+    player.session.sendLine(`{YDeleted Room #${id}.{x`);
   }, [], { category: 'OLC / Admin', builderOnly: true });
 
-  registry.register("mdel", async (player, args, world) => {
+  registry.register('mdel', async (player, args, world) => {
     if (!isBuilder(player)) return;
-    const targetId = Number.parseInt(args, 10);
-    if (Number.isNaN(targetId) || !world.mobPrototypes.has(targetId)) {
-      return player.session.sendLine("Usage: mdel <mobId>");
-    }
+    const id = Number.parseInt(args, 10);
+    const target = world.mobPrototypes.get(id);
+    if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: mdel <mobId>');
 
-    // Despawn any live instances of this mob across all rooms
-    for (const room of world.rooms.values()) {
-      for (const [instId, mob] of room.mobs.entries()) {
-        if (mob.templateId === targetId) room.mobs.delete(instId);
-      }
-    }
-
-    await db.delete(mobTemplates).where(eq(mobTemplates.id, targetId));
-    world.mobPrototypes.delete(targetId);
-    player.session.sendLine(
-      `{YDeleted Mob Prototype #${targetId} and despawned live instances.{x`,
-    );
+    const snapshot = structuredClone({ ...target });
+    await db.delete(mobTemplates).where(eq(mobTemplates.id, id));
+    world.mobPrototypes.delete(id);
+    await AuditLogger.log({
+      actorName: player.name,
+      actorRole: player.role,
+      category: 'OLC',
+      action: 'DELETE_MOB',
+      targetType: 'MOB',
+      targetId: id,
+      summary: `Deleted Mob #${id} (${target.shortDesc})`,
+      beforeSnapshot: snapshot,
+    });
+    player.session.sendLine(`{YDeleted Mob #${id}.{x`);
   }, [], { category: 'OLC / Admin', builderOnly: true });
 
-  registry.register("odel", async (player, args, world) => {
+  registry.register('odel', async (player, args, world) => {
     if (!isBuilder(player)) return;
-    const targetId = Number.parseInt(args, 10);
-    if (Number.isNaN(targetId) || !world.itemPrototypes.has(targetId)) {
-      return player.session.sendLine("Usage: odel <itemId>");
-    }
+    const id = Number.parseInt(args, 10);
+    const target = world.itemPrototypes.get(id);
+    if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: odel <itemId>');
 
-    await db.delete(itemTemplates).where(eq(itemTemplates.id, targetId));
-    world.itemPrototypes.delete(targetId);
-    player.session.sendLine(
-      `{YDeleted Item Prototype #${targetId} (and cascading DB instances).{x`,
-    );
+    const snapshot = structuredClone({ ...target });
+    await db.delete(itemTemplates).where(eq(itemTemplates.id, id));
+    world.itemPrototypes.delete(id);
+    await AuditLogger.log({
+      actorName: player.name,
+      actorRole: player.role,
+      category: 'OLC',
+      action: 'DELETE_ITEM',
+      targetType: 'ITEM',
+      targetId: id,
+      summary: `Deleted Item #${id} (${target.shortDesc})`,
+      beforeSnapshot: snapshot,
+    });
+    player.session.sendLine(`{YDeleted Item #${id}.{x`);
   }, [], { category: 'OLC / Admin', builderOnly: true });
+
   registry.register("qlist", (player, _args, world) => {
     if (!isBuilder(player)) return;
     player.session.sendLine("\r\n{Y=== Quests ==={x");

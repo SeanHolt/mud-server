@@ -7,6 +7,7 @@ import { ItemStats } from "../world/ItemStats.js";
 import { LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { CommandRegistry } from "./CommandRegistry.js";
+import { AuditLogger } from "../db/AuditLogger.js";
 
 function isAdmin(player: LivePlayer): boolean {
   if (player.role === "ADMIN") return true;
@@ -31,6 +32,38 @@ function findOnlinePlayer(world: World, query: string): LivePlayer | undefined {
 
 export function registerAdminCommands(registry: CommandRegistry): void {
   // --- 1. ROLE & ACCOUNT MODERATION ---
+  registry.register('audit', async (player, args) => {
+    if (!isStaff(player)) return;
+    const limit = Math.min(50, Math.max(5, Number.parseInt(args.trim(), 10) || 15));
+    const rows = await AuditLogger.getRecent(limit);
+
+    player.session.sendLine(`\r\n{Y=== Recent Audit Trail (Last ${rows.length}) ==={x`);
+    for (const r of rows) {
+      const revTag = r.revertedAt
+        ? '{D[REVERTED]{x'
+        : r.beforeSnapshot
+          ? '{G[REVERTIBLE]{x'
+          : '{D[LOG]{x';
+      const time = r.createdAt.toISOString().slice(11, 19);
+      player.session.sendLine(
+        `  [{W#${String(r.id).padStart(3)}{x] ${time} ${revTag} {C${r.actorName.padEnd(10)}{x} ${r.summary}`
+      );
+    }
+    player.session.sendLine('\r\nAdmins can roll back any [REVERTIBLE] entry with: `revert <auditId>`');
+  }, ['auditlog'], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('revert', async (player, args, world) => {
+    if (!isAdmin(player)) return;
+    const auditId = Number.parseInt(args.trim(), 10);
+    if (Number.isNaN(auditId)) {
+      player.session.sendLine('Usage: revert <auditId>');
+      return;
+    }
+
+    const res = await AuditLogger.revert(auditId, player.name, world);
+    player.session.sendLine(res.ok ? `{G${res.message}{x` : `{R${res.message}{x`);
+  }, ['rollback'], { category: 'OLC / Admin', builderOnly: true });
+
   registry.register(
     "setrole",
     async (player, args, world) => {
@@ -54,9 +87,9 @@ export function registerAdminCommands(registry: CommandRegistry): void {
       const [acc] = accountId
         ? await db.select().from(accounts).where(eq(accounts.id, accountId))
         : await db
-            .select()
-            .from(accounts)
-            .where(eq(accounts.username, targetArg.toLowerCase()));
+          .select()
+          .from(accounts)
+          .where(eq(accounts.username, targetArg.toLowerCase()));
 
       if (!acc) {
         player.session.sendLine(
@@ -94,13 +127,13 @@ export function registerAdminCommands(registry: CommandRegistry): void {
       const online = findOnlinePlayer(world, targetArg);
       const [acc] = online
         ? await db
-            .select()
-            .from(accounts)
-            .where(eq(accounts.id, online.accountId))
+          .select()
+          .from(accounts)
+          .where(eq(accounts.id, online.accountId))
         : await db
-            .select()
-            .from(accounts)
-            .where(eq(accounts.username, targetArg.toLowerCase()));
+          .select()
+          .from(accounts)
+          .where(eq(accounts.username, targetArg.toLowerCase()));
 
       if (!acc)
         return player.session.sendLine(
@@ -233,8 +266,8 @@ export function registerAdminCommands(registry: CommandRegistry): void {
         targetArg === "all"
           ? Array.from(world.players.values())
           : [findOnlinePlayer(world, targetArg)].filter((p): p is LivePlayer =>
-              Boolean(p),
-            );
+            Boolean(p),
+          );
 
       if (targets.length === 0)
         return player.session.sendLine("Player not found online.");

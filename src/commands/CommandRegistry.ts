@@ -22,6 +22,7 @@ import { getPlayerPref, registerConfigCommands } from "./ConfigCommands.js";
 import { registerMarketCommands } from "./MarketCommands.js";
 import { getRemortCount, registerRemortCommands } from "./RemortCommands.js";
 import { registerBoardMailCommands } from "./BoardMailCommands.js";
+import { AuditLogger } from "../db/AuditLogger.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -98,6 +99,18 @@ export class CommandRegistry {
     if (!handler) {
       player.session.sendLine("Huh? Type 'help' for a list of commands.");
       return;
+    }
+    const meta = this.registryMeta.find(
+      (m) => m.name === verb || m.aliases.includes(verb)
+    );
+    if (meta?.builderOnly && !['audit', 'wiznet', 'stat', 'goto'].includes(meta.name)) {
+      void AuditLogger.log({
+        actorName: player.name,
+        actorRole: player.role,
+        category: 'ADMIN',
+        action: meta.name.toUpperCase(),
+        summary: `${player.name} ran: ${rawInput.trim()}`,
+      });
     }
 
     await handler(player, args, world);

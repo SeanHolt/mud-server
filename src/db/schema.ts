@@ -267,3 +267,17 @@ export const playerMail = pgTable('player_mail', {
   isRead: boolean('is_read').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+export const auditLogs = pgTable('audit_logs', {
+  id: serial('id').primaryKey(),
+  actorName: varchar('actor_name', { length: 32 }).notNull(),
+  actorRole: varchar('actor_role', { length: 16 }).notNull(),
+  category: varchar('category', { length: 16 }).notNull(), // 'ADMIN' | 'OLC' | 'WEB_API'
+  action: varchar('action', { length: 64 }).notNull(),
+  targetType: varchar('target_type', { length: 24 }), // 'ROOM' | 'MOB' | 'ITEM' | 'ZONE' | 'QUEST' | 'RECIPE' | 'SCRIPT' | 'ACCOUNT' | 'PLAYER'
+  targetId: integer('target_id'),
+  summary: text('summary').notNull(),
+  beforeSnapshot: jsonb('before_snapshot').$type<Record<string, unknown> | null>().default(null),
+  afterSnapshot: jsonb('after_snapshot').$type<Record<string, unknown> | null>().default(null),
+  revertedAt: timestamp('reverted_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});

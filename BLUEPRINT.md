@@ -20,7 +20,7 @@
 * `itemInstances`: `id`, `templateId`, `ownerCharacterId`, `containerInstanceId`, `equippedSlot`, `customName`, `overrides`
 * `quests`: `id`, `name`, `giverMobId`, `minLevel`, `questType` (`KILL_MOB` | `COLLECT_ITEM` | `VISIT_ROOM`), `targetId`, `targetCount`, `introText`, `progressText`, `completeText`, `expReward`, `goldReward`, `itemRewardId`
 * `recipes`: `id`, `name`, `stationFlag`, `minLevel`, `ingredients` (`[{ itemTemplateId, count }]`), `resultItemId`, `resultCount`
-* `playerHouses` (`id`, `roomId`, `ownerCharacterId`, `guests`), `storageItems` (`id`, `ownerCharacterId`, `templateId`, `customName`, `overrides`), `marketListings` (`id`, `sellerCharacterId`, `sellerName`, `templateId`, `customName`, `overrides`, `price`, `status`, `createdAt`), `notes` (`id`, `boardName`, `authorName`, `subject`, `body`, `createdAt`), `playerMail` (`id`, `recipientCharacterId`, `senderName`, `subject`, `body`, `isRead`, `createdAt`), `scripts` (`id`, `name`, `trigger`, `condition`, `code`, `targetType`, `targetTemplateId`, `isActive`)
+* `playerHouses` (`id`, `roomId`, `ownerCharacterId`, `guests`), `storageItems` (`id`, `ownerCharacterId`, `templateId`, `customName`, `overrides`), `marketListings` (`id`, `sellerCharacterId`, `sellerName`, `templateId`, `customName`, `overrides`, `price`, `status`, `createdAt`), `notes` (`id`, `boardName`, `authorName`, `subject`, `body`, `createdAt`), `playerMail` (`id`, `recipientCharacterId`, `senderName`, `subject`, `body`, `isRead`, `createdAt`), `auditLogs` (`id`, `actorName`, `actorRole`, `category`, `action`, `targetType`, `targetId`, `summary`, `beforeSnapshot`, `afterSnapshot`, `revertedAt`, `createdAt`), `scripts` (`id`, `name`, `trigger`, `condition`, `code`, `targetType`, `targetTemplateId`, `isActive`)
 
 ---
 
@@ -31,6 +31,7 @@
 * `src/db/PlayerPersistence.ts`: `PlayerPersistence.savePlayer(player)` (syncs character, `itemInstances`, and upserts `characterBestiary`).
 * `src/db/seed.ts`, `seedWorldData.ts`, `seedCatalogData.ts`: `npm run db:seed [-- --fresh]` — populates 4 zones (*Grand City of Midgaard*, *The Whispering Woods*, *Sunken Catacombs of Malakor*, *Dragonspire Peaks & Obsidian Citadel*), 42 rooms, 22 mobs, 22 items, 4 quests, 4 recipes, plus `admin`/`admin123` (Aurelius, Lvl 50 Mage) and `player`/`player123` (Roland, Lvl 1 Warrior).
 * `src/importers/` & `src/db/importArea.ts`: `npm run db:import -- <file>` with `DikuRomParser` (`.are`) and `CircleMudParser` (`.wld/.mob/.obj/.zon`).
+* `src/db/AuditLogger.ts`: `AuditLogger.log(entry)`, `getRecent(limit)`, `revert(auditId, revertedBy, world)` — logs all admin commands and OLC edits/deletions with JSON snapshots and restores `beforeSnapshot` state to PostgreSQL and live `World` cache.
 
 ### Networking & Web Interfaces (`src/network/`, `public/`)
 * `AnsiFormatter.ts`: `AnsiFormatter.format(text, enableColor?)`
@@ -53,7 +54,7 @@
 * `CommandRegistry.ts`: Dynamic categorized `help` (column-padded, color-coded commands & aliases, role-filtered), target-aware `look` (rooms, directions, players + equipment, mobs + health condition, items), `north/south/east/west/up/down`, `say`, `who`, `score`, `rest`, `stand`, `kill`, `flee (escape)` (`attemptFlee`), `wimpy`, `recall (rec)`, `quit`.
 * `InventoryCommands.ts` (`inventory`, `equipment`, `get [all]`, `drop [all]`, `wear [all]`, `remove`), `ContainerCommands.ts` (`examine`, `put`, `loot`), `DoorCommands.ts` (`open`, `close`, `lock`, `unlock`), `ShopCommands.ts` (`list`, `buy`, `sell`, `value (appraise)`, `quaff`), `MarketCommands.ts` (`consign (auction)`, `market (bazaar) <list|buy|cancel>`, `collect`), `RemortCommands.ts` (`remort (ascend)`, `getRemortCount`, `getRetainedSkills`), `BoardMailCommands.ts` (`note (board) <list|read|write|delete>`, `mail <list|read|send|delete>`, `notifyUnreadMail`), `QuestCommands.ts` (`talk`, `quests`, `QuestTracker`), `CraftingCommands.ts` (`recipes`, `craft`, `gather`), `HousingCommands.ts` (`buyhouse`, `permit`, `chest`), `MapCommands.ts` (`map`, `scan`, `where`), `BestiaryCommands.ts` (`bestiary`, `study`, `BestiaryTracker`), `ConfigCommands.ts` (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color`), `SocialCommands.ts` (`tell`, `reply`, `ooc`, `gossip`, `channels`, `ignore`, `emote`, `socials`, + 10 emotes), `SkillCommands.ts` (`skills`, `cast`, + physical skill shortcuts).
 * `AdminCommands.ts`: `setrole`, `ban`, `unban`, `kick`, `transfer (trans)`, `restore`, `slay`, `purge`, `peace`, `givegold`, `setstat`, `wiznet (wiz, :)`, `announce (echoall)`, `reloadworld`, `shutdown`.
-* OLC (`MenuOlcBase.ts`, `OlcStates.ts`, `OlcEntityStates.ts`, `ZoneEditState.ts`, `QuestEditState.ts`, `CraftEditState.ts`, `ScriptEditState.ts`, `OlcCommands.ts`): `MenuOlcState` numbered menu engine powering `redit`, `medit`, `oedit`, plus `zedit`, `qedit`, `cedit`, `sedit`, `zlist/rlist/mlist/olist/qlist/clist/slist`, `rdel/mdel/odel/qdel/cdel/sdel`, `mspawn`, `oload`, `zreset`, `goto`, `setlevel`, `stat`.
+* `AdminCommands.ts`: `setrole`, `ban`, `unban`, `kick`, `transfer (trans)`, `restore`, `slay`, `purge`, `peace`, `givegold`, `setstat`, `wiznet (wiz, :)`, `announce (echoall)`, `reloadworld`, `shutdown`, `audit (auditlog)`, `revert (rollback)`.
 
 ---
 
@@ -93,6 +94,7 @@
 - [x] Prestige / Remort & Multiclassing System (`remort`, `ascend` at Level 50)
 - [x] In-Game Mail & Bulletin Boards (`notes` & `playerMail` tables, `board`/`note`, `mail`, `notifyUnreadMail`)
 - [x] Build Live Web Admin & Player Monitor Dashboard (`AdminApiHandler.ts` + `public/admin.html`)
+- [x] Add Admin & OLC Audit Trail with JSON Snapshots & `revert` Rollback (`auditLogs` table, `AuditLogger`, `audit`, `revert`)
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)
 - [ ] Party / Group System (`src/commands/GroupCommands.ts`: `follow`, `group`, `gtell`, shared XP)
 - [ ] Day/Night Cycle, Weather & Light Sources (`src/engine/AtmosphereManager.ts`: `LIGHT` slot + `DARK` rooms)
