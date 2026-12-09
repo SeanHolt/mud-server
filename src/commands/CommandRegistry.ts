@@ -19,6 +19,7 @@ import { ScriptRunner } from "../engine/ScriptRunner.js";
 import { registerSocialCommands } from "./SocialCommands.js";
 import { registerBestiaryCommands } from "./BestiaryCommands.js";
 import { getPlayerPref, registerConfigCommands } from "./ConfigCommands.js";
+import { registerMarketCommands } from "./MarketCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -49,6 +50,7 @@ export class CommandRegistry {
     registerSocialCommands(this);
     registerBestiaryCommands(this);
     registerConfigCommands(this);
+    registerMarketCommands(this);
   }
 
   public register(

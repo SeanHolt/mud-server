@@ -238,3 +238,14 @@ export const characterBestiary = pgTable('character_bestiary', {
 }, (table) => ({
   charMobUnique: uniqueIndex('char_mob_bestiary_idx').on(table.characterId, table.mobTemplateId),
 }));
+export const marketListings = pgTable('market_listings', {
+  id: serial('id').primaryKey(),
+  sellerCharacterId: integer('seller_character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  sellerName: varchar('seller_name', { length: 32 }).notNull(),
+  templateId: integer('template_id').references(() => itemTemplates.id, { onDelete: 'cascade' }).notNull(),
+  customName: varchar('custom_name', { length: 120 }),
+  overrides: jsonb('overrides').$type<Record<string, unknown>>().default({}).notNull(),
+  price: integer('price').notNull(),
+  status: varchar('status', { length: 16 }).default('ACTIVE').notNull(), // 'ACTIVE' | 'SOLD'
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
