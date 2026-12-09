@@ -44,6 +44,7 @@ export class GameEngine {
   }
 
   public sendPrompt(player: LivePlayer): void {
+    if (player.session.isQuietMode) return;
     const effMaxHp = ItemStats.getEffectiveMaxHp(player);
     const effMaxMana = ItemStats.getEffectiveMaxMana(player);
     player.session.sendGmcp('Char.Vitals', {
@@ -56,7 +57,6 @@ export class GameEngine {
     });
     player.session.send(`\r\n<{G${player.hp}/${effMaxHp}hp {C${player.mana}/${effMaxMana}m {Y${player.moves}/${player.maxMoves}mv{x> `);
   }
-
   private async pulse(): Promise<void> {
     this.tickCount++;
 

@@ -21,6 +21,8 @@ export class ClientSession extends EventEmitter {
   public terminalHeight = 24;
   public clientName = "unknown";
   public gmcpEnabled = false;
+  public isQuietMode = false;
+  public missedMessages: string[] = [];
 
   constructor(id: string, protocol: ProtocolType, transport: TransportAdapter) {
     super();
@@ -43,13 +45,27 @@ export class ClientSession extends EventEmitter {
     }
   }
 
-  public send(message: string): void {
-    const formatted = AnsiFormatter.format(message, this.colorEnabled);
+  public send(text: string, bypassQuiet = false): void {
+    const formatted = AnsiFormatter.format(text, this.colorEnabled);
+    if (this.isQuietMode && !bypassQuiet) {
+      const cleaned = formatted.replace(/^\r?\n+/, '').trimEnd();
+      if (cleaned) {
+        this.missedMessages.push(cleaned);
+        if (this.missedMessages.length > 100) this.missedMessages.shift();
+      }
+      return;
+    }
     this.transport.write(formatted);
   }
 
-  public sendLine(message = ""): void {
-    this.send(message + "\r\n");
+  public sendLine(text = '', bypassQuiet = false): void {
+    this.send(`${text}\r\n`, bypassQuiet);
+  }
+
+  public readAndClearMissed(): string[] {
+    const copy = [...this.missedMessages];
+    this.missedMessages = [];
+    return copy;
   }
 
   public enqueueCommand(rawLine: string): void {

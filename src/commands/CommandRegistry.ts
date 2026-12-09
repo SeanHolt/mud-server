@@ -117,6 +117,20 @@ export class CommandRegistry {
   }
 
   private registerDefaults(): void {
+    this.register('missed', (player) => {
+      const messages = player.session.readAndClearMissed();
+      if (messages.length === 0) {
+        player.session.sendLine('You have no unread buffered messages.');
+        return;
+      }
+
+      player.session.sendLine(`\r\n{Y=== Buffered Messages (${messages.length}) ==={x`);
+      for (const msg of messages) {
+        player.session.sendLine(`  ${msg}`);
+      }
+      player.session.sendLine('{D--- Buffer cleared ---{x\r\n');
+    }, ['replay', 'buffer'], { category: 'General' });
+
     this.register('flee', (player, _args, world) => {
       if (CommandRegistry.attemptFlee(player, world)) {
         this.handleLook(player, world, true);

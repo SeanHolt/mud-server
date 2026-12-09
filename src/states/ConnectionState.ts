@@ -14,24 +14,29 @@ export class SessionRouter {
   constructor(
     public readonly world: World,
     public readonly onEnterWorld: (player: LivePlayer) => void,
-  ) {}
+  ) { }
 
-  public setState(session: ClientSession, state: ConnectionState): void {
-    this.states.set(session.id, state);
-    void state.enter(session);
+  public setState(session: ClientSession, newState: ConnectionState): void {
+    this.states.set(session.id, newState);
+    session.isQuietMode = false;
+    newState.enter(session);
+    session.isQuietMode = Boolean(session.characterId) && newState.constructor.name !== 'PlayingState';
   }
 
-  public handleInput(session: ClientSession, input: string): void {
+  public async handleInput(session: ClientSession, input: string): Promise<void> {
     const state = this.states.get(session.id);
-    if (state) {
-      void state.handleInput(session, input);
-    }
+    if (!state) return;
+    const wasQuiet = session.isQuietMode;
+    session.isQuietMode = false;
+    await state.handleInput(session, input);
+    const current = this.states.get(session.id);
+    session.isQuietMode = Boolean(session.characterId) && current?.constructor.name !== 'PlayingState' && (wasQuiet || current !== state);
   }
-
   public removeSession(session: ClientSession): void {
     this.states.delete(session.id);
   }
   public isPlaying(session: ClientSession): boolean {
-    return this.states.get(session.id) instanceof PlayingState;
+    const state = this.states.get(session.id);
+    return state?.constructor.name === 'PlayingState';
   }
 }

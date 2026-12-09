@@ -35,7 +35,7 @@
 
 ### Networking & Web Interfaces (`src/network/`, `public/`)
 * `AnsiFormatter.ts`: `AnsiFormatter.format(text, enableColor?)`
-* `ClientSession.ts`: `id`, `protocol`, `commandQueue`, `accountId`, `characterId`, `terminalWidth`, `terminalHeight`, `clientName`, `gmcpEnabled`, `send()`, `sendLine()`, `setEcho(bool)`, `sendGmcp(pkg, data)`, `disconnect()`
+* `ClientSession.ts`: `id`, `protocol`, `commandQueue`, `accountId`, `characterId`, `terminalWidth`, `terminalHeight`, `clientName`, `gmcpEnabled`, `isQuietMode`, `missedMessages`, `send(text, bypassQuiet?)`, `sendLine(text, bypassQuiet?)`, `readAndClearMissed()`, `setEcho(bool)`, `sendGmcp(pkg, data)`, `disconnect()`
 * `TelnetServer.ts` & `TelnetNegotiator.ts`: Handles IAC `NAWS`, `TTYPE`, `SGA`, `ECHO` masking, `GMCP` (opt `201`), and `MSDP` (opt `69`).
 * `WebSocketServer.ts`, `WebClientServer.ts` & `public/index.html`: Browser CRT terminal (`http://localhost:3000`) with ANSI rendering and live HP/Mana/Move bars.
 * `BuilderApiHandler.ts` & `public/builder.html`: Basic-Auth REST API (`/api/builder/world`, rooms, zones, mobs, items) and visual drag-and-drop world builder (`http://localhost:3000/builder.html`).
@@ -51,7 +51,7 @@
 
 ### States & Commands (`src/states/`, `src/commands/`)
 * `ConnectionState.ts`, `AuthStates.ts`, `CharacterStates.ts`: `SessionRouter` (`isPlaying`), login/registration (`scryptSync`, checks `isBanned`), character creation with class pick, `PlayingState`.
-* `CommandRegistry.ts`: Dynamic categorized `help` (column-padded, color-coded commands & aliases, role-filtered), target-aware `look` (rooms, directions, players + equipment, mobs + health condition, items), `north/south/east/west/up/down`, `say`, `who`, `score`, `rest`, `stand`, `kill`, `flee (escape)` (`attemptFlee`), `wimpy`, `recall (rec)`, `quit`.
+* `CommandRegistry.ts`: Dynamic categorized `help` (column-padded, color-coded commands & aliases, role-filtered), target-aware `look` (rooms, directions, players + equipment, mobs + health condition, items), `north/south/east/west/up/down`, `say`, `who`, `score`, `rest`, `stand`, `kill`, `flee (escape)` (`attemptFlee`), `wimpy`, `recall (rec)`, `missed (replay, buffer)`, `quit`.
 * `InventoryCommands.ts` (`inventory`, `equipment`, `get [all]`, `drop [all]`, `wear [all]`, `remove`), `ContainerCommands.ts` (`examine`, `put`, `loot`), `DoorCommands.ts` (`open`, `close`, `lock`, `unlock`), `ShopCommands.ts` (`list`, `buy`, `sell`, `value (appraise)`, `quaff`), `MarketCommands.ts` (`consign (auction)`, `market (bazaar) <list|buy|cancel>`, `collect`), `RemortCommands.ts` (`remort (ascend)`, `getRemortCount`, `getRetainedSkills`), `BoardMailCommands.ts` (`note (board) <list|read|write|delete>`, `mail <list|read|send|delete>`, `notifyUnreadMail`), `QuestCommands.ts` (`talk`, `quests`, `QuestTracker`), `CraftingCommands.ts` (`recipes`, `craft`, `gather`), `HousingCommands.ts` (`buyhouse`, `permit`, `chest`), `MapCommands.ts` (`map`, `scan`, `where`), `BestiaryCommands.ts` (`bestiary`, `study`, `BestiaryTracker`), `ConfigCommands.ts` (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color`), `SocialCommands.ts` (`tell`, `reply`, `ooc`, `gossip`, `channels`, `ignore`, `emote`, `socials`, + 10 emotes), `SkillCommands.ts` (`skills`, `cast`, + physical skill shortcuts).
 * `AdminCommands.ts`: `setrole`, `ban`, `unban`, `kick`, `transfer (trans)`, `restore`, `slay`, `purge`, `peace`, `givegold`, `setstat`, `wiznet (wiz, :)`, `announce (echoall)`, `reloadworld`, `shutdown`.
 * `AdminCommands.ts`: `setrole`, `ban`, `unban`, `kick`, `transfer (trans)`, `restore`, `slay`, `purge`, `peace`, `givegold`, `setstat`, `wiznet (wiz, :)`, `announce (echoall)`, `reloadworld`, `shutdown`, `audit (auditlog)`, `revert (rollback)`.
@@ -95,6 +95,7 @@
 - [x] In-Game Mail & Bulletin Boards (`notes` & `playerMail` tables, `board`/`note`, `mail`, `notifyUnreadMail`)
 - [x] Build Live Web Admin & Player Monitor Dashboard (`AdminApiHandler.ts` + `public/admin.html`)
 - [x] Add Admin & OLC Audit Trail with JSON Snapshots & `revert` Rollback (`auditLogs` table, `AuditLogger`, `audit`, `revert`)
+- [x] Add Quiet-Mode Message Buffering during OLC/non-playing states (`isQuietMode`, `missed` command, `echoall` bypass)
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)
 - [ ] Party / Group System (`src/commands/GroupCommands.ts`: `follow`, `group`, `gtell`, shared XP)
 - [ ] Day/Night Cycle, Weather & Light Sources (`src/engine/AtmosphereManager.ts`: `LIGHT` slot + `DARK` rooms)

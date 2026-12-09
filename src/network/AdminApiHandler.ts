@@ -134,7 +134,7 @@ export class AdminApiHandler {
         return true;
       }
       for (const p of this.world.players.values()) {
-        p.session.sendLine(`\r\n{Y[ANNOUNCEMENT] ${msg}{x`);
+        p.session.sendLine(`\r\n{Y[ANNOUNCEMENT] ${msg}{x`, true);
       }
       sendJson(res, 200, { ok: true });
       return true;

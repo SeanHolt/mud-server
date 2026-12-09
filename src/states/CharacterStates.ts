@@ -131,6 +131,8 @@ export class CharacterSelectState implements ConnectionState {
       session.colorEnabled = player.flags['pref_color'];
     }
     session.characterId = player.characterId;
+    session.isQuietMode = false;
+    session.missedMessages = [];
     await notifyUnreadMail(player);
     this.router.setState(session, new PlayingState(player));
     this.router.onEnterWorld(player);
@@ -255,11 +257,15 @@ export class PlayingState implements ConnectionState {
   constructor(public readonly player: LivePlayer) { }
 
   public enter(session: ClientSession): void {
-    session.sendLine(
-      `\r\n{GEntering the realm as ${this.player.name}...{x\r\n`,
-    );
-  }
+    session.isQuietMode = false;
+    session.sendLine('{G[Returned to game]{x');
 
+    if (session.missedMessages.length > 0) {
+      session.sendLine(
+        `{Y[Buffered] You received ${session.missedMessages.length} message(s) while busy. Type 'missed' to read and clear them.{x`
+      );
+    }
+  }
   public handleInput(_session: ClientSession, _input: string): void {
     // Active gameplay commands are drained from session.commandQueue by the Pulse Loop
   }

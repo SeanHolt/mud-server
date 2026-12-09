@@ -486,20 +486,14 @@ export function registerAdminCommands(registry: CommandRegistry): void {
     { category: "OLC / Admin", builderOnly: true },
   );
 
-  registry.register(
-    "announce",
-    (player, args, world) => {
-      if (!isAdmin(player)) return;
-      if (!args) return player.session.sendLine("Announce what?");
+  registry.register('announce', (player, args, world) => {
+    if (!isAdmin(player)) return;
+    if (!args) return player.session.sendLine('Announce what?');
 
-      for (const p of world.players.values()) {
-        p.session.sendLine(`\r\n{Y[ANNOUNCEMENT] ${args}{x`);
-      }
-    },
-    ["echoall"],
-    { category: "OLC / Admin", builderOnly: true },
-  );
-
+    for (const p of world.players.values()) {
+      p.session.sendLine(`\r\n{Y[ANNOUNCEMENT] ${args}{x`, true);
+    }
+  }, ['echoall'], { category: 'OLC / Admin', builderOnly: true });
   registry.register(
     "reloadworld",
     async (player, _args, world) => {
