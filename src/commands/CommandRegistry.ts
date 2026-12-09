@@ -21,6 +21,7 @@ import { registerBestiaryCommands } from "./BestiaryCommands.js";
 import { getPlayerPref, registerConfigCommands } from "./ConfigCommands.js";
 import { registerMarketCommands } from "./MarketCommands.js";
 import { getRemortCount, registerRemortCommands } from "./RemortCommands.js";
+import { registerBoardMailCommands } from "./BoardMailCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -49,6 +50,7 @@ export class CommandRegistry {
     registerHousingCommands(this);
     registerMapCommands(this);
     registerSocialCommands(this);
+    registerBoardMailCommands(this);
     registerBestiaryCommands(this);
     registerConfigCommands(this);
     registerMarketCommands(this);

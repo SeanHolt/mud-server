@@ -11,6 +11,7 @@ import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
 import { LiveItem, LivePlayer } from "../world/Entities.js";
 import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
+import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
 
 type AccountRow = typeof accounts.$inferSelect;
 type CharacterRow = typeof characters.$inferSelect;
@@ -130,6 +131,7 @@ export class CharacterSelectState implements ConnectionState {
       session.colorEnabled = player.flags['pref_color'];
     }
     session.characterId = player.characterId;
+    await notifyUnreadMail(player);
     this.router.setState(session, new PlayingState(player));
     this.router.onEnterWorld(player);
   }

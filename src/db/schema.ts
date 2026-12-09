@@ -249,3 +249,21 @@ export const marketListings = pgTable('market_listings', {
   status: varchar('status', { length: 16 }).default('ACTIVE').notNull(), // 'ACTIVE' | 'SOLD'
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+export const notes = pgTable('notes', {
+  id: serial('id').primaryKey(),
+  boardName: varchar('board_name', { length: 32 }).default('GENERAL').notNull(), // 'GENERAL' | 'STAFF'
+  authorName: varchar('author_name', { length: 32 }).notNull(),
+  subject: varchar('subject', { length: 100 }).notNull(),
+  body: text('body').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const playerMail = pgTable('player_mail', {
+  id: serial('id').primaryKey(),
+  recipientCharacterId: integer('recipient_character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  senderName: varchar('sender_name', { length: 32 }).notNull(),
+  subject: varchar('subject', { length: 100 }).notNull(),
+  body: text('body').notNull(),
+  isRead: boolean('is_read').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
