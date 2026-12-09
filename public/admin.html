@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MUD Live Admin & Player Monitor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d1117; color: #c9d1d9; font-family: system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+    header { background: #161b22; border-bottom: 1px solid #30363d; padding: 12px 20px; display: flex; gap: 12px; align-items: center; }
+    input, select, button { background: #0d1117; color: #f0f6fc; border: 1px solid #30363d; padding: 6px 10px; border-radius: 4px; font-size: 13px; }
+    button { background: #21262d; cursor: pointer; }
+    button:hover { background: #30363d; }
+    button.primary { background: #238636; border-color: #2ea043; }
+    button.danger { background: #8e1519; border-color: #da3633; }
+    .container { padding: 18px 20px; display: flex; flex-direction: column; gap: 18px; max-width: 1280px; width: 100%; margin: 0 auto; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .kpi { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 12px 16px; }
+    .kpi .label { font-size: 11px; color: #8b949e; text-transform: uppercase; }
+    .kpi .val { font-size: 22px; font-weight: 700; color: #58a6ff; margin-top: 4px; }
+    .panel { background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 14px 16px; }
+    .panel h3 { margin-bottom: 10px; font-size: 15px; color: #f0f6fc; display: flex; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #21262d; }
+    th { color: #8b949e; font-size: 11px; text-transform: uppercase; }
+    .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .badge.combat { background: #491a1d; color: #ff7b72; }
+    .badge.safe { background: #163322; color: #56d364; }
+    #login-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; z-index: 20; }
+    .modal-box { background: #161b22; border: 1px solid #30363d; padding: 20px; border-radius: 8px; width: 310px; display: flex; flex-direction: column; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div id="login-modal">
+    <form class="modal-box" id="auth-form">
+      <h3>Administrator Login</h3>
+      <input id="auth-user" placeholder="Admin Username (e.g. admin)" required />
+      <input id="auth-pass" type="password" placeholder="Password" required />
+      <button type="submit" class="primary">Open Admin Dashboard</button>
+      <div id="auth-err" style="color:#ff7b72;font-size:12px;"></div>
+    </form>
+  </div>
+
+  <header>
+    <strong>MUD Admin & Live Monitor</strong>
+    <form id="announce-form" style="display:flex;gap:6px;flex:1;max-width:520px;margin-left:16px;">
+      <input id="announce-msg" placeholder="Broadcast server announcement..." style="flex:1;" />
+      <button type="submit" class="primary">Announce</button>
+    </form>
+    <button id="reload-btn">Reload World DB</button>
+    <button id="refresh-btn">Refresh Now</button>
+    <a href="/builder.html" style="color:#58a6ff;font-size:13px;text-decoration:none;margin-left:auto;">Visual Builder &rarr;</a>
+  </header>
+
+  <div class="container">
+    <div class="kpi-grid" id="kpis"></div>
+
+    <div class="panel">
+      <h3>Online Players <span id="last-updated" style="font-size:11px;color:#8b949e;font-weight:400;"></span></h3>
+      <table>
+        <thead>
+          <tr><th>Character</th><th>Class / Lvl</th><th>Role</th><th>Vitals</th><th>Gold</th><th>Location</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="players-body"></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h3>Active Combat Encounters</h3>
+      <div id="combats-list" style="font-size:13px;color:#8b949e;">No active fights right now.</div>
+    </div>
+
+    <div class="panel">
+      <h3>Registered Accounts</h3>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="accounts-body"></tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    let authHeader = '';
+    let pollTimer = null;
+
+    function stripColors(str) { return String(str).replace(/\{[a-zA-Z]/g, ''); }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', Authorization: authHeader, ...(opts.headers || {}) },
+      });
+      if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+      return res.json();
+    }
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const u = document.getElementById('auth-user').value.trim();
+      const p = document.getElementById('auth-pass').value;
+      authHeader = 'Basic ' + btoa(`${u}:${p}`);
+      try {
+        await refreshDashboard();
+        document.getElementById('login-modal').style.display = 'none';
+        pollTimer = setInterval(refreshDashboard, 4000);
+      } catch (err) {
+        document.getElementById('auth-err').textContent = err.message;
+      }
+    });
+
+    async function refreshDashboard() {
+      const data = await api('/api/admin/status');
+      const mins = Math.floor(data.uptimeSeconds / 60);
+      const secs = data.uptimeSeconds % 60;
+
+      document.getElementById('kpis').innerHTML = `
+        <div class="kpi"><div class="label">Online Players</div><div class="val">${data.counts.onlinePlayers}</div></div>
+        <div class="kpi"><div class="label">Active Combats</div><div class="val" style="color:#ff7b72">${data.counts.activeCombats}</div></div>
+        <div class="kpi"><div class="label">Live Mobs / Rooms</div><div class="val">${data.counts.liveMobs} / ${data.counts.rooms}</div></div>
+        <div class="kpi"><div class="label">Uptime</div><div class="val" style="color:#56d364">${mins}m ${secs}s</div></div>
+        <div class="kpi"><div class="label">Server RSS Memory</div><div class="val" style="color:#d2a8ff">${data.memoryMb} MB</div></div>
+      `;
+
+      const pBody = document.getElementById('players-body');
+      pBody.innerHTML = data.onlinePlayers.length === 0
+        ? '<tr><td colspan="8" style="color:#8b949e;">No players currently online.</td></tr>'
+        : data.onlinePlayers.map((p) => `
+          <tr>
+            <td><strong>${p.name}</strong> <span style="color:#8b949e;">(${p.protocol})</span></td>
+            <td>Lvl ${p.level} ${p.characterClass}</td>
+            <td>${p.role}</td>
+            <td>${p.hp}/${p.maxHp} HP &bull; ${p.mana}/${p.maxMana} MP</td>
+            <td>${p.gold}g</td>
+            <td>#${p.roomId} ${stripColors(p.roomTitle)}</td>
+            <td>${p.inCombat ? '<span class="badge combat">IN COMBAT</span>' : '<span class="badge safe">IDLE</span>'}</td>
+            <td style="display:flex;gap:4px;">
+              <button onclick="playerAction('restore', ${p.characterId})">Restore</button>
+              <button onclick="transferPrompt(${p.characterId})">Transfer</button>
+              <button class="danger" onclick="playerAction('kick', ${p.characterId})">Kick</button>
+            </td>
+          </tr>
+        `).join('');
+
+      const cDiv = document.getElementById('combats-list');
+      cDiv.innerHTML = data.activeCombats.length === 0
+        ? 'No active fights right now.'
+        : data.activeCombats.map((c) => `
+          <div style="padding:4px 0;"><strong>Room #${c.roomId} (${stripColors(c.roomTitle)}):</strong> ${c.participants.map(stripColors).join(' vs ')}</div>
+        `).join('');
+
+      const aBody = document.getElementById('accounts-body');
+      aBody.innerHTML = data.accounts.map((a) => `
+        <tr>
+          <td>#${a.id}</td>
+          <td><strong>${a.username}</strong></td>
+          <td>
+            <select onchange="setAccountRole(${a.id}, this.value)">
+              <option value="PLAYER" ${a.role === 'PLAYER' ? 'selected' : ''}>PLAYER</option>
+              <option value="BUILDER" ${a.role === 'BUILDER' ? 'selected' : ''}>BUILDER</option>
+              <option value="ADMIN" ${a.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+            </select>
+          </td>
+          <td>${a.isBanned ? '<span class="badge combat">BANNED</span>' : '<span class="badge safe">ACTIVE</span>'}</td>
+          <td>
+            <button class="${a.isBanned ? 'primary' : 'danger'}" onclick="toggleBan(${a.id}, ${!a.isBanned})">
+              ${a.isBanned ? 'Unban' : 'Ban Account'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    }
+
+    window.playerAction = async (action, characterId, extra = {}) => {
+      await api('/api/admin/player-action', { method: 'POST', body: JSON.stringify({ action, characterId, ...extra }) });
+      await refreshDashboard();
+    };
+
+    window.transferPrompt = async (characterId) => {
+      const roomId = Number(prompt('Destination Room ID:', '1'));
+      if (roomId > 0) await window.playerAction('transfer', characterId, { roomId });
+    };
+
+    window.setAccountRole = async (accountId, role) => {
+      await api('/api/admin/account-action', { method: 'POST', body: JSON.stringify({ accountId, role }) });
+      await refreshDashboard();
+    };
+
+    window.toggleBan = async (accountId, isBanned) => {
+      await api('/api/admin/account-action', { method: 'POST', body: JSON.stringify({ accountId, isBanned }) });
+      await refreshDashboard();
+    };
+
+    document.getElementById('announce-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('announce-msg');
+      if (!input.value.trim()) return;
+      await api('/api/admin/announce', { method: 'POST', body: JSON.stringify({ message: input.value.trim() }) });
+      input.value = '';
+    });
+
+    document.getElementById('reload-btn').addEventListener('click', async () => {
+      await api('/api/admin/reload', { method: 'POST' });
+      alert('World reloaded from PostgreSQL!');
+    });
+
+    document.getElementById('refresh-btn').addEventListener('click', refreshDashboard);
+  </script>
+</body>
+</html>

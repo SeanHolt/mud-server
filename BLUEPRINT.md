@@ -38,6 +38,7 @@
 * `TelnetServer.ts` & `TelnetNegotiator.ts`: Handles IAC `NAWS`, `TTYPE`, `SGA`, `ECHO` masking, `GMCP` (opt `201`), and `MSDP` (opt `69`).
 * `WebSocketServer.ts`, `WebClientServer.ts` & `public/index.html`: Browser CRT terminal (`http://localhost:3000`) with ANSI rendering and live HP/Mana/Move bars.
 * `BuilderApiHandler.ts` & `public/builder.html`: Basic-Auth REST API (`/api/builder/world`, rooms, zones, mobs, items) and visual drag-and-drop world builder (`http://localhost:3000/builder.html`).
+* `AdminApiHandler.ts` & `public/admin.html`: Basic-Auth `ADMIN` REST API (`/api/admin/status`, `/announce`, `/reload`, `/player-action`, `/account-action`) and live server/player monitor dashboard (`http://localhost:3000/admin.html`).
 
 ### World, Items, Combat & Engine (`src/world/`, `src/combat/`, `src/engine/`)
 * `Entities.ts`, `Room.ts`, `World.ts`: `World` caches `zones`, `rooms`, `mobPrototypes`, `itemPrototypes`, `quests`, `recipes`, `activeScripts`, `players`; provides `loadFromDatabase()` & `resetWorld()`.
@@ -91,6 +92,7 @@
 - [x] Build Player-Run Consignment Bazaar (`marketListings` table, `consign`, `market <list|buy|cancel>`, `collect`)
 - [x] Prestige / Remort & Multiclassing System (`remort`, `ascend` at Level 50)
 - [x] In-Game Mail & Bulletin Boards (`notes` & `playerMail` tables, `board`/`note`, `mail`, `notifyUnreadMail`)
+- [x] Build Live Web Admin & Player Monitor Dashboard (`AdminApiHandler.ts` + `public/admin.html`)
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)
 - [ ] Party / Group System (`src/commands/GroupCommands.ts`: `follow`, `group`, `gtell`, shared XP)
 - [ ] Day/Night Cycle, Weather & Light Sources (`src/engine/AtmosphereManager.ts`: `LIGHT` slot + `DARK` rooms)
