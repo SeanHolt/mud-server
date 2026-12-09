@@ -51,6 +51,7 @@ export interface AbilityDef {
   targetType: "OFFENSIVE" | "SELF_OR_ALLY";
   description: string;
   element?: ElementType;
+  passive?: boolean;
   execute(player: LivePlayer, target: LiveMob | LivePlayer, room: Room): void;
 }
 
@@ -538,6 +539,51 @@ export const ABILITIES: Record<string, AbilityDef> = {
         `{R${player.name} strikes ${mob.shortDesc} with lethal precision!{x`,
         player.characterId,
       );
+    },
+  },
+  // --- PASSIVE COMBAT DEFENSES ---
+  dodge: {
+    name: 'dodge',
+    classes: ['WARRIOR', 'ROGUE', 'CLERIC', 'MAGE'],
+    minLevel: 2,
+    manaCost: 0,
+    waitTicks: 0,
+    targetType: 'SELF_OR_ALLY',
+    passive: true,
+    description: 'Passive: Sidestep incoming attacks based on DEX and level.',
+    execute() { },
+  },
+  parry: {
+    name: 'parry',
+    classes: ['WARRIOR', 'ROGUE', 'CLERIC'],
+    minLevel: 4,
+    manaCost: 0,
+    waitTicks: 0,
+    targetType: 'SELF_OR_ALLY',
+    passive: true,
+    description: 'Passive: Deflect incoming blows with an equipped weapon based on STR/DEX.',
+    execute() { },
+  },
+
+  // --- CASTABLE HASTE SPELL (Boosts attacks up to 5 based on INT/WIS/DEX) ---
+  haste: {
+    name: 'haste',
+    classes: ['MAGE', 'CLERIC'],
+    minLevel: 8,
+    manaCost: 28,
+    waitTicks: 6,
+    targetType: 'SELF_OR_ALLY',
+    description: 'Accelerate an ally for 3 minutes, granting bonus attacks up to 5 per round.',
+    execute(player, target, room) {
+      const recipient = target as LivePlayer;
+      const durationMs = 3 * 60 * 1000;
+      recipient.flags['affect_HASTE_until'] = Date.now() + durationMs;
+
+      recipient.session.sendLine('{CYour muscles surge with blinding arcane speed!{x');
+      if (recipient.characterId !== player.characterId) {
+        player.session.sendLine(`{CYou weave a spell of haste around ${recipient.name}!{x`);
+      }
+      room.broadcast(`${recipient.name} begins moving with blinding speed!`, recipient.characterId);
     },
   },
 };

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { accounts, zones, roomTemplates, mobTemplates, itemTemplates } from '../db/schema.js';
@@ -49,7 +49,7 @@ function sendJson(res: http.ServerResponse, status: number, payload: unknown): v
 }
 
 export class BuilderApiHandler {
-  constructor(private world: World) {}
+  constructor(private world: World) { }
 
   public async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
     const url = req.url ?? '';
@@ -71,6 +71,8 @@ export class BuilderApiHandler {
           description: r.description,
           exits: r.exits,
           flags: r.flags,
+          liveMobs: Array.from(r.mobs.values()).map((m) => ({ templateId: m.templateId, shortDesc: m.shortDesc, level: m.level })),
+          liveItems: r.items.map((i) => ({ templateId: i.templateId, shortDesc: i.shortDesc })),
         })),
         mobs: Array.from(this.world.mobPrototypes.values()),
         items: Array.from(this.world.itemPrototypes.values()),
@@ -133,6 +135,115 @@ export class BuilderApiHandler {
       }).returning();
       this.world.zones.set(created.id, created);
       sendJson(res, 201, created);
+      return true;
+    }
+
+    // Create a new mob template (optionally assigned to spawnRoomId)
+    if (req.method === 'POST' && url === '/api/builder/mobs') {
+      const body = await readJsonBody(req);
+      const [created] = await db.insert(mobTemplates).values({
+        zoneId: Number(body.zoneId) || 1,
+        keywords: String(body.keywords || 'new mob'),
+        shortDesc: String(body.shortDesc || 'a newly created mob'),
+        longDesc: String(body.longDesc || 'A newly created mob stands here.'),
+        level: Math.max(1, Number(body.level) || 1),
+        maxHp: Math.max(10, Number(body.maxHp) || 50),
+        damageDice: String(body.damageDice || '1d6+1'),
+        expReward: Math.max(0, Number(body.expReward) || 25),
+        goldReward: Math.max(0, Number(body.goldReward) || 5),
+        aiFlags: Array.isArray(body.aiFlags) ? (body.aiFlags as string[]) : ['SENTINEL'],
+        spawnRoomId: body.spawnRoomId ? Number(body.spawnRoomId) : null,
+      }).returning();
+
+      this.world.mobPrototypes.set(created.id, created);
+      if (created.spawnRoomId) this.world.resetWorld();
+      sendJson(res, 201, created);
+      return true;
+    }
+
+    // Assign an existing mob prototype's spawnRoomId & spawn a live instance in that room
+    const roomMobMatch = /^\/api\/builder\/rooms\/(\d+)\/mobs$/.exec(url);
+    if (roomMobMatch && req.method === 'POST') {
+      const roomId = Number.parseInt(roomMobMatch[1], 10);
+      const room = this.world.rooms.get(roomId);
+      const body = await readJsonBody(req);
+      const mobId = Number(body.mobTemplateId);
+      const proto = this.world.mobPrototypes.get(mobId);
+
+      if (!room || !proto) {
+        sendJson(res, 404, { error: 'Room or Mob prototype not found' });
+        return true;
+      }
+
+      if (body.setSpawn !== false) {
+        proto.spawnRoomId = roomId;
+        await db.update(mobTemplates).set({ spawnRoomId: roomId }).where(eq(mobTemplates.id, mobId));
+      }
+
+      const instanceId = randomUUID();
+      room.mobs.set(instanceId, {
+        instanceId,
+        templateId: proto.id,
+        keywords: proto.keywords,
+        shortDesc: proto.shortDesc,
+        longDesc: proto.longDesc,
+        level: proto.level,
+        hp: proto.maxHp,
+        maxHp: proto.maxHp,
+        damageDice: proto.damageDice,
+        expReward: proto.expReward,
+        goldReward: proto.goldReward,
+        aiFlags: [...proto.aiFlags],
+        roomId: room.id,
+      });
+
+      sendJson(res, 200, { ok: true, mob: proto });
+      return true;
+    }
+
+    // Create a new item template
+    if (req.method === 'POST' && url === '/api/builder/items') {
+      const body = await readJsonBody(req);
+      const [created] = await db.insert(itemTemplates).values({
+        zoneId: Number(body.zoneId) || 1,
+        keywords: String(body.keywords || 'new item'),
+        shortDesc: String(body.shortDesc || 'a newly forged item'),
+        longDesc: String(body.longDesc || 'A newly forged item lies here.'),
+        itemType: (body.itemType as 'WEAPON' | 'ARMOR' | 'CONSUMABLE' | 'CONTAINER' | 'KEY' | 'MISC') || 'MISC',
+        wearSlot: body.wearSlot ? String(body.wearSlot) : null,
+        properties: (body.properties as Record<string, unknown>) ?? { value: 10 },
+      }).returning();
+
+      this.world.itemPrototypes.set(created.id, created);
+      sendJson(res, 201, created);
+      return true;
+    }
+
+    // Place a live item instance onto a room's floor
+    const roomItemMatch = /^\/api\/builder\/rooms\/(\d+)\/items$/.exec(url);
+    if (roomItemMatch && req.method === 'POST') {
+      const roomId = Number.parseInt(roomItemMatch[1], 10);
+      const room = this.world.rooms.get(roomId);
+      const body = await readJsonBody(req);
+      const itemId = Number(body.itemTemplateId);
+      const proto = this.world.itemPrototypes.get(itemId);
+
+      if (!room || !proto) {
+        sendJson(res, 404, { error: 'Room or Item prototype not found' });
+        return true;
+      }
+
+      room.items.push({
+        templateId: proto.id,
+        keywords: proto.keywords,
+        shortDesc: proto.shortDesc,
+        longDesc: proto.longDesc,
+        itemType: proto.itemType,
+        wearSlot: proto.wearSlot,
+        properties: { ...proto.properties },
+      });
+
+      sendJson(res, 200, { ok: true });
       return true;
     }
 

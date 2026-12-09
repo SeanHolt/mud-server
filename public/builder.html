@@ -187,6 +187,8 @@
         <select id="zone-select"></select>
         <button id="new-zone-btn">+ Zone</button>
         <button id="new-room-btn" class="primary">+ Room</button>
+        <button id="new-mob-btn">+ Mob</button>
+        <button id="new-item-btn">+ Item</button>
         <span style="margin-left:auto;font-size:12px;color:#8b949e;">Drag nodes to arrange &bull; Click to edit</span>
     </header>
 
@@ -332,11 +334,25 @@
           <button onclick="removeExit('${dir}')" style="margin-left:auto;padding:2px 6px;">X</button></div>`
             ).join('');
 
+            const mobOptions = worldData.mobs
+                .map((m) => `<option value="${m.id}">#${m.id} ${stripColors(m.shortDesc)} (Lvl ${m.level})</option>`)
+                .join('');
+            const itemOptions = worldData.items
+                .map((i) => `<option value="${i.id}">#${i.id} ${stripColors(i.shortDesc)} [${i.itemType}]</option>`)
+                .join('');
+
+            const spawnedList = (room.liveMobs || [])
+                .map((m) => `<div style="font-size:12px;color:#ffa657;">&bull; #${m.templateId} ${stripColors(m.shortDesc)} (Lvl ${m.level})</div>`)
+                .join('');
+            const groundList = (room.liveItems || [])
+                .map((i) => `<div style="font-size:12px;color:#79c0ff;">&bull; #${i.templateId} ${stripColors(i.shortDesc)}</div>`)
+                .join('');
+
             panel.innerHTML = `
         <h3>Room #${room.id}</h3>
-        <div><label>Title (supports {R, {G, {Y, {x)</label><input id="ed-title" style="width:100%" value="${room.title.replace(/"/g, '&quot;')}" /></div>
+        <div><label>Title</label><input id="ed-title" style="width:100%" value="${room.title.replace(/"/g, '&quot;')}" /></div>
         <div><label>Description</label><textarea id="ed-desc">${room.description}</textarea></div>
-        <div><label>Flags (comma separated)</label><input id="ed-flags" style="width:100%" value="${(room.flags || []).join(', ')}" /></div>
+        <div><label>Flags</label><input id="ed-flags" style="width:100%" value="${(room.flags || []).join(', ')}" /></div>
         <div><label>Exits</label>${exitRows || '<div style="font-size:12px;color:#8b949e;">No exits</div>'}
           <div class="exit-row" style="margin-top:6px;">
             <select id="new-ex-dir"><option>north</option><option>south</option><option>east</option><option>west</option><option>up</option><option>down</option></select>
@@ -345,8 +361,102 @@
           </div>
         </div>
         <button class="primary" onclick="saveRoom()">Save Room</button>
+
+        <hr style="border-color:#30363d;margin:6px 0;" />
+        <div>
+          <label>Mobs in Room</label>
+          ${spawnedList || '<div style="font-size:12px;color:#8b949e;">None spawned</div>'}
+          <div class="exit-row" style="margin-top:6px;">
+            <select id="spawn-mob-sel" style="flex:1;min-width:0;">${mobOptions}</select>
+            <button onclick="spawnMobInRoom()">Spawn</button>
+          </div>
+        </div>
+
+        <div>
+          <label>Ground Items in Room</label>
+          ${groundList || '<div style="font-size:12px;color:#8b949e;">None on ground</div>'}
+          <div class="exit-row" style="margin-top:6px;">
+            <select id="drop-item-sel" style="flex:1;min-width:0;">${itemOptions}</select>
+            <button onclick="dropItemInRoom()">Place</button>
+          </div>
+        </div>
       `;
         }
+
+        async function refreshWorld() {
+            worldData = await api('/api/builder/world');
+            renderZones();
+            renderCanvas();
+            const current = worldData.rooms.find((r) => r.id === selectedRoomId);
+            if (current) renderInspector(current);
+        }
+
+        window.spawnMobInRoom = async () => {
+            if (!selectedRoomId) return;
+            const mobTemplateId = Number(document.getElementById('spawn-mob-sel').value);
+            if (!mobTemplateId) return;
+            await api(`/api/builder/rooms/${selectedRoomId}/mobs`, {
+                method: 'POST',
+                body: JSON.stringify({ mobTemplateId, setSpawn: true }),
+            });
+            await refreshWorld();
+        };
+
+        window.dropItemInRoom = async () => {
+            if (!selectedRoomId) return;
+            const itemTemplateId = Number(document.getElementById('drop-item-sel').value);
+            if (!itemTemplateId) return;
+            await api(`/api/builder/rooms/${selectedRoomId}/items`, {
+                method: 'POST',
+                body: JSON.stringify({ itemTemplateId }),
+            });
+            await refreshWorld();
+        };
+
+        document.getElementById('new-mob-btn').addEventListener('click', async () => {
+            const shortDesc = prompt('Mob Short Description (e.g. a fierce cave troll):');
+            if (!shortDesc) return;
+            const keywords = prompt('Keywords (e.g. fierce cave troll):', shortDesc.replace(/[^a-zA-Z\s]/g, '').trim()) || 'mob';
+            const level = Number(prompt('Level:', '3')) || 3;
+            const maxHp = Number(prompt('Max HP:', String(level * 30))) || 60;
+            const damageDice = prompt('Damage Dice (e.g. 1d8+2):', '1d6+2') || '1d6+2';
+
+            await api('/api/builder/mobs', {
+                method: 'POST',
+                body: JSON.stringify({
+                    zoneId: activeZoneId,
+                    keywords,
+                    shortDesc,
+                    longDesc: `${shortDesc.charAt(0).toUpperCase() + shortDesc.slice(1)} stands here.`,
+                    level,
+                    maxHp,
+                    damageDice,
+                    spawnRoomId: selectedRoomId || null,
+                }),
+            });
+            await refreshWorld();
+        });
+
+        document.getElementById('new-item-btn').addEventListener('click', async () => {
+            const shortDesc = prompt('Item Short Description (e.g. a gleaming steel mace):');
+            if (!shortDesc) return;
+            const keywords = prompt('Keywords:', shortDesc.replace(/[^a-zA-Z\s]/g, '').trim()) || 'item';
+            const itemType = (prompt('Type (WEAPON, ARMOR, CONSUMABLE, CONTAINER, KEY, MISC):', 'WEAPON') || 'MISC').toUpperCase();
+            const wearSlot = prompt('Wear Slot (WIELD, BODY, HEAD, SHIELD, FINGER, BACK, or blank):', itemType === 'WEAPON' ? 'WIELD' : '') || null;
+
+            const created = await api('/api/builder/items', {
+                method: 'POST',
+                body: JSON.stringify({ zoneId: activeZoneId, keywords, shortDesc, itemType, wearSlot }),
+            });
+
+            if (selectedRoomId) {
+                await api(`/api/builder/rooms/${selectedRoomId}/items`, {
+                    method: 'POST',
+                    body: JSON.stringify({ itemTemplateId: created.id }),
+                });
+            }
+            await refreshWorld();
+        });
 
         window.addExit = () => {
             const room = worldData.rooms.find((r) => r.id === selectedRoomId);

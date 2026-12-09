@@ -45,16 +45,17 @@
 
 - `Entities.ts`, `Room.ts`, `World.ts`: `World` caches `zones`, `rooms`, `mobPrototypes`, `itemPrototypes`, `quests`, `recipes`, `players`; provides `loadFromDatabase()` & `resetWorld()`.
 - `ItemStats.ts`: 16 slots (`LIGHT`, `HEAD`, `NECK`, `BODY`, `BACK`, `WAIST`, `ARMS`, `HANDS`, `WRIST_L/R`, `FINGER_L/R`, `LEGS`, `FEET`, `WIELD`, `SHIELD`), stat/AC aggregator, wear-on spells (`sanctuary`, `haste`, `infravision`, `detect invis`, `fly`), zero-mana/zero-lag weapon procs (`magic missile`, `fireball`, `lightning bolt`, `life drain`, `smite` at 1–75% frequency).
-- `CombatManager.ts`: `rollDice()`, `getPlayerArmorClass()`, `processCombatRound()` (2s rounds, single-chunk output), `handleMobDeath()` (drops decaying 3-min `CONTAINER` corpses + triggers `QuestTracker.onMobKilled`).
+* `CombatManager.ts`: `rollDice()`, `getPlayerArmorClass()`, `getAttackCount(player)` (Warriors scale 1–5 attacks via level/stats/haste; non-Warriors cap at 2 base attacks and scale up to 5 when hasted based on DEX/INT/WIS), `tryDodgeOrParry(player, mob)`, `processCombatRound()`, `handleMobDeath()`.
 - `Skills.ts`: `CLASS_CONFIG` + 5 abilities per class (`WARRIOR`: `bash`, `cleave`, `shieldslam`, `whirlwind`, `execute`; `MAGE`: `magic missile`, `fireball`, `frost nova`, `lightning bolt`, `meteor`; `CLERIC`: `heal`, `smite`, `cure serious`, `holy word`, `divine restoration`; `ROGUE`: `backstab`, `gouge`, `envenom`, `assassinate`).
+* `Skills.ts`: Added passive `dodge` (Lvl 2) and `parry` (Lvl 4, requires weapon) plus castable `haste` (Lvl 8 Mage/Cleric, sets `affect_HASTE_until` for 3m).
 - `GameEngine.ts`, `NpcAiManager.ts`, `RegenManager.ts`: 250ms pulse loop draining commands (`waitTicks`), 2s combat, 3s AI (`ASSIST`, `AGGRESSIVE`, `WANDER`), 10s regen (`RESTING` 2x), 15s corpse decay, 60s zone reset, 120s player autosave.
 
 ### States & Commands (`src/states/`, `src/commands/`)
 
 - `ConnectionState.ts`, `AuthStates.ts`, `CharacterStates.ts`: `SessionRouter` (`isPlaying`), login/registration (`scryptSync`), character creation with class pick, `PlayingState`.
-- `CommandRegistry.ts`: Dynamic categorized `help` (column-padded, color-coded commands & aliases, role-filtered), `look`, `north/south/east/west/up/down`, `say`, `who`, `score`, `rest`, `stand`, `kill`, `quit`.
-- `InventoryCommands.ts` (`inventory`, `equipment`, `get`, `drop`, `wear`, `remove`), `ContainerCommands.ts` (`examine`, `put`, `loot`), `DoorCommands.ts` (`open`, `close`, `lock`, `unlock`), `ShopCommands.ts` (`list`, `buy`, `sell`, `quaff`), `QuestCommands.ts` (`talk`, `quests`, `QuestTracker`), `CraftingCommands.ts` (`recipes`, `craft`, `gather`), `HousingCommands.ts` (`buyhouse`, `permit`, `chest`), `MapCommands.ts` (`map`, `scan`, `where`), `SkillCommands.ts` (`skills`, `cast`, + physical skill shortcuts).
-- OLC (`OlcStates.ts`, `OlcEntityStates.ts`, `ZoneEditState.ts`, `QuestEditState.ts`, `CraftEditState.ts`, `OlcCommands.ts`): `zedit`, `redit`, `medit`, `oedit`, `qedit`, `cedit`, `zlist/rlist/mlist/olist/qlist/clist`, `rdel/mdel/odel/qdel/cdel`, `mspawn`, `oload`, `zreset`, `goto`, `setlevel`, `stat`.
+* `CommandRegistry.ts`: Dynamic categorized `help` (column-padded, color-coded commands & aliases, role-filtered), target-aware `look` (rooms, directions, players + equipment, mobs + health condition, items), `north/south/east/west/up/down`, `say`, `who`, `score`, `rest`, `stand`, `kill`, `flee (escape)` (`attemptFlee`), `wimpy`, `recall (rec)`, `quit`.
+* `InventoryCommands.ts` (`inventory`, `equipment`, `get [all]`, `drop [all]`, `wear [all]`, `remove`), `ContainerCommands.ts` (`examine`, `put`, `loot`), `DoorCommands.ts` (`open`, `close`, `lock`, `unlock`), `ShopCommands.ts` (`list`, `buy`, `sell`, `value (appraise)`, `quaff`), `QuestCommands.ts` (`talk`, `quests`, `QuestTracker`), `CraftingCommands.ts` (`recipes`, `craft`, `gather`), `HousingCommands.ts` (`buyhouse`, `permit`, `chest`), `MapCommands.ts` (`map`, `scan`, `where`), `SkillCommands.ts` (`skills`, `cast`, + physical skill shortcuts).
+* OLC (`MenuOlcBase.ts`, `OlcStates.ts`, `OlcEntityStates.ts`, `ZoneEditState.ts`, `QuestEditState.ts`, `CraftEditState.ts`, `ScriptEditState.ts`, `OlcCommands.ts`): `MenuOlcState` numbered menu engine (flag checklists + multi-line editor) powering `redit`, `medit`, `oedit`, plus `zedit`, `qedit`, `cedit`, `sedit`, list/delete commands, `mspawn`, `oload`, `zreset`, `goto`, `setlevel`, and `stat`.
 * `ConfigCommands.ts` (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color` — persisted as `pref_<key>` in `player.flags` and hooked into `CombatManager.handleMobDeath` & `CommandRegistry.handleLook`).
 
 ### Admin & Staff Suite (`src/commands/AdminCommands.ts`)
@@ -71,6 +72,7 @@
 ### Web Visual World Builder (`src/network/BuilderApiHandler.ts`, `public/builder.html`)
 * **`src/network/BuilderApiHandler.ts`**: Basic-Auth protected REST API (`/api/builder/world`, `POST /api/builder/rooms`, `PUT /api/builder/rooms/:id`, `POST /api/builder/zones`) requiring `BUILDER` or `ADMIN` role.
 * **`public/builder.html` & `WebClientServer.ts`**: Drag-and-drop node canvas at `http://localhost:3000/builder.html` for visual room layout, exit linking, and live room property updates.
+* **`src/network/BuilderApiHandler.ts` & `public/builder.html`**: Basic-Auth protected REST API (`/api/builder/world`, `POST /api/builder/rooms`, `PUT /api/builder/rooms/:id`, `POST /api/builder/zones`, `POST /api/builder/mobs`, `POST /api/builder/rooms/:id/mobs`, `POST /api/builder/items`, `POST /api/builder/rooms/:id/items`) allowing visual room creation, exit linking, mob spawning, and item placement.
 
 ### Monster Bestiary & Elemental Weaknesses (`src/commands/BestiaryCommands.ts`)
 * **`src/commands/BestiaryCommands.ts`**: `BestiaryTracker` (`getKills`, `recordKill`, `getMasteryBonusMultiplier`, `getMobWeaknesses`, `getMobResistances`) & `registerBestiaryCommands(registry)` (`bestiary [name|id]`, `study [mob]`). Tracks per-mob kill counts (`kills_<templateId>` in `player.flags`), unlocking HP/dice at 1 kill, weaknesses/resistances + `1.05x` damage at 5 kills, and rewards/AI + `1.12x` damage at 15 kills.
@@ -79,15 +81,12 @@
 ---
 
 ## 4. Development Roadmap
-- [x] Define core architecture, stack, and OLC/scripting requirements
-- [x] Initialize `BLUEPRINT.md` and `README.md`
-- [x] Initialize `package.json`, `tsconfig.json`, and Drizzle ORM configuration
-- [x] Define relational database schema (`src/db/schema.ts`) & database client (`src/db/index.ts`)
-- [x] Build unified Telnet + WebSocket networking layer & ANSI formatter (`src/network/`)
-- [x] Build in-memory World graph & database prototype loader (`src/world/` + `src/db/seed.ts`)
-- [x] Implement connection state machine (Account login & Character creation in `src/states/`)
+## 4. Remaining / Upcoming Roadmap
+- [x] Initialize project & Drizzle PostgreSQL schema (`accounts`, `characters`, `zones`, `roomTemplates`, `mobTemplates`, `itemTemplates`, `itemInstances`, `scripts`)
+- [x] Build dual Telnet & WebSocket networking layer (`ClientSession`, `AnsiFormatter`, `TelnetServer`, `TelnetNegotiator`, `WebSocketServer`)
+- [x] Build connection state machine (`SessionRouter`, login/registration with `scryptSync`, character creation & selection)
 - [x] Implement core Pulse loop, Command registry (`look`, `move`, `say`, `who`, `quit`), and `src/index.ts`
-- [x] Build Diku-style hack-and-slash combat system (`kill`, `bash`, `score`, damage dice, wait-state cooldowns, XP/gold/level-ups)
+- [x] Build Diku-style hack-and-slash combat system (`kill`, `score`, damage dice, wait-state cooldowns, XP/gold/level-ups)
 - [x] Build player persistence & inventory commands (`get`, `drop`, `wear`, `remove`, `inventory`, `equipment`, autosave)
 - [x] Implement Online Creation (OLC) CLI editors (`redit`, `medit`, `oedit`, `oload`, `zreset`)
 - [x] Add Character Classes, Active Skills & Spells (`Warrior`, `Mage`, `Cleric`, `Rogue` + mana/cooldowns)
@@ -98,17 +97,22 @@
 - [x] Add Quest & NPC Dialogue System (`talk`, `quests`, `QuestTracker`, + `qedit`/`qlist`/`qdel` OLC)
 - [x] Add Crafting, Gathering & Recipes (`recipes`, `craft`, `gather`, + `cedit`/`clist`/`cdel` OLC)
 - [x] Add Player Housing, Guest Permissions & Persistent Storage Chests (`buyhouse`, `permit`, `chest`)
-- [x] Upgrade Item System with full stat modifiers, 16 equipment slots (dual rings/wrists), wear-triggered spell affects, and percentage-based weapon combat procs
+- [x] Upgrade Item System with full stat modifiers, 16 equipment slots (dual rings/wrists), wear-triggered spell affects, and weapon combat procs
 - [x] Add World Map & Auto-Mapper (`map`, `scan`, `where`)
 - [x] Build Retro Browser Web Client (`public/index.html` + `WebClientServer.ts` on `WEB_PORT=3000`)
-- [x] Build modular Multi-Format Area Importer (`src/importers/` + `npm run db:import`) starting with Diku/ROM `.are` support
-- [x] Set Level 50 cap (`MAX_PLAYER_LEVEL`) and expand all 4 classes to 5 skills/spells each
-- [x] Add Builder testing commands (`goto <roomId>`, `setlevel [player] <1-50>`, `stat <target>`)
+- [x] Build modular Multi-Format Area Importer (`src/importers/` + `npm run db:import`) with Diku/ROM (`.are`) & CircleMUD (`.wld/.mob/.obj/.zon`) parsers
+- [x] Set Level 50 cap (`MAX_PLAYER_LEVEL`), expand all 4 classes to 5 skills/spells each, and add builder testing commands (`goto`, `setlevel`, `stat`)
 - [x] Build Admin & Staff Management Suite (`setrole`, `ban`, `unban`, `kick`, `transfer`, `restore`, `slay`, `purge`, `peace`, `givegold`, `setstat`, `wiznet`, `announce`, `reloadworld`, `shutdown`)
+- [x] Integrate sandboxed ScriptRunner (`sedit`, `slist`, `sdel` & `ON_ENTER` / `ON_SAY` / `ON_FIGHT_TICK` / `ON_DEATH` / `ON_USE` hooks)
+- [x] Add GMCP (`201`) & MSDP (`69`) Telnet subnegotiation (`Char.Vitals`, `Room.Info`)
+- [x] Build Web Visual World Builder (`BuilderApiHandler.ts` + `public/builder.html` with room/mob/item creation & placement)
+- [x] Add Social Emotes, Global Channels (`ooc`, `gossip`), Private Messaging (`tell`, `reply`), and `ignore` System
+- [x] Add Monster Bestiary, Kill Mastery Tiers & Elemental Weaknesses/Resistances (`characterBestiary` table, `bestiary`, `study`, `medit` `weak`/`res`)
+- [x] Add Player Auto-Toggles & Preferences (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color`)
+- [x] Upgrade combat with passive `dodge` & `parry`, multi-attack scaling (up to 5 attacks), and castable `haste`
+- [x] Expand seeded world (`seedWorldData.ts`, `seedCatalogData.ts` — 4 zones, 42 rooms, 22 mobs, 22 items, 4 quests, 4 recipes)
+- [x] Implement Core QoL Polish Pack (`look` targets/directions, `flee`, `wimpy`, `recall`, `get/drop/wear all`, `value`, NPC `talk` greetings)
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)
 - [ ] Party / Group System (`src/commands/GroupCommands.ts`: `follow`, `group`, `gtell`, shared XP)
 - [ ] Day/Night Cycle, Weather & Light Sources (`src/engine/AtmosphereManager.ts`: `LIGHT` slot + `DARK` rooms)
-- [x] Integrate sandboxed ScriptRunner (`sedit`, `slist`, `sdel` & `ON_ENTER` / `ON_SAY` / `ON_FIGHT_TICK` / `ON_DEATH` / `ON_USE` hooks)
-- [x] Add Social Emotes, Global Channels (`ooc`, `gossip`), Private Messaging (`tell`, `reply`), and `ignore` System
-- [x] Add Monster Bestiary, Kill Mastery Tiers & Elemental Weaknesses/Resistances (`bestiary`, `study`, `medit` `weak`/`res`)
-- [x] Add Player Auto-Toggles & Preferences (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color`)
+- [x] Convert OLC editors (`redit`, `medit`, `oedit`) to OasisOLC-style numbered menu system (`MenuOlcBase.ts`)

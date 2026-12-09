@@ -1,278 +1,133 @@
-import { eq } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { mobTemplates, itemTemplates } from "../db/schema.js";
-import { ClientSession } from "../network/ClientSession.js";
-import { ConnectionState, SessionRouter } from "./ConnectionState.js";
-import { PlayingState } from "./CharacterStates.js";
-import { LivePlayer } from "../world/Entities.js";
-import { MobTemplate, ItemTemplate } from "../world/World.js";
+import { eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { mobTemplates, itemTemplates } from '../db/schema.js';
+import { SessionRouter } from './ConnectionState.js';
+import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import { LivePlayer } from '../world/Entities.js';
+import { MobTemplate, ItemTemplate } from '../world/World.js';
 
-export class MobEditState implements ConnectionState {
-  constructor(private router: SessionRouter, private player: LivePlayer, private mob: MobTemplate) {}
+const MOB_BEHAVIOR_OPTIONS = [
+  'SENTINEL', 'WANDER', 'AGGRESSIVE', 'ASSIST', 'SHOPKEEPER',
+  'WEAK_FIRE', 'WEAK_ICE', 'WEAK_LIGHTNING', 'WEAK_HOLY', 'WEAK_SHADOW', 'WEAK_PHYSICAL',
+  'RES_FIRE', 'RES_ICE', 'RES_LIGHTNING', 'RES_HOLY', 'RES_SHADOW', 'RES_PHYSICAL',
+];
 
-  public enter(session: ClientSession): void {
-    const shopItems = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_')).map((f) => f.slice(5));
-    const weaknesses = this.mob.aiFlags.filter((f) => f.startsWith('WEAK_')).map((f) => f.slice(5));
-    const resistances = this.mob.aiFlags.filter((f) => f.startsWith('RES_')).map((f) => f.slice(4));
-    const behaviorFlags = this.mob.aiFlags.filter(
-      (f) => !f.startsWith('SHOP_') && !f.startsWith('WEAK_') && !f.startsWith('RES_')
-    );
-
-    session.sendLine(`\r\n{Y=== OLC Mob Editor [Mob #${this.mob.id}] ==={x`);
-    session.sendLine(`  Keywords: ${this.mob.keywords} | Short: ${this.mob.shortDesc}`);
-    session.sendLine(`  Level: ${this.mob.level} | HP: ${this.mob.maxHp} | Dice: ${this.mob.damageDice} | SpawnRoom: ${this.mob.spawnRoomId ?? 'none'}`);
-    session.sendLine(`  Rewards: ${this.mob.expReward} XP, ${this.mob.goldReward} Gold`);
-    session.sendLine(`  AI Flags: [${behaviorFlags.join(', ')}]`);
-    session.sendLine(`  Weak: [${weaknesses.join(', ')}] | Res: [${resistances.join(', ')}]`);
-    if (this.mob.aiFlags.includes('SHOPKEEPER')) {
-      session.sendLine(`  Shop Stock IDs: [${shopItems.join(', ')}]`);
-    }
-    session.sendLine(`{CCommands: keywords | short | long | level | hp | dice | exp | gold | spawn | flag <NAME>{x`);
-    session.sendLine(`{C         weak <FIRE|ICE|LIGHTNING|HOLY|SHADOW|PHYSICAL> | res <ELEMENT> | shop <add|del> <itemId> | done{x`);
-    session.send('[medit]> ');
+export class MobEditState extends MenuOlcState {
+  constructor(router: SessionRouter, player: LivePlayer, private mob: MobTemplate) {
+    super(router, player);
   }
 
-  public async handleInput(session: ClientSession, input: string): Promise<void> {
-    const [cmd, ...rest] = input.trim().split(/\s+/);
-    const arg = rest.join(' ');
+  protected getTitle(): string {
+    return `OLC Mob Editor [Mob #${this.mob.id}]`;
+  }
 
-    if (!cmd || cmd === 'show') return this.enter(session);
-    if (cmd === 'done') return this.router.setState(session, new PlayingState(this.player));
-
-    if (cmd === 'keywords' && arg) this.mob.keywords = arg;
-    else if (cmd === 'short' && arg) this.mob.shortDesc = arg;
-    else if (cmd === 'long' && arg) this.mob.longDesc = arg;
-    else if (cmd === 'level' && arg) this.mob.level = Number.parseInt(arg, 10);
-    else if (cmd === 'hp' && arg) this.mob.maxHp = Number.parseInt(arg, 10);
-    else if (cmd === 'dice' && arg) this.mob.damageDice = arg;
-    else if (cmd === 'exp' && arg) this.mob.expReward = Math.max(0, Number.parseInt(arg, 10));
-    else if (cmd === 'gold' && arg) this.mob.goldReward = Math.max(0, Number.parseInt(arg, 10));
-    else if (cmd === 'spawn' && arg) this.mob.spawnRoomId = Number.parseInt(arg, 10);
-    else if (cmd === 'flag' && arg) {
-      const upper = arg.toUpperCase();
-      this.mob.aiFlags = this.mob.aiFlags.includes(upper)
-        ? this.mob.aiFlags.filter((f) => f !== upper)
-        : [...this.mob.aiFlags, upper];
-    } else if (cmd === 'weak' && arg) {
-      const tag = `WEAK_${arg.toUpperCase()}`;
-      this.mob.aiFlags = this.mob.aiFlags.includes(tag)
-        ? this.mob.aiFlags.filter((f) => f !== tag)
-        : [...this.mob.aiFlags, tag];
-    } else if (cmd === 'res' && arg) {
-      const tag = `RES_${arg.toUpperCase()}`;
-      this.mob.aiFlags = this.mob.aiFlags.includes(tag)
-        ? this.mob.aiFlags.filter((f) => f !== tag)
-        : [...this.mob.aiFlags, tag];
-    } else if (cmd === 'shop' && rest.length >= 2) {
-      const action = rest[0].toLowerCase();
-      const itemId = Number.parseInt(rest[1], 10);
-      const tag = `SHOP_${itemId}`;
-      if (action === 'add' && !Number.isNaN(itemId)) {
-        if (!this.mob.aiFlags.includes('SHOPKEEPER')) this.mob.aiFlags.push('SHOPKEEPER');
-        if (!this.mob.aiFlags.includes(tag)) this.mob.aiFlags.push(tag);
-      } else if (action === 'del') {
-        this.mob.aiFlags = this.mob.aiFlags.filter((f) => f !== tag);
-      }
-    } else {
-      session.sendLine('{RUnknown medit command.{x');
-      session.send('[medit]> ');
-      return;
-    }
-
+  protected async saveToDatabase(): Promise<void> {
     await db.update(mobTemplates).set(this.mob).where(eq(mobTemplates.id, this.mob.id));
     this.router.world.mobPrototypes.set(this.mob.id, this.mob);
-    session.sendLine('{GSaved mob prototype.{x');
-    this.enter(session);
+  }
+
+  protected getEntries(): MenuEntry[] {
+    return [
+      { key: '1', label: 'Keywords', valuePreview: () => this.mob.keywords, onSelect: () => this.promptValue(this.player.session, 'Keywords', (v) => { this.mob.keywords = v; }) },
+      { key: '2', label: 'Short Desc', valuePreview: () => this.mob.shortDesc, onSelect: () => this.promptValue(this.player.session, 'Short Description', (v) => { this.mob.shortDesc = v; }) },
+      { key: '3', label: 'Long Desc', valuePreview: () => this.mob.longDesc.slice(0, 44), onSelect: () => this.editMultiline(this.player.session, 'Mob Long Description', this.mob.longDesc, (t) => { this.mob.longDesc = t; }) },
+      { key: '4', label: 'Level & Max HP', valuePreview: () => `Lvl ${this.mob.level} / ${this.mob.maxHp} HP`, onSelect: () => this.promptValue(this.player.session, 'Enter "<level> <maxHp>" (e.g. 5 140)', (v) => {
+        const [lvl, hp] = v.split(/\s+/).map(Number);
+        if (lvl > 0) this.mob.level = lvl;
+        if (hp > 0) this.mob.maxHp = hp;
+      }) },
+      { key: '5', label: 'Damage Dice', valuePreview: () => this.mob.damageDice, onSelect: () => this.promptValue(this.player.session, 'Damage Dice (e.g. 2d6+3)', (v) => { this.mob.damageDice = v; }) },
+      { key: '6', label: 'XP & Gold Reward', valuePreview: () => `${this.mob.expReward} XP / ${this.mob.goldReward} Gold`, onSelect: () => this.promptValue(this.player.session, 'Enter "<exp> <gold>" (e.g. 120 35)', (v) => {
+        const [xp, gp] = v.split(/\s+/).map(Number);
+        if (!Number.isNaN(xp)) this.mob.expReward = Math.max(0, xp);
+        if (!Number.isNaN(gp)) this.mob.goldReward = Math.max(0, gp);
+      }) },
+      { key: '7', label: 'Spawn Room ID', valuePreview: () => String(this.mob.spawnRoomId ?? 'None'), onSelect: () => this.promptValue(this.player.session, 'Spawn Room ID (0 for none)', (v) => {
+        const id = Number.parseInt(v, 10);
+        this.mob.spawnRoomId = id > 0 ? id : null;
+      }) },
+      { key: '8', label: 'AI & Element Flags', valuePreview: () => `[${this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_')).join(', ')}]`, onSelect: () => this.editFlags(
+        this.player.session,
+        'Mob AI & Elemental Flags',
+        MOB_BEHAVIOR_OPTIONS,
+        () => this.mob.aiFlags,
+        (next) => {
+          const shops = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_'));
+          this.mob.aiFlags = [...next, ...shops];
+        }
+      ) },
+      { key: '9', label: 'Shop Stock IDs', valuePreview: () => this.mob.aiFlags.filter((f) => f.startsWith('SHOP_')).map((f) => f.slice(5)).join(', ') || 'None', onSelect: () => this.promptValue(this.player.session, 'Enter item IDs to toggle in shop (e.g. 1 2 3)', (v) => {
+        for (const token of v.split(/\s+/)) {
+          const id = Number.parseInt(token, 10);
+          if (Number.isNaN(id)) continue;
+          const tag = `SHOP_${id}`;
+          if (this.mob.aiFlags.includes(tag)) this.mob.aiFlags = this.mob.aiFlags.filter((f) => f !== tag);
+          else this.mob.aiFlags.push(tag);
+        }
+        if (this.mob.aiFlags.some((f) => f.startsWith('SHOP_')) && !this.mob.aiFlags.includes('SHOPKEEPER')) {
+          this.mob.aiFlags.push('SHOPKEEPER');
+        }
+      }) },
+    ];
   }
 }
 
-const VALID_ITEM_TYPES = [
-  "WEAPON",
-  "ARMOR",
-  "CONSUMABLE",
-  "CONTAINER",
-  "KEY",
-  "MISC",
-] as const;
-
-export class ItemEditState implements ConnectionState {
-  constructor(
-    private router: SessionRouter,
-    private player: LivePlayer,
-    private item: ItemTemplate,
-  ) {}
-
-  public enter(session: ClientSession): void {
-    session.sendLine(`\r\n{Y=== OLC Item Editor [Item #${this.item.id}] ==={x`);
-    session.sendLine(
-      `  Keywords: ${this.item.keywords} | Short: ${this.item.shortDesc}`,
-    );
-    session.sendLine(`  Long:     ${this.item.longDesc}`);
-    session.sendLine(
-      `  Type:     ${this.item.itemType} | Slot: ${this.item.wearSlot ?? "NONE"}`,
-    );
-    session.sendLine(`  Props:    ${JSON.stringify(this.item.properties)}`);
-    session.sendLine(
-      `{CCommands: keywords | short | long | type <WEAPON|ARMOR|CONSUMABLE|CONTAINER|KEY|MISC>{x`,
-    );
-    session.sendLine(
-      `{C         slot <LIGHT|HEAD|NECK|BODY|BACK|WAIST|ARMS|HANDS|WRIST|FINGER|LEGS|FEET|WIELD|SHIELD|NONE>{x`,
-    );
-    session.sendLine(
-      `{C         dice <1d6+1> | ac <n> | value <gold> | heal <hp> | mana <mp> | capacity <n> | keyid <id>{x`,
-    );
-    session.sendLine(
-      `{C         hitroll | damroll | str | dex | con | int | wis | maxhp | maxmana <n>{x`,
-    );
-    session.sendLine(
-      `{C         affect <FLAG> | wearspell <spell|none> | proc <spell|none> [chance] | prop <k> <v|none> | done{x`,
-    );
-    session.send("[oedit]> ");
+export class ItemEditState extends MenuOlcState {
+  constructor(router: SessionRouter, player: LivePlayer, private item: ItemTemplate) {
+    super(router, player);
   }
 
-  public async handleInput(
-    session: ClientSession,
-    input: string,
-  ): Promise<void> {
-    const [cmd, ...rest] = input.trim().split(/\s+/);
-    const arg = rest.join(" ");
+  protected getTitle(): string {
+    return `OLC Item Editor [Item #${this.item.id}]`;
+  }
 
-    if (!cmd || cmd === "show") return this.enter(session);
-    if (cmd === "done")
-      return this.router.setState(session, new PlayingState(this.player));
-
-    if (cmd === "keywords" && arg) this.item.keywords = arg;
-    else if (cmd === "short" && arg) this.item.shortDesc = arg;
-    else if (cmd === "long" && arg) this.item.longDesc = arg;
-    else if (cmd === "type" && arg) {
-      const upper = arg.toUpperCase() as (typeof VALID_ITEM_TYPES)[number];
-      if (!VALID_ITEM_TYPES.includes(upper)) {
-        session.sendLine(`{RValid types: ${VALID_ITEM_TYPES.join(", ")}{x`);
-        session.send("[oedit]> ");
-        return;
-      }
-      this.item.itemType = upper;
-    } else if (cmd === "slot" && arg) {
-      this.item.wearSlot =
-        arg.toUpperCase() === "NONE" ? null : arg.toUpperCase();
-    } else if (cmd === "dice" && arg) {
-      this.item.properties = { ...this.item.properties, damageDice: arg };
-    } else if (cmd === "ac" && arg) {
-      this.item.properties = {
-        ...this.item.properties,
-        ac: Number.parseInt(arg, 10),
-      };
-    } else if (cmd === "value" && arg) {
-      this.item.properties = {
-        ...this.item.properties,
-        value: Number.parseInt(arg, 10),
-      };
-    } else if (cmd === "heal" && arg) {
-      this.item.properties = {
-        ...this.item.properties,
-        healHp: Number.parseInt(arg, 10),
-      };
-    } else if (cmd === "mana" && arg) {
-      this.item.properties = {
-        ...this.item.properties,
-        healMana: Number.parseInt(arg, 10),
-      };
-    } else if (cmd === "capacity" && arg) {
-      this.item.properties = {
-        ...this.item.properties,
-        capacity: Math.max(1, Number.parseInt(arg, 10)),
-      };
-    } else if (cmd === "keyid" && arg) {
-      this.item.properties = {
-        ...this.item.properties,
-        keyId: Number.parseInt(arg, 10),
-      };
-    } else if (
-      [
-        "hitroll",
-        "damroll",
-        "str",
-        "dex",
-        "con",
-        "int",
-        "wis",
-        "maxhp",
-        "maxmana",
-      ].includes(cmd) &&
-      arg
-    ) {
-      const keyMap: Record<string, string> = {
-        maxhp: "maxHp",
-        maxmana: "maxMana",
-      };
-      const propKey = keyMap[cmd] ?? cmd;
-      this.item.properties = {
-        ...this.item.properties,
-        [propKey]: Number.parseInt(arg, 10),
-      };
-    } else if (cmd === "affect" && arg) {
-      const upper = arg.toUpperCase();
-      const current = Array.isArray(this.item.properties.wearAffects)
-        ? (this.item.properties.wearAffects as string[])
-        : [];
-      const next = current.includes(upper)
-        ? current.filter((a) => a !== upper)
-        : [...current, upper];
-      this.item.properties = { ...this.item.properties, wearAffects: next };
-    } else if (cmd === "wearspell" && arg) {
-      const nextProps = { ...this.item.properties };
-      if (arg.toLowerCase() === "none") delete nextProps.wearSpell;
-      else nextProps.wearSpell = arg.toLowerCase();
-      this.item.properties = nextProps;
-    } else if (cmd === "proc" && rest.length >= 1) {
-      const nextProps = { ...this.item.properties };
-      if (rest[0].toLowerCase() === "none") {
-        delete nextProps.procSpell;
-        delete nextProps.procChance;
-      } else {
-        const lastToken = rest[rest.length - 1];
-        const parsedChance = Number.parseInt(lastToken, 10);
-        const hasChance = !Number.isNaN(parsedChance) && rest.length >= 2;
-        const rawSpell = (
-          hasChance ? rest.slice(0, -1).join(" ") : rest.join(" ")
-        )
-          .replace(/^'|'$/g, "")
-          .toLowerCase();
-        const clamped = Math.min(
-          75,
-          Math.max(1, hasChance ? parsedChance : 15),
-        );
-        nextProps.procSpell = rawSpell;
-        nextProps.procChance = clamped;
-      }
-      this.item.properties = nextProps;
-    } else if (cmd === "prop" && rest.length >= 2) {
-      const key = rest[0];
-      const rawVal = rest.slice(1).join(" ");
-      const nextProps = { ...this.item.properties };
-
-      if (rawVal.toLowerCase() === "none") {
-        delete nextProps[key];
-      } else if (rawVal === "true" || rawVal === "false") {
-        nextProps[key] = rawVal === "true";
-      } else if (!Number.isNaN(Number(rawVal))) {
-        nextProps[key] = Number(rawVal);
-      } else {
-        nextProps[key] = rawVal;
-      }
-      this.item.properties = nextProps;
-    } else {
-      session.sendLine("{RUnknown oedit command.{x");
-      session.send("[oedit]> ");
-      return;
-    }
-
-    await db
-      .update(itemTemplates)
-      .set(this.item)
-      .where(eq(itemTemplates.id, this.item.id));
+  protected async saveToDatabase(): Promise<void> {
+    await db.update(itemTemplates).set(this.item).where(eq(itemTemplates.id, this.item.id));
     this.router.world.itemPrototypes.set(this.item.id, this.item);
-    session.sendLine("{GSaved item prototype.{x");
-    this.enter(session);
+  }
+
+  protected getEntries(): MenuEntry[] {
+    return [
+      { key: '1', label: 'Keywords', valuePreview: () => this.item.keywords, onSelect: () => this.promptValue(this.player.session, 'Keywords', (v) => { this.item.keywords = v; }) },
+      { key: '2', label: 'Short Desc', valuePreview: () => this.item.shortDesc, onSelect: () => this.promptValue(this.player.session, 'Short Description', (v) => { this.item.shortDesc = v; }) },
+      { key: '3', label: 'Long Desc', valuePreview: () => this.item.longDesc.slice(0, 44), onSelect: () => this.editMultiline(this.player.session, 'Item Ground Description', this.item.longDesc, (t) => { this.item.longDesc = t; }) },
+      { key: '4', label: 'Item Type', valuePreview: () => this.item.itemType, onSelect: () => this.promptValue(this.player.session, 'Type (WEAPON|ARMOR|CONSUMABLE|CONTAINER|KEY|MISC)', (v) => {
+        const up = v.toUpperCase() as ItemTemplate['itemType'];
+        if (['WEAPON', 'ARMOR', 'CONSUMABLE', 'CONTAINER', 'KEY', 'MISC'].includes(up)) this.item.itemType = up;
+      }) },
+      { key: '5', label: 'Wear Slot', valuePreview: () => this.item.wearSlot ?? 'NONE', onSelect: () => this.promptValue(this.player.session, 'Slot (LIGHT|HEAD|NECK|BODY|BACK|WAIST|ARMS|HANDS|WRIST|FINGER|LEGS|FEET|WIELD|SHIELD|NONE)', (v) => {
+        this.item.wearSlot = v.toUpperCase() === 'NONE' ? null : v.toUpperCase();
+      }) },
+      { key: '6', label: 'Stat / Value Prop', valuePreview: () => JSON.stringify(this.item.properties), onSelect: () => this.promptValue(this.player.session, 'Enter "<key> <val|none>" (damageDice, ac, hitroll, damroll, str, dex, con, int, wis, maxHp, maxMana, healHp, healMana, capacity, keyId, value)', (v) => {
+        const [k, ...rest] = v.split(/\s+/);
+        const raw = rest.join(' ');
+        if (!k || !raw) return;
+        const next = { ...this.item.properties };
+        if (raw.toLowerCase() === 'none') delete next[k];
+        else if (!Number.isNaN(Number(raw))) next[k] = Number(raw);
+        else next[k] = raw;
+        this.item.properties = next;
+      }) },
+      { key: '7', label: 'Wear Spell', valuePreview: () => String(this.item.properties.wearSpell ?? 'None'), onSelect: () => this.promptValue(this.player.session, 'Wear Spell (sanctuary|haste|infravision|detect invis|fly|none)', (v) => {
+        const next = { ...this.item.properties };
+        if (v.toLowerCase() === 'none') delete next.wearSpell;
+        else next.wearSpell = v.toLowerCase();
+        this.item.properties = next;
+      }) },
+      { key: '8', label: 'Weapon Proc', valuePreview: () => this.item.properties.procSpell ? `${this.item.properties.procSpell} (${this.item.properties.procChance ?? 15}%)` : 'None', onSelect: () => this.promptValue(this.player.session, 'Enter "<spell|none> [chance 1-75]" (e.g. fireball 20)', (v) => {
+        const next = { ...this.item.properties };
+        const parts = v.split(/\s+/);
+        if (parts[0].toLowerCase() === 'none') {
+          delete next.procSpell;
+          delete next.procChance;
+        } else {
+          const maybeNum = Number.parseInt(parts[parts.length - 1], 10);
+          const hasNum = !Number.isNaN(maybeNum) && parts.length >= 2;
+          next.procSpell = (hasNum ? parts.slice(0, -1).join(' ') : parts.join(' ')).toLowerCase();
+          next.procChance = Math.min(75, Math.max(1, hasNum ? maybeNum : 15));
+        }
+        this.item.properties = next;
+      }) },
+    ];
   }
 }

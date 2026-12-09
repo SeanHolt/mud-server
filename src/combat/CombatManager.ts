@@ -1,4 +1,5 @@
 import { BestiaryTracker } from "../commands/BestiaryCommands.js";
+import { CommandRegistry } from "../commands/CommandRegistry.js";
 import { getPlayerPref } from "../commands/ConfigCommands.js";
 import { QuestTracker } from "../commands/QuestCommands.js";
 import { ScriptRunner } from "../engine/ScriptRunner.js";
@@ -25,20 +26,17 @@ export class CombatManager {
     return Math.max(1, total);
   }
 
-  public static async processCombatRound(
-    world: World,
-    sendPrompt: (p: LivePlayer) => void,
-  ): Promise<void> {
+  public static async processCombatRound(world: World, sendPrompt: (p: LivePlayer) => void): Promise<void> {
     const affectedPlayers = new Set<LivePlayer>();
 
     const startRoundOutput = (player: LivePlayer) => {
       if (!affectedPlayers.has(player)) {
         affectedPlayers.add(player);
-        player.session.send("\r\n");
+        player.session.send('\r\n');
       }
     };
 
-    // 1. Players attack their engaged mob targets
+    // 1. Players execute 1-5 attacks against their engaged mob target
     for (const player of world.players.values()) {
       if (!player.targetId) continue;
 
@@ -50,59 +48,44 @@ export class CombatManager {
       }
 
       const bonuses = ItemStats.getBonuses(player);
-      const weapon = player.equipment["WIELD"];
-      const weaponDice = (weapon?.properties?.damageDice as string) ?? "1d4+0";
-      const strBonus = Math.floor(
-        (ItemStats.getEffectiveStat(player, "str") - 10) / 2,
-      );
-      const dexBonus = Math.floor(
-        (ItemStats.getEffectiveStat(player, "dex") - 10) / 2,
-      );
+      const weapon = player.equipment['WIELD'];
+      const weaponDice = (weapon?.properties?.damageDice as string) ?? '1d4+0';
+      const strBonus = Math.floor((ItemStats.getEffectiveStat(player, 'str') - 10) / 2);
+      const dexBonus = Math.floor((ItemStats.getEffectiveStat(player, 'dex') - 10) / 2);
+      const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
+      const physElemMult = mob.aiFlags.includes('WEAK_PHYSICAL') ? 1.35 : mob.aiFlags.includes('RES_PHYSICAL') ? 0.65 : 1.0;
 
       if (!mob.targetId) mob.targetId = String(player.characterId);
       startRoundOutput(player);
 
-      const hitRoll =
-        Math.floor(Math.random() * 20) + 1 + bonuses.hitroll + dexBonus;
-      if (hitRoll < 5) {
-        player.session.sendLine(`You swing at ${mob.shortDesc} and miss!`);
-      } else {
-        const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
-        const physElemMult = mob.aiFlags.includes('WEAK_PHYSICAL') ? 1.35 : mob.aiFlags.includes('RES_PHYSICAL') ? 0.65 : 1.0;
-        const baseDmg = this.rollDice(weaponDice) + strBonus + bonuses.damroll;
-        const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult));
-        mob.hp -= damage;
-        player.session.sendLine(
-          `{GYou strike ${mob.shortDesc} for ${damage} damage!{x`,
-        );
-        for (const observer of room.players.values()) {
-          if (observer.characterId !== player.characterId) {
-            startRoundOutput(observer);
-            observer.session.sendLine(
-              `${player.name} strikes ${mob.shortDesc}!`,
-            );
+      const totalAttacks = this.getAttackCount(player);
+      const attackLabels = ['', 'second ', 'third ', 'fourth ', 'fifth '];
+
+      for (let swing = 0; swing < totalAttacks; swing++) {
+        if (mob.hp <= 0) break;
+
+        const label = attackLabels[swing] ?? '';
+        const hitRoll = Math.floor(Math.random() * 20) + 1 + bonuses.hitroll + dexBonus - swing;
+
+        if (hitRoll < 5) {
+          player.session.sendLine(`Your ${label}attack misses ${mob.shortDesc}!`);
+        } else {
+          const baseDmg = this.rollDice(weaponDice) + strBonus + bonuses.damroll;
+          const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult));
+          mob.hp -= damage;
+
+          player.session.sendLine(`{GYour ${label}strike hits ${mob.shortDesc} for ${damage} damage!{x`);
+          for (const observer of room.players.values()) {
+            if (observer.characterId !== player.characterId) {
+              startRoundOutput(observer);
+              observer.session.sendLine(`${player.name}'s ${label}strike hits ${mob.shortDesc}!`);
+            }
           }
         }
-      }
 
-      if (mob.hp > 0) {
-        ItemStats.tryTriggerWeaponProc(player, weapon, mob, room);
-      }
-
-      // Haste extra attack check
-      if (
-        mob.hp > 0 &&
-        ItemStats.hasAffect(player, "HASTE") &&
-        Math.random() < 0.4
-      ) {
-        const extraDmg = Math.max(
-          1,
-          this.rollDice(weaponDice) + strBonus + bonuses.damroll,
-        );
-        mob.hp -= extraDmg;
-        player.session.sendLine(
-          `{C[Haste] You blur forward and strike ${mob.shortDesc} again for ${extraDmg} damage!{x`,
-        );
+        if (mob.hp > 0) {
+          ItemStats.tryTriggerWeaponProc(player, weapon, mob, room);
+        }
       }
 
       if (mob.hp <= 0) {
@@ -110,7 +93,7 @@ export class CombatManager {
       }
     }
 
-    // 2. Mobs retaliate against their engaged player targets
+    // 2. Mobs retaliate (checked against Dodge & Parry)
     for (const room of world.rooms.values()) {
       for (const mob of room.mobs.values()) {
         if (!mob.targetId) continue;
@@ -120,40 +103,55 @@ export class CombatManager {
           mob.targetId = undefined;
           continue;
         }
+
         if (!targetPlayer.targetId) {
           targetPlayer.targetId = mob.instanceId;
+        }
+        if (targetPlayer.flags['position'] === 'RESTING') {
           delete targetPlayer.flags['position'];
         }
+
+        startRoundOutput(targetPlayer);
+
+        if (this.tryDodgeOrParry(targetPlayer, mob)) {
+          continue;
+        }
+
         const rawDamage = this.rollDice(mob.damageDice);
-        const mitigation = Math.floor(
-          this.getPlayerArmorClass(targetPlayer) / 3,
-        );
+        const mitigation = Math.floor(this.getPlayerArmorClass(targetPlayer) / 3);
         let damage = Math.max(1, rawDamage - mitigation);
 
-        if (ItemStats.hasAffect(targetPlayer, "SANCTUARY")) {
+        if (ItemStats.hasAffect(targetPlayer, 'SANCTUARY')) {
           damage = Math.max(1, Math.floor(damage * 0.65));
         }
 
         targetPlayer.hp -= damage;
-        startRoundOutput(targetPlayer);
-        targetPlayer.session.sendLine(
-          `{R${mob.shortDesc} hits you for ${damage} damage!{x`,
-        );
+        targetPlayer.session.sendLine(`{R${mob.shortDesc} hits you for ${damage} damage!{x`);
 
         for (const observer of room.players.values()) {
           if (observer.characterId !== targetPlayer.characterId) {
             startRoundOutput(observer);
-            observer.session.sendLine(
-              `${mob.shortDesc} hits ${targetPlayer.name}!`,
-            );
+            observer.session.sendLine(`${mob.shortDesc} hits ${targetPlayer.name}!`);
           }
         }
+
         void ScriptRunner.trigger('ON_FIGHT_TICK', 'MOB', mob.templateId, {
           world,
           room,
           player: targetPlayer,
           mob,
         });
+        const wimpyHp = Number(targetPlayer.flags['wimpy'] ?? 0);
+        if (targetPlayer.hp > 0 && wimpyHp > 0 && targetPlayer.hp <= wimpyHp) {
+          targetPlayer.session.sendLine('{Y[Wimpy] Your health is critical — you attempt to flee!{x');
+          if (CommandRegistry.attemptFlee(targetPlayer, world)) {
+            const newRoom = world.rooms.get(targetPlayer.roomId);
+            if (newRoom) {
+              targetPlayer.session.sendLine(`\r\n${newRoom.title}`);
+            }
+            continue;
+          }
+        }
         if (targetPlayer.hp <= 0) {
           this.handlePlayerDeath(targetPlayer, mob, room, world);
         }
@@ -286,5 +284,65 @@ export class CombatManager {
     player.session.sendLine(
       "{RYou have been defeated and awaken back at the Town Square!{x",
     );
+  }
+  public static getAttackCount(player: LivePlayer): number {
+    const isWarrior = player.characterClass === 'WARRIOR';
+    const effDex = ItemStats.getEffectiveStat(player, 'dex');
+    const effStr = ItemStats.getEffectiveStat(player, 'str');
+    const effInt = ItemStats.getEffectiveStat(player, 'int');
+    const effWis = ItemStats.getEffectiveStat(player, 'wis');
+    const isHasted = ItemStats.hasAffect(player, 'HASTE');
+
+    if (isWarrior) {
+      // Warriors scale naturally from 1 up to 5 attacks via level, DEX, STR, and Haste
+      let attacks = 1;
+      if (player.level >= 8) attacks++;
+      if (player.level >= 18) attacks++;
+      if (player.level >= 30 && effDex >= 16) attacks++;
+      if (player.level >= 42 && (effStr >= 18 || isHasted)) attacks++;
+      if (isHasted && attacks < 5) attacks++;
+      return Math.min(5, attacks);
+    }
+
+    // Non-warrior classes cap at 2 base attacks, but Haste unlocks up to 5 based on stats
+    let baseAttacks = player.level >= 12 || effDex >= 16 ? 2 : 1;
+    if (!isHasted) {
+      return Math.min(2, baseAttacks);
+    }
+
+    const primaryStat = Math.max(effDex, effInt, effWis);
+    let hastedAttacks = baseAttacks + 1; // At least 2-3 attacks when hasted
+    if (primaryStat >= 16) hastedAttacks++;
+    if (primaryStat >= 20 && player.level >= 15) hastedAttacks++;
+    return Math.min(5, hastedAttacks);
+  }
+
+  public static tryDodgeOrParry(player: LivePlayer, mob: LiveMob): boolean {
+    const effDex = ItemStats.getEffectiveStat(player, 'dex');
+    const effStr = ItemStats.getEffectiveStat(player, 'str');
+    const isWarrior = player.characterClass === 'WARRIOR';
+    const isRogue = player.characterClass === 'ROGUE';
+
+    // 1. Dodge check (Level 2+)
+    if (player.level >= 2) {
+      const classBonus = isRogue ? 8 : isWarrior ? 4 : 2;
+      const dodgeChance = Math.min(35, Math.max(3, classBonus + (effDex - 10) * 1.5 + player.level * 0.25));
+      if (Math.random() * 100 < dodgeChance) {
+        player.session.sendLine(`{CYou deftly dodge ${mob.shortDesc}'s attack!{x`);
+        return true;
+      }
+    }
+
+    // 2. Parry check (Level 4+, requires an equipped weapon, non-Mage)
+    if (player.level >= 4 && player.characterClass !== 'MAGE' && player.equipment['WIELD']) {
+      const classBonus = isWarrior ? 10 : isRogue ? 5 : 3;
+      const parryChance = Math.min(35, Math.max(3, classBonus + Math.floor((effStr + effDex - 20) * 0.8) + player.level * 0.25));
+      if (Math.random() * 100 < parryChance) {
+        player.session.sendLine(`{YYou parry ${mob.shortDesc}'s blow with your weapon!{x`);
+        return true;
+      }
+    }
+
+    return false;
   }
 }

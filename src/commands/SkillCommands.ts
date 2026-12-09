@@ -58,6 +58,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       player.session.sendLine("You don't know that ability.");
       return;
     }
+    if (ability.passive) { player.session.sendLine('That is a passive combat skill and triggers automatically.'); return; }
     if (player.level < ability.minLevel) {
       player.session.sendLine(
         `You must be level ${ability.minLevel} to use ${ability.name}.`,
@@ -75,8 +76,8 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     if (ability.targetType === "SELF_OR_ALLY") {
       const ally = targetArg
         ? Array.from(room.players.values()).find((p) =>
-            p.name.toLowerCase().startsWith(targetArg.toLowerCase()),
-          )
+          p.name.toLowerCase().startsWith(targetArg.toLowerCase()),
+        )
         : player;
       if (!ally) return player.session.sendLine("They aren't here.");
 
@@ -93,8 +94,8 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
     const mob: LiveMob | undefined = targetArg
       ? Array.from(room.mobs.values()).find((m) =>
-          m.keywords.toLowerCase().includes(targetArg.toLowerCase()),
-        )
+        m.keywords.toLowerCase().includes(targetArg.toLowerCase()),
+      )
       : player.targetId
         ? room.mobs.get(player.targetId)
         : undefined;

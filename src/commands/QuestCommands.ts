@@ -78,7 +78,15 @@ export function registerQuestCommands(registry: CommandRegistry): void {
 
     const mobQuests = Array.from(world.quests.values()).filter((q) => q.giverMobId === mob.templateId);
     if (mobQuests.length === 0) {
-      player.session.sendLine(`${mob.shortDesc} has nothing to say right now.`);
+      if (mob.aiFlags.includes('SHOPKEEPER')) {
+        player.session.sendLine(`{C${mob.shortDesc} says, 'Welcome, ${player.name}! Type "list" to see my wares, or "sell <item>" if you have goods to trade.'{x`);
+      } else if (mob.aiFlags.includes('AGGRESSIVE')) {
+        player.session.sendLine(`{R${mob.shortDesc} snarls menacingly and refuses to parley!{x`);
+      } else if (mob.aiFlags.includes('ASSIST')) {
+        player.session.sendLine(`{C${mob.shortDesc} nods firmly. 'Stay safe out there, ${player.name}. Keep your blade sharp.'{x`);
+      } else {
+        player.session.sendLine(`{C${mob.shortDesc} glances at you and offers a polite nod.{x`);
+      }
       return;
     }
 

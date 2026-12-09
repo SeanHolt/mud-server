@@ -169,9 +169,16 @@ export class ItemStats {
   }
 
   public static hasAffect(player: LivePlayer, affect: string): boolean {
-    return this.getBonuses(player).activeAffects.has(affect.toUpperCase());
-  }
+    const upper = affect.toUpperCase();
+    if (this.getBonuses(player).activeAffects.has(upper)) return true;
 
+    const expiry = player.flags[`affect_${upper}_until`];
+    if (typeof expiry === 'number') {
+      if (expiry > Date.now()) return true;
+      delete player.flags[`affect_${upper}_until`];
+    }
+    return false;
+  }
   public static applyWearEffects(player: LivePlayer, item: LiveItem): void {
     const spellKey = typeof item.properties.wearSpell === 'string' ? item.properties.wearSpell.toLowerCase() : null;
     if (spellKey && ITEM_SPELLS[spellKey]?.onWear) {

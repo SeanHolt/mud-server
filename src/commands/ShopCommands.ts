@@ -159,5 +159,18 @@ export function registerShopCommands(registry: CommandRegistry): void {
       });
     }
   }, ['drink', 'use']);
+  registry.register('value', (player, args, world) => {
+    const keeper = findShopkeeper(player, world);
+    if (!keeper) return player.session.sendLine('There is no shopkeeper here.');
+    if (!args) return player.session.sendLine('Appraise what?');
 
+    const kw = args.toLowerCase();
+    const item = player.inventory.find((i) =>
+      i.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
+    );
+    if (!item) return player.session.sendLine("You aren't carrying that.");
+
+    const offer = Math.max(1, Math.floor(getItemValue(item.properties) * 0.5));
+    player.session.sendLine(`{C${keeper.shortDesc} inspects ${item.shortDesc} and says, 'I'll give you ${offer} gold for it.'{x`);
+  }, ['appraise'], { category: 'Shops' });
 }

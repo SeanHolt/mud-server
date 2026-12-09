@@ -98,11 +98,157 @@ export class CommandRegistry {
   }
 
   private registerDefaults(): void {
-    this.register(
-      "look",
-      (player, _args, world) => this.handleLook(player, world),
-      ["l"],
-    );
+    this.register('flee', (player, _args, world) => {
+      if (CommandRegistry.attemptFlee(player, world)) {
+        this.handleLook(player, world, true);
+      }
+    }, ['escape'], { category: 'Combat' });
+
+    this.register('wimpy', (player, args) => {
+      const current = Number(player.flags['wimpy'] ?? 0);
+      if (!args) {
+        player.session.sendLine(
+          current > 0
+            ? `{YWimpy is currently set to ${current} HP.{x`
+            : '{YWimpy is currently disabled (0 HP). Usage: wimpy <hp>{x'
+        );
+        return;
+      }
+
+      const val = Number.parseInt(args.trim(), 10);
+      if (Number.isNaN(val) || val < 0) {
+        player.session.sendLine('Usage: wimpy <hp> (set to 0 to disable)');
+        return;
+      }
+
+      player.flags['wimpy'] = val;
+      player.session.sendLine(
+        val === 0
+          ? '{YWimpy disabled.{x'
+          : `{GWimpy set to ${val} HP — you will automatically try to flee if your HP drops below ${val}.{x`
+      );
+    }, [], { category: 'Combat' });
+
+    this.register('recall', (player, _args, world) => {
+      if (player.targetId) {
+        player.session.sendLine('{RYou cannot recall while in combat! Use `flee` first.{x');
+        return;
+      }
+      if (player.flags['position'] === 'RESTING') {
+        player.session.sendLine('You must stand up first.');
+        return;
+      }
+      const recallRoom = world.rooms.get(1);
+      if (!recallRoom) return;
+      if (player.roomId === recallRoom.id) {
+        player.session.sendLine('You are already at the Town Square.');
+        return;
+      }
+
+      const moveCost = 15;
+      if (player.moves < moveCost) {
+        player.session.sendLine('{YYou are too exhausted to recall! Rest to recover movement points.{x');
+        return;
+      }
+
+      player.moves -= moveCost;
+      const oldRoom = world.rooms.get(player.roomId);
+      oldRoom?.players.delete(player.characterId);
+      oldRoom?.broadcast(`${player.name} prays for transport and vanishes in a flash of light!`, player.characterId);
+
+      player.roomId = recallRoom.id;
+      recallRoom.players.set(player.characterId, player);
+      recallRoom.broadcast(`${player.name} appears in a flash of light.`, player.characterId);
+
+      player.session.sendLine('{CYou pray to the heavens and are whisked back to Town Square!{x');
+      this.handleLook(player, world);
+    }, ['rec'], { category: 'General' });
+
+    this.register('look', async (player, args, world) => {
+      if (!args) {
+        this.handleLook(player, world);
+        return;
+      }
+
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
+
+      const kw = args.trim().toLowerCase();
+
+      // 1. Look in a direction (e.g., "look north" or "l n")
+      const dirMap: Record<string, string> = {
+        n: 'north', north: 'north',
+        s: 'south', south: 'south',
+        e: 'east', east: 'east',
+        w: 'west', west: 'west',
+        u: 'up', up: 'up',
+        d: 'down', down: 'down',
+      };
+      const dir = dirMap[kw];
+      if (dir) {
+        const exit = room.exits[dir];
+        if (!exit) {
+          player.session.sendLine('You see nothing special in that direction.');
+          return;
+        }
+        if (exit.doorFlags?.includes('CLOSED')) {
+          player.session.sendLine(`The door to the ${dir} is closed.`);
+          return;
+        }
+        const adj = world.rooms.get(exit.targetRoomId);
+        if (!adj) {
+          player.session.sendLine('You peer into an endless void.');
+          return;
+        }
+        player.session.sendLine(`Looking ${dir}, you see ${adj.title}:`);
+        for (const m of adj.mobs.values()) player.session.sendLine(`  {R${m.longDesc}{x`);
+        for (const p of adj.players.values()) player.session.sendLine(`  {W${p.name} is standing there.{x`);
+        return;
+      }
+
+      // 2. Look at another player in the room (shows their equipped gear)
+      const targetPlayer = Array.from(room.players.values()).find((p) =>
+        p.name.toLowerCase().startsWith(kw)
+      );
+      if (targetPlayer) {
+        player.session.sendLine(`\r\n{W${targetPlayer.name}{x (Level ${targetPlayer.level} ${targetPlayer.characterClass})`);
+        const eqEntries = Object.entries(targetPlayer.equipment);
+        if (eqEntries.length === 0) {
+          player.session.sendLine('  They are not wearing any equipment.');
+        } else {
+          player.session.sendLine('  {CEquipped:{x');
+          for (const [slot, item] of eqEntries) {
+            player.session.sendLine(`    <${slot.padEnd(8)}> ${item.shortDesc}`);
+          }
+        }
+        return;
+      }
+
+      // 3. Look at a mob in the room (shows description, condition & hints)
+      const targetMob = Array.from(room.mobs.values()).find((m) =>
+        m.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
+      );
+      if (targetMob) {
+        const hpPct = Math.ceil((targetMob.hp / targetMob.maxHp) * 100);
+        const condition =
+          hpPct >= 100 ? '{Gis in full health.{x' :
+            hpPct >= 75 ? '{Ghas a few scratches.{x' :
+              hpPct >= 45 ? '{Yhas some nasty wounds.{x' :
+                hpPct >= 15 ? '{Ris bleeding heavily.{x' :
+                  '{Ris in awful condition!{x';
+
+        player.session.sendLine(`\r\n{Y${targetMob.shortDesc}{x (Level ${targetMob.level})`);
+        player.session.sendLine(`  ${targetMob.longDesc}`);
+        player.session.sendLine(`  ${targetMob.shortDesc} ${condition}`);
+        if (targetMob.aiFlags.includes('SHOPKEEPER')) {
+          player.session.sendLine(`  {C(Shopkeeper — type 'list' to view wares){x`);
+        }
+        return;
+      }
+
+      // 4. Fall back to examining an item (inventory, equipment, ground, or container)
+      await this.execute(player, `examine ${args}`, world);
+    }, ['l'], { category: 'General' });
     this.register("north", (p, _, w) => this.handleMove(p, "north", w), ["n"]);
     this.register("south", (p, _, w) => this.handleMove(p, "south", w), ["s"]);
     this.register("east", (p, _, w) => this.handleMove(p, "east", w), ["e"]);
@@ -450,5 +596,51 @@ export class CommandRegistry {
     for (const mob of nextRoom.mobs.values()) {
       await ScriptRunner.trigger('ON_ENTER', 'MOB', mob.templateId, { world, room: nextRoom, player, mob });
     }
+  }
+  public static attemptFlee(player: LivePlayer, world: World): boolean {
+    if (!player.targetId) {
+      player.session.sendLine("You aren't fighting anyone!");
+      return false;
+    }
+
+    const room = world.rooms.get(player.roomId);
+    if (!room) return false;
+
+    const openExits = Object.entries(room.exits).filter(
+      ([, ex]) => !ex.doorFlags?.includes('CLOSED') && world.rooms.has(ex.targetRoomId)
+    );
+
+    if (openExits.length === 0) {
+      player.session.sendLine('{RPANIC! You couldn\'t find anywhere to flee!{x');
+      return false;
+    }
+
+    // 70% base flee success chance
+    if (Math.random() > 0.7) {
+      player.session.sendLine('{YPANIC! You tried to flee, but couldn\'t escape!{x');
+      return false;
+    }
+
+    const [dir, exit] = openExits[Math.floor(Math.random() * openExits.length)];
+    const destRoom = world.rooms.get(exit.targetRoomId)!;
+
+    // Clear combat targets on both sides
+    const mob = room.mobs.get(player.targetId);
+    if (mob && mob.targetId === String(player.characterId)) {
+      mob.targetId = undefined;
+    }
+    player.targetId = undefined;
+
+    room.players.delete(player.characterId);
+    room.broadcast(`${player.name} flees head over heels to the ${dir}!`, player.characterId);
+
+    player.roomId = destRoom.id;
+    destRoom.players.set(player.characterId, player);
+    destRoom.broadcast(`${player.name} arrives panting heavily.`, player.characterId);
+
+    const xpLoss = Math.min(player.exp, 10);
+    if (xpLoss > 0) player.exp -= xpLoss;
+    player.session.sendLine(`{YYou flee ${dir} from combat!${xpLoss > 0 ? ` (Lost ${xpLoss} XP)` : ''}{x`);
+    return true;
   }
 }
