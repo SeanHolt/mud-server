@@ -55,6 +55,7 @@
 - `CommandRegistry.ts`: Dynamic categorized `help` (column-padded, color-coded commands & aliases, role-filtered), `look`, `north/south/east/west/up/down`, `say`, `who`, `score`, `rest`, `stand`, `kill`, `quit`.
 - `InventoryCommands.ts` (`inventory`, `equipment`, `get`, `drop`, `wear`, `remove`), `ContainerCommands.ts` (`examine`, `put`, `loot`), `DoorCommands.ts` (`open`, `close`, `lock`, `unlock`), `ShopCommands.ts` (`list`, `buy`, `sell`, `quaff`), `QuestCommands.ts` (`talk`, `quests`, `QuestTracker`), `CraftingCommands.ts` (`recipes`, `craft`, `gather`), `HousingCommands.ts` (`buyhouse`, `permit`, `chest`), `MapCommands.ts` (`map`, `scan`, `where`), `SkillCommands.ts` (`skills`, `cast`, + physical skill shortcuts).
 - OLC (`OlcStates.ts`, `OlcEntityStates.ts`, `ZoneEditState.ts`, `QuestEditState.ts`, `CraftEditState.ts`, `OlcCommands.ts`): `zedit`, `redit`, `medit`, `oedit`, `qedit`, `cedit`, `zlist/rlist/mlist/olist/qlist/clist`, `rdel/mdel/odel/qdel/cdel`, `mspawn`, `oload`, `zreset`, `goto`, `setlevel`, `stat`.
+* `ConfigCommands.ts` (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color` — persisted as `pref_<key>` in `player.flags` and hooked into `CombatManager.handleMobDeath` & `CommandRegistry.handleLook`).
 
 ### Admin & Staff Suite (`src/commands/AdminCommands.ts`)
 
@@ -110,3 +111,4 @@
 - [x] Integrate sandboxed ScriptRunner (`sedit`, `slist`, `sdel` & `ON_ENTER` / `ON_SAY` / `ON_FIGHT_TICK` / `ON_DEATH` / `ON_USE` hooks)
 - [x] Add Social Emotes, Global Channels (`ooc`, `gossip`), Private Messaging (`tell`, `reply`), and `ignore` System
 - [x] Add Monster Bestiary, Kill Mastery Tiers & Elemental Weaknesses/Resistances (`bestiary`, `study`, `medit` `weak`/`res`)
+- [x] Add Player Auto-Toggles & Preferences (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color`)

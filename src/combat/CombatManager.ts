@@ -1,4 +1,5 @@
 import { BestiaryTracker } from "../commands/BestiaryCommands.js";
+import { getPlayerPref } from "../commands/ConfigCommands.js";
 import { QuestTracker } from "../commands/QuestCommands.js";
 import { ScriptRunner } from "../engine/ScriptRunner.js";
 import { LiveItem, LiveMob, LivePlayer } from "../world/Entities.js";
@@ -224,6 +225,32 @@ export class CombatManager {
       gold: mob.goldReward,
       expiresAt: Date.now() + 3 * 60 * 1000,
     });
+    const corpse = room.items[room.items.length - 1];
+
+    if (getPlayerPref(killer, 'autogold') && (corpse.gold ?? 0) > 0) {
+      const coins = corpse.gold!;
+      killer.gold += coins;
+      corpse.gold = 0;
+      killer.session.sendLine(`{YYou loot ${coins} gold coins from ${corpse.shortDesc}.{x`);
+    }
+
+    if (getPlayerPref(killer, 'autoloot') && corpse.contents && corpse.contents.length > 0) {
+      while (corpse.contents.length > 0) {
+        const item = corpse.contents.shift()!;
+        killer.inventory.push(item);
+        killer.session.sendLine(`{GYou loot ${item.shortDesc} from ${corpse.shortDesc}.{x`);
+      }
+    }
+
+    if (
+      getPlayerPref(killer, 'autosac') &&
+      (corpse.gold ?? 0) === 0 &&
+      (!corpse.contents || corpse.contents.length === 0)
+    ) {
+      room.items = room.items.filter((i) => i !== corpse);
+      killer.exp += 1;
+      killer.session.sendLine(`{DYou sacrifice ${corpse.shortDesc} to the gods (+1 XP).{x`);
+    }
 
     QuestTracker.onMobKilled(killer, mob.templateId, world);
 

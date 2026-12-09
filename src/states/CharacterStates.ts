@@ -21,7 +21,7 @@ export class CharacterSelectState implements ConnectionState {
   constructor(
     private router: SessionRouter,
     private account: AccountRow,
-  ) {}
+  ) { }
 
   public async enter(session: ClientSession): Promise<void> {
     this.chars = await db
@@ -126,7 +126,9 @@ export class CharacterSelectState implements ConnectionState {
       characterClass: charRow.characterClass,
       bestiary,
     };
-
+    if (typeof player.flags['pref_color'] === 'boolean') {
+      session.colorEnabled = player.flags['pref_color'];
+    }
     session.characterId = player.characterId;
     this.router.setState(session, new PlayingState(player));
     this.router.onEnterWorld(player);
@@ -137,7 +139,7 @@ class CharacterCreateNameState implements ConnectionState {
   constructor(
     private router: SessionRouter,
     private account: AccountRow,
-  ) {}
+  ) { }
 
   public enter(session: ClientSession): void {
     session.send("Enter your new character name (3-16 letters): ");
@@ -185,7 +187,7 @@ class CharacterCreateClassState implements ConnectionState {
     private router: SessionRouter,
     private account: AccountRow,
     private charName: string,
-  ) {}
+  ) { }
 
   public enter(session: ClientSession): void {
     session.sendLine("\r\n{YChoose your class:{x");
@@ -248,7 +250,7 @@ class CharacterCreateClassState implements ConnectionState {
 }
 
 export class PlayingState implements ConnectionState {
-  constructor(public readonly player: LivePlayer) {}
+  constructor(public readonly player: LivePlayer) { }
 
   public enter(session: ClientSession): void {
     session.sendLine(

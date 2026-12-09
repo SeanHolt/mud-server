@@ -18,6 +18,7 @@ import { registerSkillCommands } from "./SkillCommands.js";
 import { ScriptRunner } from "../engine/ScriptRunner.js";
 import { registerSocialCommands } from "./SocialCommands.js";
 import { registerBestiaryCommands } from "./BestiaryCommands.js";
+import { getPlayerPref, registerConfigCommands } from "./ConfigCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -47,6 +48,7 @@ export class CommandRegistry {
     registerMapCommands(this);
     registerSocialCommands(this);
     registerBestiaryCommands(this);
+    registerConfigCommands(this);
   }
 
   public register(
@@ -358,21 +360,25 @@ export class CommandRegistry {
     );
   }
 
-  public handleLook(player: LivePlayer, world: World): void {
+  public handleLook(player: LivePlayer, world: World, isMoving = false): void {
     const room = world.rooms.get(player.roomId);
     if (!room) {
-      player.session.sendLine("{RYou are floating in an empty void.{x");
+      player.session.sendLine('{RYou are floating in an empty void.{x');
       return;
     }
 
-    const exitNames = Object.entries(room.exits).map(([dir, ex]) =>
-      ex.doorFlags?.includes("CLOSED") ? `[${dir}]` : dir,
-    );
-    const exitsText = exitNames.length > 0 ? exitNames.join(" ") : "none";
-
     player.session.sendLine(`\r\n${room.title}`);
-    player.session.sendLine(`  ${room.description}`);
-    player.session.sendLine(`{G[Exits: ${exitsText}]{x`);
+    if (!isMoving || !getPlayerPref(player, 'brief')) {
+      player.session.sendLine(`  ${room.description}`);
+    }
+
+    if (getPlayerPref(player, 'autoexit')) {
+      const exitNames = Object.entries(room.exits).map(([dir, ex]) =>
+        ex.doorFlags?.includes('CLOSED') ? `[${dir}]` : dir
+      );
+      const exitsText = exitNames.length > 0 ? exitNames.join(' ') : 'none';
+      player.session.sendLine(`{G[Exits: ${exitsText}]{x`);
+    }
 
     for (const item of room.items) {
       player.session.sendLine(`  {y${item.longDesc}{x`);
@@ -385,13 +391,6 @@ export class CommandRegistry {
         player.session.sendLine(`  {W${other.name} is standing here.{x`);
       }
     }
-    player.session.sendGmcp('Room.Info', {
-      id: room.id,
-      zoneId: room.zoneId,
-      title: room.title.replace(/\{[a-zA-Z]/g, ''),
-      exits: Object.keys(room.exits),
-    });
-
   }
 
   private async handleMove(
@@ -445,7 +444,7 @@ export class CommandRegistry {
     nextRoom.players.set(player.characterId, player);
     nextRoom.broadcast(`${player.name} has arrived.`, player.characterId);
 
-    this.handleLook(player, world);
+    this.handleLook(player, world, true);
     QuestTracker.onRoomEntered(player, nextRoom.id, world);
     await ScriptRunner.trigger('ON_ENTER', 'ROOM', nextRoom.id, { world, room: nextRoom, player });
     for (const mob of nextRoom.mobs.values()) {
