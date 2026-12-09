@@ -4,15 +4,18 @@ import { CommandRegistry } from "./CommandRegistry.js";
 import { LiveMob, LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { BestiaryTracker } from "./BestiaryCommands.js";
+import { getRetainedSkills } from "./RemortCommands.js";
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
     "skills",
     (player) => {
       const pClass = player.characterClass as CharacterClass;
-      player.session.sendLine(`\r\n{Y=== ${pClass} Abilities ==={x`);
-      for (const ability of Object.values(ABILITIES)) {
-        if (!ability.classes.includes(pClass)) continue;
+      const retained = new Set(getRetainedSkills(player));
+      const classAbilities = Object.values(ABILITIES).filter(
+        (a) => a.classes.includes(player.characterClass as CharacterClass) || retained.has(a.name)
+      ); player.session.sendLine(`\r\n{Y=== ${pClass} Abilities ==={x`);
+      for (const ability of Object.values(classAbilities)) {
         const status =
           player.level >= ability.minLevel
             ? `{GReady{x`
@@ -51,14 +54,15 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     }
 
     const ability = ABILITIES[abilityName];
-    if (
-      !ability ||
-      !ability.classes.includes(player.characterClass as CharacterClass)
-    ) {
-      player.session.sendLine("You don't know that ability.");
+    const isRetained = getRetainedSkills(player).includes(ability.name);
+    if (!ability || (!ability.classes.includes(player.characterClass as CharacterClass) && !isRetained)) {
+      player.session.sendLine("You don't know any spell or skill by that name.");
       return;
     }
-    if (ability.passive) { player.session.sendLine('That is a passive combat skill and triggers automatically.'); return; }
+    if (!isRetained && player.level < ability.minLevel) {
+      player.session.sendLine(`You must reach level ${ability.minLevel} to use ${ability.name}.`);
+      return;
+    } if (ability.passive) { player.session.sendLine('That is a passive combat skill and triggers automatically.'); return; }
     if (player.level < ability.minLevel) {
       player.session.sendLine(
         `You must be level ${ability.minLevel} to use ${ability.name}.`,

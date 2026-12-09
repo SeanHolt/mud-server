@@ -11,7 +11,7 @@
 
 ## 2. Database Schema (`src/db/schema.ts`)
 * `accounts`: `id`, `username`, `passwordHash`, `role` (`PLAYER` | `BUILDER` | `ADMIN`), `isBanned`, `createdAt`
-* `characters`: `id`, `accountId`, `name`, `characterClass` (`WARRIOR` | `MAGE` | `CLERIC` | `ROGUE`), `level`, `exp`, `gold`, `hp`/`maxHp`, `mana`/`maxMana`, `moves`/`maxMoves`, `stats` (`str,dex,con,int,wis`), `roomId`, `flags` (`Record<string, boolean | number | string | string[]>` — stores `position`, `wimpy`, `affect_<NAME>_until`, `pref_<key>`, `ignored`, `mutedChannels`, `lastTellTarget`, `quest_<id>`), `updatedAt`
+* `characters`: `id`, `accountId`, `name`, `characterClass` (`WARRIOR` | `MAGE` | `CLERIC` | `ROGUE`), `level`, `exp`, `gold`, `hp`/`maxHp`, `mana`/`maxMana`, `moves`/`maxMoves`, `stats` (`str,dex,con,int,wis`), `roomId`, `flags` (`Record<string, boolean | number | string | string[]>` — stores `position`, `wimpy`, `remortCount`, `remortSkills`, `affect_<NAME>_until`, `pref_<key>`, `ignored`, `mutedChannels`, `lastTellTarget`, `quest_<id>`), `updatedAt`
 * `characterBestiary`: `id`, `characterId`, `mobTemplateId`, `killCount`, `updatedAt` (unique index on `(characterId, mobTemplateId)`)
 * `zones`: `id`, `name`, `resetIntervalMinutes`, `minLevel`, `maxLevel`
 * `roomTemplates`: `id`, `zoneId`, `title`, `description`, `exits` (`Record<dir, { targetRoomId, doorFlags?, keyItemId? }>`), `flags` (`SAFE`, `NO_MOB`, `INN`, `BANK`, `MARKET`, `FORGE`, `ALCHEMY`, `FOR_SALE`, `PRICE_<n>`, `GATHER_<itemId>`)
@@ -50,7 +50,7 @@
 ### States & Commands (`src/states/`, `src/commands/`)
 * `ConnectionState.ts`, `AuthStates.ts`, `CharacterStates.ts`: `SessionRouter` (`isPlaying`), login/registration (`scryptSync`, checks `isBanned`), character creation with class pick, `PlayingState`.
 * `CommandRegistry.ts`: Dynamic categorized `help` (column-padded, color-coded commands & aliases, role-filtered), target-aware `look` (rooms, directions, players + equipment, mobs + health condition, items), `north/south/east/west/up/down`, `say`, `who`, `score`, `rest`, `stand`, `kill`, `flee (escape)` (`attemptFlee`), `wimpy`, `recall (rec)`, `quit`.
-* `InventoryCommands.ts` (`inventory`, `equipment`, `get [all]`, `drop [all]`, `wear [all]`, `remove`), `ContainerCommands.ts` (`examine`, `put`, `loot`), `DoorCommands.ts` (`open`, `close`, `lock`, `unlock`), `ShopCommands.ts` (`list`, `buy`, `sell`, `value (appraise)`, `quaff`), `MarketCommands.ts` (`consign (auction)`, `market (bazaar) <list|buy|cancel>`, `collect`), `QuestCommands.ts` (`talk`, `quests`, `QuestTracker`), `CraftingCommands.ts` (`recipes`, `craft`, `gather`), `HousingCommands.ts` (`buyhouse`, `permit`, `chest`), `MapCommands.ts` (`map`, `scan`, `where`), `BestiaryCommands.ts` (`bestiary`, `study`, `BestiaryTracker`), `ConfigCommands.ts` (`config`, `autogold`, `autoloot`, `autosac`, `autoexit`, `brief`, `color`), `SocialCommands.ts` (`tell`, `reply`, `ooc`, `gossip`, `channels`, `ignore`, `emote`, `socials`, + 10 emotes), `SkillCommands.ts` (`skills`, `cast`, + physical skill shortcuts).
+* `InventoryCommands.ts` (`inventory`, `equipment`, `get [all]`, `drop [all]`, `wear [all]`, `remove`), `ContainerCommands.ts` (`examine`, `put`, `loot`), `DoorCommands.ts` (`open`, `close`, `lock`, `unlock`), `ShopCommands.ts` (`list`, `buy`, `sell`, `value (appraise)`, `quaff`), `MarketCommands.ts` (`consign (auction)`, `market (bazaar) <list|buy|cancel>`, `collect`), `RemortCommands.ts` (`remort (ascend)`, `getRemortCount`, `getRetainedSkills`), `QuestCommands.ts` (`talk`, `quests`, `QuestTracker`), `CraftingCommands.ts` (`recipes`, `craft`, `gather`), `HousingCommands.ts` (`buyhouse`, `permit`, `chest`), `MapCommands.ts` (`map`, `scan`, `where`), `SkillCommands.ts` (`skills`, `cast`, + physical skill shortcuts).
 * `AdminCommands.ts`: `setrole`, `ban`, `unban`, `kick`, `transfer (trans)`, `restore`, `slay`, `purge`, `peace`, `givegold`, `setstat`, `wiznet (wiz, :)`, `announce (echoall)`, `reloadworld`, `shutdown`.
 * OLC (`MenuOlcBase.ts`, `OlcStates.ts`, `OlcEntityStates.ts`, `ZoneEditState.ts`, `QuestEditState.ts`, `CraftEditState.ts`, `ScriptEditState.ts`, `OlcCommands.ts`): `MenuOlcState` numbered menu engine powering `redit`, `medit`, `oedit`, plus `zedit`, `qedit`, `cedit`, `sedit`, `zlist/rlist/mlist/olist/qlist/clist/slist`, `rdel/mdel/odel/qdel/cdel/sdel`, `mspawn`, `oload`, `zreset`, `goto`, `setlevel`, `stat`.
 
@@ -89,7 +89,7 @@
 - [x] Implement Core QoL Polish Pack (`look` targets/directions, `flee`, `wimpy`, `recall`, `get/drop/wear all`, `value`, NPC `talk` greetings)
 - [x] Convert OLC editors (`redit`, `medit`, `oedit`) to OasisOLC-style numbered menu system (`MenuOlcBase.ts`)
 - [x] Build Player-Run Consignment Bazaar (`marketListings` table, `consign`, `market <list|buy|cancel>`, `collect`)
-- [ ] Prestige / Remort & Multiclassing System (`remort`, `ascend` at Level 50)
+- [x] Prestige / Remort & Multiclassing System (`remort`, `ascend` at Level 50)
 - [ ] In-Game Mail & Bulletin Boards (`board`, `note`, `mail`)
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)
 - [ ] Party / Group System (`src/commands/GroupCommands.ts`: `follow`, `group`, `gtell`, shared XP)

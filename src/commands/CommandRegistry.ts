@@ -20,6 +20,7 @@ import { registerSocialCommands } from "./SocialCommands.js";
 import { registerBestiaryCommands } from "./BestiaryCommands.js";
 import { getPlayerPref, registerConfigCommands } from "./ConfigCommands.js";
 import { registerMarketCommands } from "./MarketCommands.js";
+import { getRemortCount, registerRemortCommands } from "./RemortCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -51,6 +52,7 @@ export class CommandRegistry {
     registerBestiaryCommands(this);
     registerConfigCommands(this);
     registerMarketCommands(this);
+    registerRemortCommands(this);
   }
 
   public register(
@@ -283,7 +285,10 @@ export class CommandRegistry {
     this.register("who", (player, _args, world) => {
       player.session.sendLine("\r\n{Y=== Players Online ==={x");
       for (const p of world.players.values()) {
-        player.session.sendLine(`  [{G${p.level}{x] ${p.name}`);
+        const rTitle = world.rooms.get(p.roomId)?.title ?? 'Unknown';
+        const rCount = getRemortCount(p);
+        const rBadge = rCount > 0 ? `{M[R${rCount}]{x ` : '';
+        player.session.sendLine(`  ${rBadge}[Lvl ${String(p.level).padStart(2)} ${p.characterClass.padEnd(7)}] {W${p.name}{x - ${rTitle}`);
       }
       player.session.sendLine(`Total online: ${world.players.size}\r\n`);
     });
@@ -448,7 +453,7 @@ export class CommandRegistry {
             : "None";
 
         player.session.sendLine(
-          `\r\n{Y=== ${player.name} - Level ${player.level} ${player.characterClass} ==={x`,
+          `\r\n{Y=== ${player.name} - Level ${player.level} ${player.characterClass} ${getRemortCount(player) > 0 ? `[R${getRemortCount(player)}]` : ''} ==={x`,
         );
         player.session.sendLine(
           `  HP:   {G${player.hp}/${effMaxHp}{x   Mana: {C${player.mana}/${effMaxMana}{x   Moves: {Y${player.moves}/${player.maxMoves}{x`,
