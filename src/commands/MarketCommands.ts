@@ -41,6 +41,10 @@ export function registerMarketCommands(registry: CommandRegistry): void {
       player.session.sendLine("You aren't carrying that item.");
       return;
     }
+    if (item.properties.bound) {
+      player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be sold on the Bazaar.{x`);
+      return;
+    }
 
     player.inventory = player.inventory.filter((i) => i !== item);
     const [listing] = await db.insert(marketListings).values({

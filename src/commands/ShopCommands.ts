@@ -104,6 +104,10 @@ export function registerShopCommands(registry: CommandRegistry): void {
         .some((k) => k.startsWith(kw)),
     );
     if (!item) return player.session.sendLine("You aren't carrying that.");
+    if (item.properties.bound) {
+      player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be sold.{x`);
+      return;
+    }
 
     const offer = Math.max(1, Math.floor(getItemValue(item.properties) * 0.5));
     player.inventory = player.inventory.filter((i) => i !== item);

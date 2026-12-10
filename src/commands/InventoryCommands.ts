@@ -101,16 +101,17 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
     if (!room) return;
 
     if (args.trim().toLowerCase() === 'all') {
-      if (player.inventory.length === 0) {
-        player.session.sendLine("You aren't carrying anything.");
+      const droppable = player.inventory.filter((i) => !i.properties.bound);
+      if (droppable.length === 0) {
+        player.session.sendLine('You have no unbound items to drop.');
         return;
       }
-      while (player.inventory.length > 0) {
-        const item = player.inventory.shift()!;
+      for (const item of droppable) {
+        player.inventory = player.inventory.filter((i) => i !== item);
         room.items.push(item);
         player.session.sendLine(`You drop ${item.shortDesc}.`);
       }
-      room.broadcast(`${player.name} drops everything they were carrying.`, player.characterId);
+      room.broadcast(`${player.name} drops their unbound items.`, player.characterId);
       return;
     }
 
@@ -119,7 +120,10 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       player.session.sendLine("You aren't carrying that.");
       return;
     }
-
+    if (item.properties.bound) {
+      player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be dropped!{x`);
+      return;
+    }
     player.inventory = player.inventory.filter((i) => i !== item);
     room.items.push(item);
     player.session.sendLine(`You drop ${item.shortDesc}.`);
@@ -147,7 +151,16 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.inventory.push(existing);
         ItemStats.removeWearEffects(player, existing);
       }
+      const minLevel = typeof item.properties.minLevel === 'number' ? item.properties.minLevel : 1;
+      if (player.level < minLevel && player.role === 'PLAYER') {
+        player.session.sendLine(`{RYou must be at least Level ${minLevel} to wield or wear ${item.shortDesc}.{x`);
+        return;
+      }
 
+      if (item.properties.bindOnEquip && !item.properties.bound) {
+        item.properties.bound = true;
+        player.session.sendLine(`{M${item.shortDesc} binds itself to your soul!{x`);
+      }
       player.inventory = player.inventory.filter((i) => i !== item);
       player.equipment[targetSlot] = item;
       ItemStats.applyWearEffects(player, item);

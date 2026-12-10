@@ -195,6 +195,36 @@ export class ItemEditState extends MenuOlcState {
           this.item.properties = next;
         })
       },
+      {
+        key: '9',
+        label: 'Level & Bind Rule',
+        valuePreview: () => {
+          const lvl = this.item.properties.minLevel ?? 1;
+          const boe = this.item.properties.bindOnEquip ? 'Bind-on-Equip' : 'Unbound';
+          return `Min Lvl ${lvl} | ${boe}`;
+        },
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<minLevel> <boe|unbound>" (e.g. 15 boe)',
+            (v) => {
+              const [lvlStr, bindStr] = v.split(/\s+/);
+              const next = { ...this.item.properties };
+              const lvl = Number.parseInt(lvlStr ?? '', 10);
+              if (!Number.isNaN(lvl) && lvl >= 1) {
+                if (lvl === 1) delete next.minLevel;
+                else next.minLevel = lvl;
+              }
+              if (bindStr?.toLowerCase() === 'boe') {
+                next.bindOnEquip = true;
+              } else if (bindStr?.toLowerCase() === 'unbound') {
+                delete next.bindOnEquip;
+              }
+              this.item.properties = next;
+            }
+          ),
+      },
+
     ];
   }
 }

@@ -16,7 +16,7 @@
 * `zones`: `id`, `name`, `resetIntervalMinutes`, `minLevel`, `maxLevel`
 * `roomTemplates`: `id`, `zoneId`, `title`, `description`, `exits` (`Record<dir, { targetRoomId, doorFlags?, keyItemId? }>`), `flags` (`SAFE`, `NO_MOB`, `DARK`, `INDOORS`, `INN`, `BANK`, `MARKET`, `FORGE`, `ALCHEMY`, `FOR_SALE`, `PRICE_<n>`, `GATHER_<itemId>`)
 * `mobTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `level`, `maxHp`, `damageDice`, `expReward`, `goldReward`, `aiFlags` (`SENTINEL`, `WANDER`, `AGGRESSIVE`, `ASSIST`, `SHOPKEEPER`, `SHOP_<itemId>`, `LOOT_<itemId>_<chance>`, `WEAK_<ELEMENT>`, `RES_<ELEMENT>`), `spawnRoomId`
-* `itemTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `itemType` (`WEAPON` | `ARMOR` | `CONSUMABLE` | `CONTAINER` | `KEY` | `MISC`), `wearSlot`, `properties` (`damageDice`, `ac`, `hitroll`, `damroll`, `str/dex/con/int/wis`, `maxHp`, `maxMana`, `healHp`, `healMana`, `capacity`, `keyId`, `value`, `wearAffects`, `wearSpell`, `procSpell`, `procChance`)
+* `itemTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `itemType` (`WEAPON` | `ARMOR` | `CONSUMABLE` | `CONTAINER` | `KEY` | `MISC`), `wearSlot`, `properties` (`damageDice`, `ac`, `hitroll`, `damroll`, `str/dex/con/int/wis`, `maxHp`, `maxMana`, `healHp`, `healMana`, `capacity`, `keyId`, `value`, `minLevel`, `bindOnEquip`, `bound`, `wearAffects`, `wearSpell`, `procSpell`, `procChance`)
 * `itemInstances`: `id`, `templateId`, `ownerCharacterId`, `containerInstanceId`, `equippedSlot`, `customName`, `overrides`
 * `quests`: `id`, `name`, `giverMobId`, `minLevel`, `questType` (`KILL_MOB` | `COLLECT_ITEM` | `VISIT_ROOM`), `targetId`, `targetCount`, `introText`, `progressText`, `completeText`, `expReward`, `goldReward`, `itemRewardId`
 * `recipes`: `id`, `name`, `stationFlag`, `minLevel`, `ingredients` (`[{ itemTemplateId, count }]`), `resultItemId`, `resultCount`
@@ -103,4 +103,5 @@
 - [x] Party / Group System (`src/commands/GroupCommands.ts`: `follow`, `group`, `gtell`, shared XP, and leader movement)
 - [x] Day/Night Cycle, Weather & Light Sources (`src/engine/AtmosphereManager.ts`: `LIGHT` slot + `DARK` rooms, `time`, `weather`)
 - [x] Add Per-Mob Weighted Loot Drop Tables (`LOOT_<itemId>_<chance>` in `medit` & `CombatManager.handleMobDeath`)
+- [x] Add Item Level Requirements (`minLevel`) & Soulbound (`bindOnEquip` / `bound`) protections across `oedit`, `wear`, `drop`, `put`, `sell`, and `consign`
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)

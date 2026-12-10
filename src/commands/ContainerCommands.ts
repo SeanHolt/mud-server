@@ -49,6 +49,14 @@ export function registerContainerCommands(registry: CommandRegistry): void {
       player.session.sendLine(
         `  Type: {C${target.itemType}{x | Slot: {C${target.wearSlot ?? "NONE"}{x`,
       );
+      if (typeof target.properties.minLevel === 'number' && target.properties.minLevel > 1) {
+        player.session.sendLine(`  Required Level: {Y${target.properties.minLevel}{x`);
+      }
+      if (target.properties.bound) {
+        player.session.sendLine(`  Status: {M[Soulbound]{x`);
+      } else if (target.properties.bindOnEquip) {
+        player.session.sendLine(`  Status: {C[Binds on Equip]{x`);
+      }
 
       const p = target.properties;
       const statParts: string[] = [];
@@ -118,6 +126,10 @@ export function registerContainerCommands(registry: CommandRegistry): void {
     const item = matchKeyword(player.inventory, itemKw);
     if (!item) {
       player.session.sendLine("You aren't carrying that.");
+      return;
+    }
+    if (item.properties.bound) {
+      player.session.sendLine(`{R${item.shortDesc} is soulbound and cannot be placed inside containers.{x`);
       return;
     }
 
