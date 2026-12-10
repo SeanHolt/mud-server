@@ -2,9 +2,9 @@ import { CommandRegistry } from './CommandRegistry.js';
 import { ABILITIES, CharacterClass, CLASS_CONFIG } from '../combat/Skills.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
+import { MAX_TOTAL_TALENT_POINTS, TalentManager } from '../combat/Talents.js';
 
 const VALID_CLASSES = ['WARRIOR', 'MAGE', 'CLERIC', 'ROGUE'] as const;
 type PlayerClass = (typeof VALID_CLASSES)[number];
@@ -122,6 +122,13 @@ export function registerRemortCommands(registry: CommandRegistry): void {
     const mergedSkills = Array.from(new Set([...retained, ...requestedSkills])).slice(-4);
     player.flags['remortCount'] = nextRemort;
     player.flags['remortSkills'] = mergedSkills;
+
+    if (TalentManager.getTotalEarnedPoints(player) < MAX_TOTAL_TALENT_POINTS) {
+      player.talentPoints = Math.min(
+        MAX_TOTAL_TALENT_POINTS - TalentManager.getSpentPoints(player),
+        player.talentPoints + 2
+      );
+    }
 
     await PlayerPersistence.savePlayer(player);
 

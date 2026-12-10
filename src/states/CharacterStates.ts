@@ -6,7 +6,9 @@ import {
   characters,
   itemInstances,
   itemTemplates,
-  characterAliases, characterMentorships
+  characterAliases,
+  characterMentorships,
+  characterTalents,
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
@@ -105,7 +107,7 @@ export class CharacterSelectState implements ConnectionState {
     for (const row of bestiaryRows) {
       bestiary.set(row.mobTemplateId, row.killCount);
     }
-        const aliasRows = await db
+    const aliasRows = await db
       .select()
       .from(characterAliases)
       .where(eq(characterAliases.characterId, charRow.id));
@@ -128,6 +130,15 @@ export class CharacterSelectState implements ConnectionState {
     const apprenticeIds = new Set<number>(
       asMentorRows.filter((r) => r.status === 'ACTIVE').map((r) => r.apprenticeCharacterId)
     );
+
+    const talentRows = await db
+      .select()
+      .from(characterTalents)
+      .where(eq(characterTalents.characterId, charRow.id));
+    const talents = new Map<string, number>();
+    for (const row of talentRows) {
+      talents.set(row.nodeKey, row.rank);
+    }
 
     const player: LivePlayer = {
       characterId: charRow.id,
@@ -155,6 +166,9 @@ export class CharacterSelectState implements ConnectionState {
       aliases,
       mentorId,
       apprenticeIds,
+      talentPoints: charRow.talentPoints,
+      ascensionExp: charRow.ascensionExp,
+      talents,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];
@@ -220,7 +234,7 @@ class CharacterCreateRaceState implements ConnectionState {
     private router: SessionRouter,
     private account: typeof accounts.$inferSelect,
     private charName: string
-  ) {}
+  ) { }
 
   public enter(session: ClientSession): void {
     session.sendLine(`\r\n{YChoose a Race for ${this.charName}:{x`);

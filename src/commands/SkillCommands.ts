@@ -7,6 +7,7 @@ import { BestiaryTracker } from "./BestiaryCommands.js";
 import { getRetainedSkills } from "./RemortCommands.js";
 import { GroupManager } from "./GroupCommands.js";
 import { RiftManager } from '../world/RiftGenerator.js';
+import { TalentManager } from '../combat/Talents.js';
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -195,8 +196,19 @@ export function registerSkillCommands(registry: CommandRegistry): void {
         if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
       }
 
-      const finalDealt = Math.max(1, Math.floor(rawDealt * masteryMult * elemMult * boonMult));
+      const tBonuses = TalentManager.getBonuses(player);
+      const spellPowerMult = ability.manaCost > 0 ? 1 + tBonuses.spellPowerPct / 100 : 1.0;
+      const isSpellCrit = tBonuses.critChancePct > 0 && Math.random() * 100 < tBonuses.critChancePct;
+      const critMult = isSpellCrit ? 2.0 : 1.0;
+
+      const finalDealt = Math.max(
+        1,
+        Math.floor(rawDealt * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
+      );
       mob.hp = hpBefore - finalDealt;
+      if (isSpellCrit) {
+        player.session.sendLine(`{Y*** CRITICAL SPELL SURGE! (${finalDealt} total damage) ***{x`);
+      }
     }
 
     if (mob.hp <= 0) {

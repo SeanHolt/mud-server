@@ -65,4 +65,7 @@ export interface LivePlayer {
   aliases: Map<string, string>;
   mentorId: number | null;
   apprenticeIds: Set<number>;
+  talentPoints: number;
+  ascensionExp: number;
+  talents: Map<string, number>;
 }

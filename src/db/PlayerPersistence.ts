@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from './index.js';
-import { characterBestiary, characters, itemInstances, characterAliases } from './schema.js';
+import { characterBestiary, characters, itemInstances, characterAliases, characterTalents } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
 export class PlayerPersistence {
@@ -17,6 +17,8 @@ export class PlayerPersistence {
       maxMoves: player.maxMoves,
       roomId: player.roomId,
       flags: player.flags,
+      talentPoints: player.talentPoints,
+      ascensionExp: player.ascensionExp,
       updatedAt: new Date(),
     }).where(eq(characters.id, player.characterId));
 
@@ -65,7 +67,7 @@ export class PlayerPersistence {
           },
         });
     }
-        await db.delete(characterAliases).where(eq(characterAliases.characterId, player.characterId));
+    await db.delete(characterAliases).where(eq(characterAliases.characterId, player.characterId));
     if (player.aliases.size > 0) {
       await db.insert(characterAliases).values(
         Array.from(player.aliases.entries()).map(([aliasName, expansion]) => ({
@@ -75,5 +77,16 @@ export class PlayerPersistence {
         }))
       );
     }
+    await db.delete(characterTalents).where(eq(characterTalents.characterId, player.characterId));
+    if (player.talents.size > 0) {
+      await db.insert(characterTalents).values(
+        Array.from(player.talents.entries()).map(([nodeKey, rank]) => ({
+          characterId: player.characterId,
+          nodeKey,
+          rank,
+        }))
+      );
+    }
+
   }
 }

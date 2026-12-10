@@ -47,37 +47,39 @@ export const accounts = pgTable('accounts', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-export const characters = pgTable("characters", {
-  id: serial("id").primaryKey(),
-  accountId: integer("account_id")
-    .references(() => accounts.id, { onDelete: "cascade" })
-    .notNull(),
-  name: varchar("name", { length: 24 }).notNull().unique(),
-  level: integer("level").default(1).notNull(),
-  exp: integer("exp").default(0).notNull(),
-  gold: integer("gold").default(50).notNull(),
-  hp: integer("hp").default(100).notNull(),
-  maxHp: integer("max_hp").default(100).notNull(),
-  mana: integer("mana").default(50).notNull(),
-  maxMana: integer("max_mana").default(50).notNull(),
-  moves: integer("moves").default(100).notNull(),
-  maxMoves: integer("max_moves").default(100).notNull(),
-  stats: jsonb("stats")
-    .$type<{
-      str: number;
-      dex: number;
-      con: number;
-      int: number;
-      wis: number;
-    }>()
-    .notNull(),
-  roomId: integer("room_id").default(1).notNull(),
-  flags: jsonb('flags').$type<Record<string, boolean | number | string | string[]>>().default({}).notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+export const characters = pgTable('characters', {
+  id: serial('id').primaryKey(),
+  accountId: integer('account_id').references(() => accounts.id, { onDelete: 'cascade' }).notNull(),
+  name: varchar('name', { length: 32 }).notNull().unique(),
+  level: integer('level').default(1).notNull(),
   characterClass: varchar("character_class", { length: 16 })
     .default("WARRIOR")
     .notNull(),
+  exp: integer('exp').default(0).notNull(),
+  talentPoints: integer('talent_points').default(0).notNull(),
+  ascensionExp: integer('ascension_exp').default(0).notNull(),
+  gold: integer('gold').default(50).notNull(),
+  hp: integer('hp').default(100).notNull(),
+  maxHp: integer('max_hp').default(100).notNull(),
+  mana: integer('mana').default(50).notNull(),
+  maxMana: integer('max_mana').default(50).notNull(),
+  moves: integer('moves').default(100).notNull(),
+  maxMoves: integer('max_moves').default(100).notNull(),
+  stats: jsonb('stats').$type<{ str: number; dex: number; con: number; int: number; wis: number }>().notNull(),
+  roomId: integer('room_id').default(1).notNull(),
+  flags: jsonb('flags').$type<Record<string, boolean | number | string | string[]>>().default({}).notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+export const characterTalents = pgTable('character_talents', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  nodeKey: varchar('node_key', { length: 48 }).notNull(),
+  rank: integer('rank').default(1).notNull(),
+}, (table) => ({
+  charTalentUnique: uniqueIndex('char_talent_idx').on(table.characterId, table.nodeKey),
+}));
+
 // --- WORLD OLC PROTOTYPES ---
 export const zones = pgTable("zones", {
   id: serial("id").primaryKey(),

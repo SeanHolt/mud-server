@@ -5,6 +5,7 @@ import { getPlayerRace } from './Races.js';
 import { Room } from './Room.js';
 import { AffectManager, AffectType } from '../combat/Affects.js';
 import { RiftManager } from './RiftGenerator.js';
+import { TalentManager } from '../combat/Talents.js';
 
 export const EQUIPMENT_SLOTS = [
   'LIGHT', 'HEAD', 'NECK', 'BODY', 'BACK', 'WAIST',
@@ -127,7 +128,7 @@ const PROC_MAX_CHANCE = 75;
 
 export class ItemStats {
   public static getBonuses(player: LivePlayer): ComputedEquipmentBonuses {
-    const out: ComputedEquipmentBonuses = {
+    const totals: ComputedEquipmentBonuses = {
       ac: 0, hitroll: 0, damroll: 0,
       str: 0, dex: 0, con: 0, int: 0, wis: 0,
       maxHp: 0, maxMana: 0,
@@ -136,49 +137,61 @@ export class ItemStats {
 
     for (const item of Object.values(player.equipment)) {
       const p = item.properties;
-      if (typeof p.ac === 'number') out.ac += p.ac;
-      if (typeof p.hitroll === 'number') out.hitroll += p.hitroll;
-      if (typeof p.damroll === 'number') out.damroll += p.damroll;
-      if (typeof p.str === 'number') out.str += p.str;
-      if (typeof p.dex === 'number') out.dex += p.dex;
-      if (typeof p.con === 'number') out.con += p.con;
-      if (typeof p.int === 'number') out.int += p.int;
-      if (typeof p.wis === 'number') out.wis += p.wis;
-      if (typeof p.maxHp === 'number') out.maxHp += p.maxHp;
-      if (typeof p.maxMana === 'number') out.maxMana += p.maxMana;
+      if (typeof p.ac === 'number') totals.ac += p.ac;
+      if (typeof p.hitroll === 'number') totals.hitroll += p.hitroll;
+      if (typeof p.damroll === 'number') totals.damroll += p.damroll;
+      if (typeof p.str === 'number') totals.str += p.str;
+      if (typeof p.dex === 'number') totals.dex += p.dex;
+      if (typeof p.con === 'number') totals.con += p.con;
+      if (typeof p.int === 'number') totals.int += p.int;
+      if (typeof p.wis === 'number') totals.wis += p.wis;
+      if (typeof p.maxHp === 'number') totals.maxHp += p.maxHp;
+      if (typeof p.maxMana === 'number') totals.maxMana += p.maxMana;
 
       if (Array.isArray(p.wearAffects)) {
         for (const flag of p.wearAffects) {
-          if (typeof flag === 'string') out.activeAffects.add(flag.toUpperCase());
+          if (typeof flag === 'string') totals.activeAffects.add(flag.toUpperCase());
         }
       }
       if (typeof p.wearSpell === 'string') {
-        out.activeAffects.add(p.wearSpell.toUpperCase());
+        totals.activeAffects.add(p.wearSpell.toUpperCase());
       }
     }
     for (const [normSet, { count }] of getEquippedSetCounts(player).entries()) {
       for (const tier of getActiveSetTiers(normSet, count)) {
-        out.ac += tier.ac ?? 0;
-        out.hitroll += tier.hitroll ?? 0;
-        out.damroll += tier.damroll ?? 0;
-        out.str += tier.str ?? 0;
-        out.dex += tier.dex ?? 0;
-        out.con += tier.con ?? 0;
-        out.int += tier.int ?? 0;
-        out.wis += tier.wis ?? 0;
-        out.maxHp += tier.maxHp ?? 0;
-        out.maxMana += tier.maxMana ?? 0;
+        totals.ac += tier.ac ?? 0;
+        totals.hitroll += tier.hitroll ?? 0;
+        totals.damroll += tier.damroll ?? 0;
+        totals.str += tier.str ?? 0;
+        totals.dex += tier.dex ?? 0;
+        totals.con += tier.con ?? 0;
+        totals.int += tier.int ?? 0;
+        totals.wis += tier.wis ?? 0;
+        totals.maxHp += tier.maxHp ?? 0;
+        totals.maxMana += tier.maxMana ?? 0;
         for (const aff of tier.affects ?? []) {
-          out.activeAffects.add(aff.toUpperCase());
+          totals.activeAffects.add(aff.toUpperCase());
         }
       }
     }
     const affBonuses = AffectManager.getPlayerAffectBonuses(player);
-    out.ac += affBonuses.ac;
-    out.hitroll += affBonuses.hitroll;
-    out.damroll += affBonuses.damroll;
+    totals.ac += affBonuses.ac;
+    totals.hitroll += affBonuses.hitroll;
+    totals.damroll += affBonuses.damroll;
 
-    return out;
+    const tBonuses = TalentManager.getBonuses(player);
+    totals.ac += tBonuses.ac;
+    totals.hitroll += tBonuses.hitroll;
+    totals.damroll += tBonuses.damroll;
+    totals.str += tBonuses.str;
+    totals.dex += tBonuses.dex;
+    totals.con += tBonuses.con;
+    totals.int += tBonuses.int;
+    totals.wis += tBonuses.wis;
+    totals.maxHp += tBonuses.maxHp;
+    totals.maxMana += tBonuses.maxMana;
+
+    return totals;
   }
 
   public static getEffectiveStat(player: LivePlayer, stat: 'str' | 'dex' | 'con' | 'int' | 'wis'): number {

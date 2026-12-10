@@ -8,6 +8,7 @@ import { NpcAiManager } from "./NpcAiManager.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { AtmosphereManager } from "./AtmosphereManager.js";
 import { formatPlayerPrompt } from "../commands/PromptCommands.js";
+import { TALENT_NODES } from '../combat/Talents.js';
 
 export class GameEngine {
   private tickCount = 0;
@@ -73,6 +74,20 @@ export class GameEngine {
           maxHp: activeMob.maxHp,
         }
         : null,
+      talentPoints: player.talentPoints,
+      talents: Object.values(TALENT_NODES).map((n) => ({
+        key: n.key,
+        name: n.name,
+        branch: n.branch,
+        tier: n.tier,
+        rank: player.talents.get(n.key) ?? 0,
+        maxRank: n.maxRank,
+        requires: n.requires ?? null,
+        x: n.x,
+        y: n.y,
+        description: n.description,
+      })),
+
     });
     player.session.send(formatPlayerPrompt(player, this.world));
   }

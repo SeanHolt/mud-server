@@ -12,6 +12,7 @@ import { World } from "../world/World.js";
 import { AffectManager } from './Affects.js';
 import { RiftManager } from '../world/RiftGenerator.js';
 import { getMentorXpMultiplier } from '../commands/MentorCommands.js';
+import { TalentManager } from './Talents.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -61,6 +62,7 @@ export class CombatManager {
       }
 
       const bonuses = ItemStats.getBonuses(player);
+      const talentBonuses = TalentManager.getBonuses(player);
       const weapon = player.equipment['WIELD'];
       const weaponDice = (weapon?.properties?.damageDice as string) ?? '1d4+0';
       const strBonus = Math.floor((ItemStats.getEffectiveStat(player, 'str') - 10) / 2);
@@ -90,12 +92,20 @@ export class CombatManager {
             if (b.damageMult) boonMult *= b.damageMult;
             if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
           }
-          const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult * boonMult));
+          const isCrit = talentBonuses.critChancePct > 0 && Math.random() * 100 < talentBonuses.critChancePct;
+          const critMult = isCrit ? 2.0 : 1.0;
+          const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult * boonMult * critMult));
+
           mob.hp -= damage;
 
+          if (isCrit) {
+            player.session.sendLine(`{Y*** CRITICAL STRIKE! ***{x`);
+          }
+
           const lifesteal = boons.reduce((sum, b) => sum + (b.lifestealPct ?? 0), 0);
-          if (lifesteal > 0) {
-            const healed = Math.max(1, Math.floor(damage * lifesteal));
+          const totalLifesteal = lifesteal + talentBonuses.lifestealPct / 100;
+          if (totalLifesteal > 0) {
+            const healed = Math.max(1, Math.floor(damage * totalLifesteal));
             player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + healed);
           }
           player.session.sendLine(`{GYour ${label}strike hits ${mob.shortDesc} for ${damage} damage!{x`);
@@ -156,7 +166,11 @@ export class CombatManager {
         if (ItemStats.hasAffect(targetPlayer, 'SANCTUARY')) {
           damage = Math.max(1, Math.floor(damage * 0.65));
         }
-
+        const targetTalents = TalentManager.getBonuses(targetPlayer);
+        if (targetTalents.damageMitigationPct > 0) {
+          const mitMult = Math.max(0.25, 1 - targetTalents.damageMitigationPct / 100);
+          damage = Math.max(1, Math.floor(damage * mitMult));
+        }
         targetPlayer.hp -= damage;
         targetPlayer.session.sendLine(`{R${mob.shortDesc} hits you for ${damage} damage!{x`);
 
@@ -343,6 +357,8 @@ export class CombatManager {
         member.maxMana += 10;
         member.mana = member.maxMana;
         member.session.sendLine(`{G*** YOU HAVE REACHED LEVEL ${member.level}! ***{x`);
+      } else if (member.level >= MAX_PLAYER_LEVEL) {
+        TalentManager.awardMaxLevelExp(member, Math.max(10, Math.floor(adjustedExp / recipients.length)));
       }
     }
   }
