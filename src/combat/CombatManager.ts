@@ -273,34 +273,14 @@ export class CombatManager {
     const corpseContents: LiveItem[] = [];
     const lootRules = mob.aiFlags.filter((f) => f.startsWith('LOOT_'));
 
-    if (lootRules.length > 0) {
-      for (const rule of lootRules) {
-        const [, idStr, chanceStr] = rule.split('_');
-        const itemId = Number.parseInt(idStr ?? '', 10);
-        const chance = Number.parseInt(chanceStr ?? '0', 10);
-        const proto = world.itemPrototypes.get(itemId);
-        if (!proto) continue;
+    for (const rule of lootRules) {
+      const [, idStr, chanceStr] = rule.split('_');
+      const itemId = Number.parseInt(idStr ?? '', 10);
+      const chance = Number.parseInt(chanceStr ?? '0', 10);
+      const proto = world.itemPrototypes.get(itemId);
+      if (!proto) continue;
 
-        if (Math.random() * 100 < chance) {
-          corpseContents.push({
-            templateId: proto.id,
-            keywords: proto.keywords,
-            shortDesc: proto.shortDesc,
-            longDesc: proto.longDesc,
-            itemType: proto.itemType,
-            wearSlot: proto.wearSlot,
-            properties: { ...proto.properties },
-          });
-        }
-      }
-    } else {
-      // Fallback for mobs without custom loot tables: 25% chance to drop a non-key item from the same zone
-      const roomZoneId = room.zoneId;
-      const zoneItems = Array.from(world.itemPrototypes.values()).filter(
-        (it) => it.zoneId === roomZoneId && it.itemType !== 'KEY'
-      );
-      if (zoneItems.length > 0 && Math.random() < 0.25) {
-        const proto = zoneItems[Math.floor(Math.random() * zoneItems.length)];
+      if (Math.random() * 100 < chance) {
         corpseContents.push({
           templateId: proto.id,
           keywords: proto.keywords,
@@ -308,6 +288,7 @@ export class CombatManager {
           longDesc: proto.longDesc,
           itemType: proto.itemType,
           wearSlot: proto.wearSlot,
+          setName: proto.setName ?? null,
           properties: { ...proto.properties },
         });
       }

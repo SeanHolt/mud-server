@@ -98,13 +98,20 @@ async function seed() {
     await db.update(roomTemplates).set({ exits }).where(eq(roomTemplates.id, dbRoomId));
   }
 
-  // 6. Insert Mobs
+  // 6. Insert Mobs (with shop flags & per-mob LOOT_<itemId>_<chance> tables)
   const mobKeyToId = new Map<string, number>();
   for (const m of SEED_MOBS) {
     const shopFlags = (m.shopItemKeys ?? [])
       .map((k) => itemKeyToId.get(k))
       .filter((id): id is number => Boolean(id))
       .map((id) => `SHOP_${id}`);
+
+    const lootFlags = (m.lootDrops ?? [])
+      .map((drop) => {
+        const itemId = itemKeyToId.get(drop.itemKey);
+        return itemId ? `LOOT_${itemId}_${drop.chance}` : null;
+      })
+      .filter((tag): tag is string => Boolean(tag));
 
     const [inserted] = await db.insert(mobTemplates).values({
       zoneId: zoneKeyToId.get(m.zoneKey)!,
@@ -116,12 +123,11 @@ async function seed() {
       damageDice: m.damageDice,
       expReward: m.expReward,
       goldReward: m.goldReward,
-      aiFlags: [...m.aiFlags, ...shopFlags],
+      aiFlags: [...m.aiFlags, ...shopFlags, ...lootFlags],
       spawnRoomId: roomKeyToId.get(m.spawnRoomKey) ?? null,
     }).returning();
     mobKeyToId.set(m.key, inserted.id);
   }
-
   // 7. Quests & Crafting Recipes
   await db.insert(quests).values([
     { name: 'Wolves at the Gate', giverMobId: mobKeyToId.get('m_ranger')!, minLevel: 1, questType: 'KILL_MOB', targetId: mobKeyToId.get('m_wolf')!, targetCount: 2, introText: 'Timber wolves have been ambushing travelers on the forest trail. Cull two of them for me!', progressText: 'Have you tracked down those timber wolves yet?', completeText: 'Fine work! Take this healing potion and gold for keeping the road safe.', expReward: 120, goldReward: 50, itemRewardId: itemKeyToId.get('i_potion_heal')! },
