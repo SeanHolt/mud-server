@@ -4,8 +4,13 @@ import { marketListings, itemTemplates } from '../db/schema.js';
 import { CommandRegistry } from './CommandRegistry.js';
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
+import { FeatureFlags } from '../engine/FeatureFlags.js';
 
 function isAtMarket(player: LivePlayer, world: World): boolean {
+  if (!FeatureFlags.isEnabled('MARKET')) {
+    player.session.sendLine('{YThe Grand Bazaar is temporarily closed by administrators.{x');
+    return false;
+  }
   const room = world.rooms.get(player.roomId);
   if (!room) return false;
   // Town Square (#1), BANK, INN, or MARKET rooms allow bazaar access

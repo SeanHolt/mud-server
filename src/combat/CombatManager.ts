@@ -200,10 +200,9 @@ export class CombatManager {
     const adjustedExp = Math.round(mob.expReward * getPlayerRace(killer).xpMultiplier);
     if (!GroupManager.distributeMobExp(killer, adjustedExp, room.id, world)) {
       killer.exp += adjustedExp;
-      killer.session.sendLine(`{YYou gain ${adjustedExp} experience!{x`);
     }
-
     killer.session.sendLine(`{YYou gain ${adjustedExp} experience!{x`);
+
     BestiaryTracker.recordKill(killer, mob);
 
     const corpseContents: LiveItem[] = [];

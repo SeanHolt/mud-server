@@ -114,6 +114,7 @@ export class AuditLogger {
         longDesc: String(snap.longDesc),
         itemType: snap.itemType as typeof itemTemplates.$inferSelect['itemType'],
         wearSlot: snap.wearSlot ? String(snap.wearSlot) : null,
+        setName: snap.setName ? String(snap.setName) : null,
         properties: snap.properties as Record<string, unknown>,
       };
       await db.insert(itemTemplates).values({ id, ...payload }).onConflictDoUpdate({

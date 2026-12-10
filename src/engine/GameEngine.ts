@@ -7,6 +7,7 @@ import { RegenManager } from "./RegenManager.js";
 import { NpcAiManager } from "./NpcAiManager.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { AtmosphereManager } from "./AtmosphereManager.js";
+import { formatPlayerPrompt } from "../commands/PromptCommands.js";
 
 export class GameEngine {
   private tickCount = 0;
@@ -73,7 +74,7 @@ export class GameEngine {
         }
         : null,
     });
-    player.session.send(`\r\n<{G${player.hp}/${effMaxHp}hp {C${player.mana}/${effMaxMana}m {Y${player.moves}/${player.maxMoves}mv{x> `);
+    player.session.send(formatPlayerPrompt(player, this.world));
   }
   private async pulse(): Promise<void> {
     this.tickCount++;

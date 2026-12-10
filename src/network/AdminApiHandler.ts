@@ -7,6 +7,7 @@ import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { World } from '../world/World.js';
 import { AuditLogger } from '../db/AuditLogger.js';
+import { FeatureFlags } from '../engine/FeatureFlags.js';
 
 function verifyPassword(password: string, stored: string): boolean {
   const [salt, key] = stored.split(':');
@@ -55,6 +56,10 @@ export class AdminApiHandler {
   public async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
     const url = req.url ?? '';
     if (!url.startsWith('/api/admin')) return false;
+    if (!FeatureFlags.isEnabled('WEB_BUILDER')) {
+      sendJson(res, 503, { error: 'Web Visual Builder is temporarily disabled by an administrator.' });
+      return true;
+    }
 
     const adminName = await authenticateAdmin(req);
     if (!adminName) {

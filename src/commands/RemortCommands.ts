@@ -4,6 +4,7 @@ import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
+import { FeatureFlags } from '../engine/FeatureFlags.js';
 
 const VALID_CLASSES = ['WARRIOR', 'MAGE', 'CLERIC', 'ROGUE'] as const;
 type PlayerClass = (typeof VALID_CLASSES)[number];
@@ -19,6 +20,11 @@ export function getRetainedSkills(player: LivePlayer): string[] {
 
 export function registerRemortCommands(registry: CommandRegistry): void {
   registry.register('remort', async (player, args, world) => {
+    if (!FeatureFlags.isEnabled('REMORT')) {
+      player.session.sendLine('{YRemort ascension is temporarily disabled by administrators.{x');
+      return;
+    }
+
     const room = world.rooms.get(player.roomId);
     if (!room || (!room.flags.includes('BANK') && room.id !== 1)) {
       player.session.sendLine('{YYou must visit the Temple of the Dawn (or Town Square) to undergo Remort ascension.{x');

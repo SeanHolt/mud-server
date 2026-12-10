@@ -125,6 +125,28 @@ export const mobTemplates = pgTable("mob_templates", {
   }),
 });
 
+export interface SetTierConfig {
+  piecesRequired: number;
+  ac?: number;
+  hitroll?: number;
+  damroll?: number;
+  str?: number;
+  dex?: number;
+  con?: number;
+  int?: number;
+  wis?: number;
+  maxHp?: number;
+  maxMana?: number;
+  affects?: string[];
+}
+
+export const equipmentSets = pgTable('equipment_sets', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 64 }).notNull().unique(),
+  displayName: varchar('display_name', { length: 120 }).notNull(),
+  tiers: jsonb('tiers').$type<SetTierConfig[]>().default([]).notNull(),
+});
+
 export const itemTemplates = pgTable("item_templates", {
   id: serial("id").primaryKey(),
   zoneId: integer("zone_id")
@@ -281,4 +303,11 @@ export const auditLogs = pgTable('audit_logs', {
   afterSnapshot: jsonb('after_snapshot').$type<Record<string, unknown> | null>().default(null),
   revertedAt: timestamp('reverted_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+export const serverFeatures = pgTable('server_features', {
+  key: varchar('key', { length: 48 }).primaryKey(),
+  enabled: boolean('enabled').default(true).notNull(),
+  description: text('description').notNull(),
+  updatedBy: varchar('updated_by', { length: 32 }).default('SYSTEM').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

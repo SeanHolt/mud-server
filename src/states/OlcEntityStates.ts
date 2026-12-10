@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { mobTemplates, itemTemplates } from '../db/schema.js';
+import { mobTemplates, itemTemplates, equipmentSets } from '../db/schema.js';
 import { SessionRouter } from './ConnectionState.js';
 import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 import { LivePlayer } from '../world/Entities.js';
 import { MobTemplate, ItemTemplate } from '../world/World.js';
 import { AuditTargetType } from '../db/AuditLogger.js';
+import { syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
 
 const MOB_BEHAVIOR_OPTIONS = [
   'SENTINEL', 'WANDER', 'AGGRESSIVE', 'ASSIST', 'SHOPKEEPER',
@@ -231,9 +232,36 @@ export class ItemEditState extends MenuOlcState {
         onSelect: () =>
           this.promptValue(
             this.player.session,
-            'Set Name (e.g. DragonPower, DwarfsMight, Archmage, Shadowstalker, or "none")',
-            (v) => {
-              this.item.setName = v.toLowerCase() === 'none' ? null : v.trim();
+            'Enter Set ID, Set Name (creates if new), or "none"',
+            async (v) => {
+              if (v.toLowerCase() === 'none') {
+                this.item.setName = null;
+                return;
+              }
+              const numId = Number.parseInt(v, 10);
+              if (!Number.isNaN(numId)) {
+                const byId = Array.from(this.router.world.equipmentSets.values()).find((s) => s.id === numId);
+                if (byId) {
+                  this.item.setName = byId.name;
+                  return;
+                }
+              }
+              const cleanName = v.trim();
+              const existing = this.router.world.equipmentSets.get(cleanName.toLowerCase());
+              if (existing) {
+                this.item.setName = existing.name;
+                return;
+              }
+              // Auto-create the set in PostgreSQL so builders can edit its tiers with `setedit`
+              const [created] = await db.insert(equipmentSets).values({
+                name: cleanName,
+                displayName: `{Y${cleanName}{x`,
+                tiers: [{ piecesRequired: 2, ac: 2, hitroll: 1, damroll: 1 }],
+              }).returning();
+              this.router.world.equipmentSets.set(created.name.toLowerCase(), created);
+              syncEquipmentSetsFromWorld(this.router.world);
+              this.item.setName = created.name;
+              this.player.session.sendLine(`{GCreated new equipment set '${created.name}' (#${created.id}). Use 'setedit ${created.id}' to customize tiers!{x`);
             }
           ),
       },

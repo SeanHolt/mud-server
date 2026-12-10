@@ -1,7 +1,7 @@
 import { CommandRegistry } from "./CommandRegistry.js";
 import { LiveItem, LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
-import { EQUIPMENT_SETS, getEquippedSetCounts } from "../world/EquipmentSets.js";
+import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from "../world/EquipmentSets.js";
 
 function matchKeyword(
   items: LiveItem[],
@@ -58,7 +58,17 @@ export function registerContainerCommands(registry: CommandRegistry): void {
       } else if (target.properties.bindOnEquip) {
         player.session.sendLine(`  Status: {C[Binds on Equip]{x`);
       }
-
+      if (target.setName) {
+        const def = getEquipmentSetDef(target.setName);
+        const wornCount = getEquippedSetCounts(player).get(target.setName.trim().toLowerCase())?.count ?? 0;
+        player.session.sendLine(`  Equipment Set: ${def ? def.displayName : `{Y${target.setName}{x`} (${wornCount} equipped)`);
+        if (def) {
+          for (const tier of def.tiers) {
+            const active = wornCount >= tier.piecesRequired ? '{G[ACTIVE]{x' : '{D[LOCKED]{x';
+            player.session.sendLine(`    (${tier.piecesRequired} pcs) ${active} ${formatTierSummary(tier)}`);
+          }
+        }
+      }
       const p = target.properties;
       const statParts: string[] = [];
       if (typeof p.damageDice === "string")
@@ -80,17 +90,7 @@ export function registerContainerCommands(registry: CommandRegistry): void {
         player.session.sendLine(`  Stats: {G${statParts.join(", ")}{x`);
       }
 
-      if (target.setName) {
-        const def = EQUIPMENT_SETS[target.setName.trim().toLowerCase()];
-        const wornCount = getEquippedSetCounts(player).get(target.setName.trim().toLowerCase())?.count ?? 0;
-        player.session.sendLine(`  Equipment Set: ${def ? def.displayName : `{Y${target.setName}{x`} (${wornCount} equipped)`);
-        if (def) {
-          for (const tier of def.tiers) {
-            const active = wornCount >= tier.piecesRequired ? '{G[ACTIVE]{x' : '{D[LOCKED]{x';
-            player.session.sendLine(`    (${tier.piecesRequired} pcs) ${active} ${tier.label}`);
-          }
-        }
-      }
+
       if (typeof p.wearSpell === "string") {
         player.session.sendLine(`  Wear Spell: {M${p.wearSpell}{x`);
       }

@@ -8,6 +8,7 @@ import { LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { CommandRegistry } from "./CommandRegistry.js";
 import { AuditLogger } from "../db/AuditLogger.js";
+import { FEATURE_CATALOG, FeatureFlags, FeatureKey } from "../engine/FeatureFlags.js";
 
 function isAdmin(player: LivePlayer): boolean {
   if (player.role === "ADMIN") return true;
@@ -506,6 +507,45 @@ export function registerAdminCommands(registry: CommandRegistry): void {
     [],
     { category: "OLC / Admin", builderOnly: true },
   );
+  registry.register('feature', async (player, args) => {
+    if (!isAdmin(player)) return;
+    const [keyArg, stateArg] = args.trim().split(/\s+/);
+
+    if (!keyArg) {
+      player.session.sendLine('\r\n{Y=== Server Feature Flags (Emergency Kill-Switches) ==={x');
+      for (const f of FeatureFlags.getAll()) {
+        const badge = f.envForcedOff
+          ? '{R[ENV OFF]{x'
+          : f.enabled
+            ? '{G[ON ]{x'
+            : '{R[OFF]{x';
+        player.session.sendLine(`  ${badge} {W${f.key.padEnd(15)}{x - ${f.description}`);
+      }
+      player.session.sendLine('\r\nUsage: `feature <KEY> <on|off>` (or set `DISABLE_<KEY>=true` in .env)');
+      return;
+    }
+
+    const key = keyArg.toUpperCase() as FeatureKey;
+    if (!(key in FEATURE_CATALOG)) {
+      player.session.sendLine(`{RUnknown feature '${keyArg}'. Type 'feature' to list all keys.{x`);
+      return;
+    }
+
+    const mode = stateArg?.toLowerCase();
+    const nextState =
+      mode === 'on' || mode === 'true' || mode === '1'
+        ? true
+        : mode === 'off' || mode === 'false' || mode === '0'
+          ? false
+          : !FeatureFlags.isEnabled(key);
+
+    await FeatureFlags.setEnabled(key, nextState, player.name);
+    player.session.sendLine(
+      nextState
+        ? `{G[Feature] ${key} is now ENABLED.{x`
+        : `{R[Feature] ${key} is now DISABLED (Emergency Kill-Switch Active).{x`
+    );
+  }, ['features', 'killswitch'], { category: 'OLC / Admin', builderOnly: true });
 
   registry.register(
     "shutdown",

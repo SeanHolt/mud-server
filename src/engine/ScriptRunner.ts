@@ -4,6 +4,7 @@ import { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { Room } from '../world/Room.js';
 import { World, ScriptRecord } from '../world/World.js';
 import { ItemStats } from '../world/ItemStats.js';
+import { FeatureFlags } from './FeatureFlags.js';
 
 export type ScriptTriggerType = 'ON_ENTER' | 'ON_SAY' | 'ON_FIGHT_TICK' | 'ON_DEATH' | 'ON_USE';
 
@@ -35,6 +36,7 @@ export class ScriptRunner {
     targetTemplateId: number,
     execCtx: ScriptExecutionContext
   ): Promise<void> {
+    if (!FeatureFlags.isEnabled('SCRIPTS')) return;
     const matching = execCtx.world.activeScripts.filter(
       (s) =>
         s.isActive &&

@@ -28,6 +28,8 @@ import { Room } from "../world/Room.js";
 import { AtmosphereManager } from "../engine/AtmosphereManager.js";
 import { GroupManager, registerGroupCommands } from "./GroupCommands.js";
 import { getPlayerRace } from "../world/Races.js";
+import { FeatureFlags } from "../engine/FeatureFlags.js";
+import { registerPromptCommands } from "./PromptCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -58,6 +60,7 @@ export class CommandRegistry {
     registerSocialCommands(this);
     registerBestiaryCommands(this);
     registerConfigCommands(this);
+    registerPromptCommands(this);
     registerMarketCommands(this);
     registerRemortCommands(this);
     registerGroupCommands(this);
@@ -460,6 +463,11 @@ export class CommandRegistry {
     this.register(
       "kill",
       (player, args, world) => {
+        if (!FeatureFlags.isEnabled('PLAYER_COMBAT')) {
+          player.session.sendLine('{YCombat is temporarily suspended by an administrator.{x');
+          return;
+        }
+
         if (!args) {
           player.session.sendLine("Kill whom?");
           return;

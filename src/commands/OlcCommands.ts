@@ -8,6 +8,7 @@ import {
   quests,
   recipes,
   scripts,
+  equipmentSets,
 } from "../db/schema.js";
 import { CommandRegistry } from "./CommandRegistry.js";
 import { SessionRouter } from "../states/ConnectionState.js";
@@ -21,6 +22,7 @@ import { CraftEditState } from "../states/CraftEditState.js";
 import { ScriptEditState } from "../states/ScriptEditState.js";
 import { AuditLogger } from "../db/AuditLogger.js";
 import { Room } from "../world/Room.js";
+import { SetEditState } from "../states/SetEditState.js";
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === "BUILDER" || player.role === "ADMIN") return true;
@@ -32,6 +34,50 @@ export function registerOlcCommands(
   registry: CommandRegistry,
   router: SessionRouter,
 ): void {
+  registry.register('setlist', async (player) => {
+    if (!isBuilder(player)) return;
+    const rows = await db.select().from(equipmentSets);
+    player.session.sendLine('\r\n{Y=== Equipment Sets ==={x');
+    for (const s of rows) {
+      player.session.sendLine(`  [{G#${s.id}{x] ${s.name.padEnd(18)} (${s.displayName}) — ${s.tiers.length} tier(s)`);
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('setedit', async (player, args) => {
+    if (!isBuilder(player)) return;
+    if (!args) return player.session.sendLine('Usage: setedit <setId|setName> or setedit create <setName>');
+
+    const parts = args.trim().split(/\s+/);
+    if (parts[0].toLowerCase() === 'create') {
+      const setName = parts[1] || `CustomSet_${Date.now().toString().slice(-4)}`;
+      const [created] = await db.insert(equipmentSets).values({
+        name: setName,
+        displayName: `{Y${setName}{x`,
+        tiers: [{ piecesRequired: 2, ac: 2, hitroll: 1, damroll: 1 }],
+      }).returning();
+      router.world.equipmentSets.set(created.name.toLowerCase(), created);
+      router.setState(player.session, new SetEditState(router, player, created));
+      return;
+    }
+
+    const numId = Number.parseInt(parts[0], 10);
+    const [found] = !Number.isNaN(numId)
+      ? await db.select().from(equipmentSets).where(eq(equipmentSets.id, numId))
+      : await db.select().from(equipmentSets).where(eq(equipmentSets.name, parts[0]));
+
+    if (!found) return player.session.sendLine(`Equipment set '${parts[0]}' not found. Use 'setedit create <name>'.`);
+    router.setState(player.session, new SetEditState(router, player, found));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('setdel', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const id = Number.parseInt(args, 10);
+    if (Number.isNaN(id)) return player.session.sendLine('Usage: setdel <setId>');
+    const [deleted] = await db.delete(equipmentSets).where(eq(equipmentSets.id, id)).returning();
+    if (deleted) world.equipmentSets.delete(deleted.name.toLowerCase());
+    player.session.sendLine(`{YDeleted Equipment Set #${id}.{x`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
   registry.register('rclone', async (player, args, world) => {
     if (!isBuilder(player)) return;
     const srcId = Number.parseInt(args, 10) || player.roomId;

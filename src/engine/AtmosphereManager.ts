@@ -2,6 +2,7 @@ import { LivePlayer } from '../world/Entities.js';
 import { Room } from '../world/Room.js';
 import { World } from '../world/World.js';
 import { ItemStats } from '../world/ItemStats.js';
+import { FeatureFlags } from './FeatureFlags.js';
 
 export type WeatherCondition = 'CLEAR' | 'OVERCAST' | 'RAIN' | 'STORM' | 'FOG';
 
@@ -61,6 +62,8 @@ export class AtmosphereManager {
   }
 
   public static advanceHour(world: World, sendPrompt: (p: LivePlayer) => void): void {
+    if (!FeatureFlags.isEnabled('WEATHER_CLOCK')) return;
+
     this.hour = (this.hour + 1) % 24;
 
     let timeMsg: string | null = null;

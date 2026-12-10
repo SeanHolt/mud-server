@@ -8,6 +8,8 @@ import {
   scripts,
   quests,
   recipes,
+  SetTierConfig,
+  equipmentSets,
 } from "../db/schema.js";
 import { Room } from "./Room.js";
 import { LiveMob, LivePlayer } from "./Entities.js";
@@ -28,6 +30,7 @@ export class World {
   public players: Map<number, LivePlayer> = new Map();
   public quests: Map<number, QuestRecord> = new Map();
   public recipes: Map<number, RecipeRecord> = new Map();
+  public equipmentSets: Map<string, { id: number; name: string; displayName: string; tiers: SetTierConfig[] }> = new Map();
 
   public async loadFromDatabase(): Promise<void> {
     this.rooms.clear();
@@ -36,6 +39,7 @@ export class World {
     this.zones.clear();
     this.quests.clear();
     this.recipes.clear();
+    this.equipmentSets.clear();
 
     const [
       allZones,
@@ -45,6 +49,7 @@ export class World {
       allScripts,
       allQuests,
       allRecipes,
+      allSets,
     ] = await Promise.all([
       db.select().from(zones),
       db.select().from(roomTemplates),
@@ -53,12 +58,15 @@ export class World {
       db.select().from(scripts),
       db.select().from(quests),
       db.select().from(recipes),
+      db.select().from(equipmentSets),
     ]);
 
     for (const z of allZones) {
       this.zones.set(z.id, z);
     }
-
+    for (const eqsets of allSets) {
+      this.equipmentSets.set(eqsets.name, eqsets)
+    }
     for (const r of allRooms) {
       this.rooms.set(r.id, new Room(r));
     }
@@ -78,7 +86,7 @@ export class World {
     }
     this.resetWorld();
     console.log(
-      `[World] Loaded ${this.rooms.size} rooms, ${this.mobPrototypes.size} mob templates, ${this.itemPrototypes.size} item templates.`,
+      `[World] Loaded ${this.rooms.size} rooms, ${this.mobPrototypes.size} mob templates, ${this.itemPrototypes.size} item templates, ${this.equipmentSets.size} equipment sets.`,
     );
   }
 

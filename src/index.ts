@@ -9,8 +9,10 @@ import { WebSocketServer } from "./network/WebSocketServer.js";
 import { ClientSession } from "./network/ClientSession.js";
 import { registerOlcCommands } from "./commands/OlcCommands.js";
 import { WebClientServer } from "./network/WebClientServer.js";
+import { FeatureFlags } from "./engine/FeatureFlags.js";
 
 async function bootstrap() {
+  await FeatureFlags.load();
   const world = new World();
   await world.loadFromDatabase();
 
