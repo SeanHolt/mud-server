@@ -132,10 +132,43 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
       player.mana -= effectiveManaCost;
       player.waitTicks = ability.waitTicks;
+
       const targets = Array.from(room.mobs.values());
+      const hpSnapshot = new Map(targets.map((m) => [m.instanceId, m.hp]));
       ability.execute(player, targets[0], room);
 
+      const tBonuses = TalentManager.getBonuses(player);
+      const spellPowerMult = ability.manaCost > 0 ? 1 + tBonuses.spellPowerPct / 100 : 1.0;
+      const boons = RiftManager.getPlayerBoons(player.characterId);
+
       for (const mob of targets) {
+        const before = hpSnapshot.get(mob.instanceId) ?? mob.hp;
+        const rawDealt = Math.max(0, before - mob.hp);
+
+        if (rawDealt > 0) {
+          const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
+          let elemMult = 1.0;
+          if (ability.element) {
+            if (mob.aiFlags.includes(`WEAK_${ability.element}`)) elemMult = 1.5;
+            else if (mob.aiFlags.includes(`RES_${ability.element}`)) elemMult = 0.5;
+          }
+
+          let boonMult = 1.0;
+          for (const b of boons) {
+            if (b.damageMult) boonMult *= b.damageMult;
+            if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
+          }
+
+          const isCrit = tBonuses.critChancePct > 0 && Math.random() * 100 < tBonuses.critChancePct;
+          const critMult = isCrit ? 2.0 : 1.0;
+
+          const finalDealt = Math.max(
+            1,
+            Math.floor(rawDealt * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
+          );
+          mob.hp = before - finalDealt;
+        }
+
         if (mob.hp <= 0) {
           CombatManager.handleMobDeath(player, mob, room, world);
         } else {

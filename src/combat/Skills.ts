@@ -312,7 +312,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
     minLevel: 14,
     manaCost: 22,
     waitTicks: 10,
-    targetType: "OFFENSIVE",
+    targetType: "ROOM_AOE",
     description:
       "Unleash a spinning vortex of steel that strikes every enemy in the room twice.",
     execute(player, _target, room) {
@@ -362,30 +362,24 @@ export const ABILITIES: Record<string, AbilityDef> = {
   },
 
   // --- ADDITIONAL MAGE SPELLS ---
-  "frost nova": {
-    name: "frost nova",
-    classes: ["MAGE"],
+  'frost nova': {
+    name: 'frost nova',
+    classes: ['MAGE'],
     minLevel: 6,
-    manaCost: 22,
-    waitTicks: 8,
-    targetType: "OFFENSIVE",
-    description: "Blast all enemies in the room with shards of freezing ice.",
+    manaCost: 24,
+    waitTicks: 6,
+    targetType: 'ROOM_AOE',
+    element: 'ICE',
+    description: 'Blast all enemies in the room with a wave of shattering frost.',
     execute(player, _target, room) {
-      const effInt = ItemStats.getEffectiveStat(player, "int");
-      const dmg = CombatManager.rollDice("2d6") + Math.floor(effInt * 0.7);
-      player.session.sendLine(
-        `{CAn explosion of razor-sharp frost radiates outward from you!{x`,
-      );
-      room.broadcast(
-        `${player.name} unleashes a freezing nova of ice!`,
-        player.characterId,
-      );
+      const intBonus = Math.floor((ItemStats.getEffectiveStat(player, 'int') - 10) / 2);
+      player.session.sendLine('{CYou unleash an expanding ring of shattering frost!{x');
+      room.broadcast(`${player.name} unleashes a ring of shattering frost!`, player.characterId);
+
       for (const mob of room.mobs.values()) {
+        const dmg = Math.max(8, CombatManager.rollDice('2d6+6') + intBonus);
         mob.hp -= dmg;
-        if (!mob.targetId) mob.targetId = String(player.characterId);
-        player.session.sendLine(
-          `{CYour frost nova chills ${mob.shortDesc} for ${dmg} cold damage!{x`,
-        );
+        player.session.sendLine(`  {CYour frost nova blasts ${mob.shortDesc} for ${dmg} ice damage!{x`);
       }
     },
   },
@@ -418,7 +412,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
     minLevel: 25,
     manaCost: 55,
     waitTicks: 12,
-    targetType: "OFFENSIVE",
+    targetType: "ROOM_AOE",
     description:
       "Call down a cataclysmic meteor strike that obliterates all foes in the room.",
     execute(player, _target, room) {
@@ -478,7 +472,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
     minLevel: 15,
     manaCost: 35,
     waitTicks: 10,
-    targetType: "OFFENSIVE",
+    targetType: "ROOM_AOE",
     description:
       "Speak a sacred word of power that sears all enemies in the room.",
     execute(player, _target, room) {
