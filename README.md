@@ -1,76 +1,75 @@
-# TypeScript Multi-User Dungeon (MUD)
+# Realm of TypeScript — Modern Diku/ROM MUD Engine
 
-A classic Diku/ROM-inspired hack-and-slash Multi-User Dungeon built in TypeScript and Node.js, featuring dual Telnet and WebSocket connectivity, full PostgreSQL persistence via Drizzle ORM, Online Creation (OLC) world editing, and sandboxed custom scripting for mobs and objects.
+A full-stack, extensible Multi-User Dungeon (MUD) server and hybrid web client built from scratch in **TypeScript**, **Node.js**, **PostgreSQL**, and **Drizzle ORM**. Playable from classic Telnet clients (Mudlet, TinTin++, MushClient) with full GMCP telemetry or directly in the browser with a live graphical HUD and SVG minimap.
 
----
+## Key Features
 
-## Features (Planned & Implemented)
-* **Dual Connectivity:** Connect via classic MUD clients (Mudlet, TinTin++, MUSHclient) over Telnet or through a modern browser WebSocket terminal.
-* **Hack-and-Slash Combat:** Real-time pulse-based combat rounds, skills, spells, wait-state cooldowns, and loot tables.
-* **Full Database Persistence:** PostgreSQL-backed accounts, characters, persistent inventories, and live world prototypes.
-* **Online Creation (OLC):** Build and edit rooms, mobs, items, and zones live in-game without server reboots.
-* **Sandboxed Custom Scripting:** Attach event-driven JavaScript triggers (`ON_ENTER`, `ON_SAY`, `ON_FIGHT_TICK`, `ON_DEATH`, `ON_USE`) to mobs, items, and rooms safely.
+### Dual Networking & Web Interfaces
+* **Telnet & WebSocket Servers:** Unified `ClientSession` abstraction handling ANSI colors, `NAWS` window sizing, `TTYPE`, `ECHO` password masking, and `GMCP` (`201`) / `MSDP` (`69`) subnegotiation.
+* **Hybrid Browser Client (`/index.html`):** Retro CRT terminal paired with a live SVG minimap, clickable room entity actions (`Kill`, `Talk`, `Shop`, `Loot`, `Get`), combat target HP bar, and vital gauges.
+* **Visual World Builder (`/builder.html`):** Drag-and-drop node canvas for `BUILDER`/`ADMIN` accounts to lay out zones, link exits, and spawn mobs/items directly into PostgreSQL.
+* **Live Admin Monitor (`/admin.html`):** Real-time server health, active combat tracker, one-click player actions (`Restore`, `Transfer`, `Kick`, `Ban`), and audit trail rollback.
 
----
+### Deep RPG Gameplay & Endgame
+* **4 Playable Races & 4 Classes:** `Human`, `Elf`, `Dwarf`, and `Halfling` passives combined with `Warrior`, `Mage`, `Cleric`, and `Rogue` abilities, multi-attack scaling (up to 5 swings/round), passive `dodge`/`parry`, and timed buffs/debuffs (`affects`).
+* **Prestige Remort & Multiclassing:** Ascend at Level 50 (`remort`) for permanent stat growth and carry over up to 2 signature abilities from previous classes.
+* **Procedural Endless Rifts (`rift`):** On-demand roguelike dungeon floors with themed biomes, scaling guardians, stackable temporary Rift Boons, and a global leaderboard (`rift top`).
+* **Rich Itemization & Economy:** 16 equipment slots, database-backed tiered Equipment Sets (`equipmentSets`), weapon combat procs, wear-triggered spells, `minLevel` & `Bind-on-Equip`, resource gathering, crafting, player housing, and an offline Consignment Bazaar (`market`).
+* **Monster Bestiary & Quests:** Kill-count mastery tiers unlocking monster lore, elemental weaknesses/resistances, and bonus damage (`bestiary`, `study`), plus multi-objective quests.
 
-## Prerequisites
-* **Node.js:** v20+
-* **PostgreSQL:** v15+ running locally or in production
-
----
-
-## Getting Started
-
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-2. **Configure environment variables:**
-   Create a `.env` file in the project root:
-   ```env
-   DATABASE_URL="postgresql://postgres:password@127.0.0.1:5432/mud_db"
-   TELNET_PORT=4000
-   WS_PORT=8080
-   ```
-
-3. **Create the database and push the schema:**
-   ```bash
-   psql -U postgres -c "CREATE DATABASE mud_db;"
-   npm run db:push
-   ```
-
-4. **Seed the starter world:**
-   ```bash
-   npm run db:seed
-   ```
-
-5. **Start the development server:**
-   ```bash
-   npm run dev
-   ```
+### In-Game World Building & Operations
+* **OasisOLC Numbered Menu Suite:** Guided menu editors (`redit`, `medit`, `oedit`, `zedit`, `qedit`, `cedit`, `sedit`, `setedit`) with flag toggle grids, multi-line text editors, cloning (`rclone`/`mclone`/`oclone`), and live instance tweaks (`mset`/`oset`).
+* **Sandboxed JavaScript Triggers:** WebAssembly `quickjs-emscripten` scripting engine (`15ms` CPU cap, `2MB` RAM limit) for `ON_ENTER`, `ON_SAY`, `ON_FIGHT_TICK`, `ON_DEATH`, and `ON_USE` events.
+* **Legacy Area Importers:** CLI importer (`npm run db:import`) supporting classic Diku/ROM (`.are`) and CircleMUD (`.wld/.mob/.obj/.zon`) area files.
+* **Audit Trail & Feature Kill-Switches:** Full JSON snapshot history (`audit` / `revert`) for all admin/OLC actions plus live database/`.env` feature flags (`feature`).
 
 ---
 
-## Available Scripts
-* `npm run dev` — Run the server in watch mode via `tsx`.
-* `npm run build` — Compile TypeScript to `./dist`.
-* `npm start` — Run the compiled production server.
-* `npm run db:push` — Push `src/db/schema.ts` changes directly to PostgreSQL.
-* `npm run db:generate` — Generate SQL migration files in `./drizzle`.
-* `npm run db:studio` — Open Drizzle Studio in your browser to inspect and edit tables.
-* `npm run db:seed` — Populate PostgreSQL with the starter zone, rooms, training dummy, and starter sword.
-* `npm run db:import -- zones/area.are` — Import a classic Diku/ROM `.are` zone file into PostgreSQL with automatic ID remapping.
-* `npm run db:import -- zones/30.wld` — Import a CircleMUD / tbaMUD zone bundle (`.wld`/`.mob`/`.obj`/`.zon`) into PostgreSQL.
+## Tech Stack
+* **Runtime:** Node.js + TypeScript (`NodeNext` ESM)
+* **Database:** PostgreSQL + Drizzle ORM (`drizzle-kit`)
+* **Networking:** Native `node:net` (Telnet), `ws` (WebSockets), `node:http` (Web Client & REST APIs)
+* **Scripting Sandbox:** `quickjs-emscripten`
 
 ---
 
-## Connecting to the Server
-* **Telnet Client:** Connect to `localhost` on port `4000`
-* **WebSocket Client:** Connect to `ws://localhost:8080`
-* **Browser Web Terminal:** Open `http://localhost:3000` in your browser (connects automatically to WebSocket port `8080`).
+## Quick Start
 
-## Supported Color Tags
-Use ROM-style brace codes in room descriptions, scripts, and messages:
-* `{r` / `{R` (Red), `{g` / `{G` (Green), `{y` / `{Y` (Yellow), `{b` / `{B` (Blue)
-* `{c` / `{C` (Cyan), `{m` / `{M` (Magenta), `{w` / `{W` (White), `{x` (Reset)
+### 1. Prerequisites
+* Node.js 20+
+* PostgreSQL 14+ running locally (`mud_db` database created)
+
+### 2. Install & Configure
+```bash
+npm install
+```
+Create a `.env` file in the project root:
+```env
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@127.0.0.1:5432/mud_db"
+TELNET_PORT=4000
+WS_PORT=8080
+WEB_PORT=3000
+```
+
+### 3. Push Schema & Seed Default World
+```bash
+npm run db:push
+npm run db:seed -- --fresh
+```
+This seeds **4 zones** (*Grand City of Midgaard*, *The Whispering Woods*, *Sunken Catacombs of Malakor*, *Dragonspire Peaks*), **42 rooms**, **22 mobs**, **22 items**, **4 quests**, and **4 recipes**, along with two test accounts:
+* **Admin / Builder:** `admin` / `admin123` (Character: **Aurelius**, Level 50 Mage)
+* **Standard Player:** `player` / `player123` (Character: **Roland**, Level 1 Warrior)
+
+### 4. Run the Server
+```bash
+npm run dev
+```
+* **Browser Client:** `http://localhost:3000`
+* **Visual World Builder:** `http://localhost:3000/builder.html`
+* **Admin Dashboard:** `http://localhost:3000/admin.html`
+* **Telnet:** `telnet localhost 4000`
+
+---
+
+## License
+MIT
