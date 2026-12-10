@@ -1,5 +1,6 @@
 import { CombatManager } from '../combat/CombatManager.js';
 import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
+import { getPlayerRace } from './Races.js';
 import { Room } from './Room.js';
 
 export const EQUIPMENT_SLOTS = [
@@ -170,6 +171,7 @@ export class ItemStats {
 
   public static hasAffect(player: LivePlayer, affect: string): boolean {
     const upper = affect.toUpperCase();
+    if (getPlayerRace(player).innateAffects.includes(upper)) return true;
     if (this.getBonuses(player).activeAffects.has(upper)) return true;
 
     const expiry = player.flags[`affect_${upper}_until`];

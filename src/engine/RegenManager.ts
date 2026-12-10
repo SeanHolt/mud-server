@@ -1,5 +1,6 @@
 import { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
+import { getPlayerRace } from '../world/Races.js';
 import { World } from '../world/World.js';
 
 export class RegenManager {
@@ -19,8 +20,9 @@ export class RegenManager {
       const bonusHp = ItemStats.hasAffect(player, 'REGEN_HP') ? 4 : 0;
       const bonusMana = ItemStats.hasAffect(player, 'REGEN_MANA') ? 4 : 0;
 
-      const hpGain = Math.max(1, Math.floor((2 + effCon / 4) * mult) + bonusHp);
-      const manaGain = Math.max(1, Math.floor((2 + (effInt + effWis) / 6) * mult) + bonusMana);
+      const race = getPlayerRace(player);
+      const hpGain = Math.max(1, Math.floor((2 + Math.floor(effCon / 4)) * mult * race.hpRegenMult));
+      const manaGain = Math.max(1, Math.floor((2 + Math.floor((effInt + effWis) / 6)) * mult * race.manaRegenMult));
       const moveGain = Math.max(2, Math.floor((4 + effDex / 4) * mult));
 
       const prevHp = player.hp;

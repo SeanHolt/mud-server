@@ -12,6 +12,7 @@ import { ConnectionState, SessionRouter } from "./ConnectionState.js";
 import { LiveItem, LivePlayer } from "../world/Entities.js";
 import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
 import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
+import { PlayerRace, RACES } from "../world/Races.js";
 
 type AccountRow = typeof accounts.$inferSelect;
 type CharacterRow = typeof characters.$inferSelect;
@@ -182,15 +183,50 @@ class CharacterCreateNameState implements ConnectionState {
     session.sendLine(`{GCharacter ${formattedName} created!{x`);
     this.router.setState(
       session,
-      new CharacterCreateClassState(this.router, this.account, formattedName),
+      new CharacterCreateRaceState(this.router, this.account, formattedName),
     );
   }
 }
+class CharacterCreateRaceState implements ConnectionState {
+  constructor(
+    private router: SessionRouter,
+    private account: typeof accounts.$inferSelect,
+    private charName: string
+  ) {}
+
+  public enter(session: ClientSession): void {
+    session.sendLine(`\r\n{YChoose a Race for ${this.charName}:{x`);
+    session.sendLine(`  {G[1]{x Human    - ${RACES.HUMAN.description}`);
+    session.sendLine(`  {C[2]{x Elf      - ${RACES.ELF.description}`);
+    session.sendLine(`  {Y[3]{x Dwarf    - ${RACES.DWARF.description}`);
+    session.sendLine(`  {M[4]{x Halfling - ${RACES.HALFLING.description}`);
+    session.send('Select race (1-4): ');
+  }
+
+  public handleInput(session: ClientSession, input: string): void {
+    const map: Record<string, PlayerRace> = {
+      '1': 'HUMAN', human: 'HUMAN',
+      '2': 'ELF', elf: 'ELF',
+      '3': 'DWARF', dwarf: 'DWARF',
+      '4': 'HALFLING', halfling: 'HALFLING',
+    };
+    const chosen = map[input.trim().toLowerCase()];
+    if (!chosen) {
+      session.sendLine('{RInvalid race selection.{x');
+      session.send('Select race (1-4): ');
+      return;
+    }
+
+    this.router.setState(session, new CharacterCreateClassState(this.router, this.account, this.charName, chosen));
+  }
+}
+
 class CharacterCreateClassState implements ConnectionState {
   constructor(
     private router: SessionRouter,
     private account: AccountRow,
     private charName: string,
+    private race: PlayerRace = 'HUMAN'
   ) { }
 
   public enter(session: ClientSession): void {
@@ -243,9 +279,10 @@ class CharacterCreateClassState implements ConnectionState {
       maxMana: cfg.baseMana,
       stats: cfg.stats,
       roomId: 1,
+      flags: { race: this.race },
     });
 
-    session.sendLine(`{G${this.charName} the ${cfg.label} has been created!{x`);
+    session.sendLine(`{G${this.charName} the ${RACES[this.race].name} ${cfg.label} has been created!{x`);
     this.router.setState(
       session,
       new CharacterSelectState(this.router, this.account),

@@ -27,6 +27,7 @@ import { SessionRouter } from "../states/ConnectionState.js";
 import { Room } from "../world/Room.js";
 import { AtmosphereManager } from "../engine/AtmosphereManager.js";
 import { GroupManager, registerGroupCommands } from "./GroupCommands.js";
+import { getPlayerRace } from "../world/Races.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -305,7 +306,7 @@ export class CommandRegistry {
         p.name.toLowerCase().startsWith(kw)
       );
       if (targetPlayer) {
-        player.session.sendLine(`\r\n{W${targetPlayer.name}{x (Level ${targetPlayer.level} ${targetPlayer.characterClass})`);
+        player.session.sendLine(`\r\n{W${targetPlayer.name}{x (Level ${targetPlayer.level} Class: ${getPlayerRace(targetPlayer).name} ${targetPlayer.characterClass})`);
         const eqEntries = Object.entries(targetPlayer.equipment);
         if (eqEntries.length === 0) {
           player.session.sendLine('  They are not wearing any equipment.');

@@ -6,6 +6,7 @@ import { QuestTracker } from "../commands/QuestCommands.js";
 import { ScriptRunner } from "../engine/ScriptRunner.js";
 import { LiveItem, LiveMob, LivePlayer } from "../world/Entities.js";
 import { ItemStats } from "../world/ItemStats.js";
+import { getPlayerRace } from "../world/Races.js";
 import { Room } from "../world/Room.js";
 import { World } from "../world/World.js";
 
@@ -122,6 +123,9 @@ export class CombatManager {
         const mitigation = Math.floor(this.getPlayerArmorClass(targetPlayer) / 3);
         let damage = Math.max(1, rawDamage - mitigation);
 
+        if (getPlayerRace(targetPlayer).key === 'DWARF') {
+          damage = Math.max(1, Math.floor(damage * 0.85));
+        }
         if (ItemStats.hasAffect(targetPlayer, 'SANCTUARY')) {
           damage = Math.max(1, Math.floor(damage * 0.65));
         }
@@ -193,12 +197,13 @@ export class CombatManager {
     killer.session.sendLine(`{Y${mob.shortDesc} is DEAD! R.I.P.{x`);
     room.broadcast(`${mob.shortDesc} is DEAD! R.I.P.`, killer.characterId);
 
-    if (!GroupManager.distributeMobExp(killer, mob.expReward, room.id, world)) {
-      killer.exp += mob.expReward;
-      killer.session.sendLine(`{YYou gain ${mob.expReward} experience!{x`);
+    const adjustedExp = Math.round(mob.expReward * getPlayerRace(killer).xpMultiplier);
+    if (!GroupManager.distributeMobExp(killer, adjustedExp, room.id, world)) {
+      killer.exp += adjustedExp;
+      killer.session.sendLine(`{YYou gain ${adjustedExp} experience!{x`);
     }
 
-    killer.session.sendLine(`{YYou gain ${mob.expReward} experience!{x`);
+    killer.session.sendLine(`{YYou gain ${adjustedExp} experience!{x`);
     BestiaryTracker.recordKill(killer, mob);
 
     const corpseContents: LiveItem[] = [];
@@ -364,7 +369,8 @@ export class CombatManager {
     // 1. Dodge check (Level 2+)
     if (player.level >= 2) {
       const classBonus = isRogue ? 8 : isWarrior ? 4 : 2;
-      const dodgeChance = Math.min(35, Math.max(3, classBonus + (effDex - 10) * 1.5 + player.level * 0.25));
+      const raceDodge = getPlayerRace(player).dodgeBonus;
+      const dodgeChance = Math.min(40, Math.max(3, classBonus + raceDodge + (effDex - 10) * 1.5 + player.level * 0.25));
       if (Math.random() * 100 < dodgeChance) {
         player.session.sendLine(`{CYou deftly dodge ${mob.shortDesc}'s attack!{x`);
         return true;

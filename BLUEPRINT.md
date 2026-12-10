@@ -11,7 +11,7 @@
 
 ## 2. Database Schema (`src/db/schema.ts`)
 * `accounts`: `id`, `username`, `passwordHash`, `role` (`PLAYER` | `BUILDER` | `ADMIN`), `isBanned`, `createdAt`
-* `characters`: `id`, `accountId`, `name`, `characterClass` (`WARRIOR` | `MAGE` | `CLERIC` | `ROGUE`), `level`, `exp`, `gold`, `hp`/`maxHp`, `mana`/`maxMana`, `moves`/`maxMoves`, `stats` (`str,dex,con,int,wis`), `roomId`, `flags` (`Record<string, boolean | number | string | string[]>` — stores `position`, `wimpy`, `remortCount`, `remortSkills`, `affect_<NAME>_until`, `pref_<key>`, `ignored`, `mutedChannels`, `lastTellTarget`, `quest_<id>`), `updatedAt`
+* `characters`: `id`, `accountId`, `name`, `characterClass` (`WARRIOR` | `MAGE` | `CLERIC` | `ROGUE`), `level`, `exp`, `gold`, `hp`/`maxHp`, `mana`/`maxMana`, `moves`/`maxMoves`, `stats` (`str,dex,con,int,wis`), `roomId`, `flags` (`Record<string, boolean | number | string | string[]>` — stores `race`, `position`, `wimpy`, `remortCount`, `remortSkills`, `affect_<NAME>_until`, `pref_<key>`, `ignored`, `mutedChannels`, `lastTellTarget`, `quest_<id>`), `updatedAt`
 * `characterBestiary`: `id`, `characterId`, `mobTemplateId`, `killCount`, `updatedAt` (unique index on `(characterId, mobTemplateId)`)
 * `zones`: `id`, `name`, `resetIntervalMinutes`, `minLevel`, `maxLevel`
 * `roomTemplates`: `id`, `zoneId`, `title`, `description`, `exits` (`Record<dir, { targetRoomId, doorFlags?, keyItemId? }>`), `flags` (`SAFE`, `NO_MOB`, `DARK`, `INDOORS`, `INN`, `BANK`, `MARKET`, `FORGE`, `ALCHEMY`, `FOR_SALE`, `PRICE_<n>`, `GATHER_<itemId>`)
@@ -42,7 +42,7 @@
 * `AdminApiHandler.ts` & `public/admin.html`: Basic-Auth `ADMIN` REST API (`/api/admin/status`, `/announce`, `/reload`, `/player-action`, `/account-action`) and live server/player monitor dashboard (`http://localhost:3000/admin.html`).
 
 ### World, Items, Combat & Engine (`src/world/`, `src/combat/`, `src/engine/`)
-* `Entities.ts`, `Room.ts`, `World.ts`: `World` caches `zones`, `rooms`, `mobPrototypes`, `itemPrototypes`, `quests`, `recipes`, `activeScripts`, `players`; provides `loadFromDatabase()` & `resetWorld()`.
+* `Entities.ts`, `Room.ts`, `World.ts`, `Races.ts`: `RACES` (`HUMAN`, `ELF`, `DWARF`, `HALFLING` stat mods & innate passives via `getPlayerRace`), `World` caches `zones`, `rooms`, `mobPrototypes`, `itemPrototypes`, `quests`, `recipes`, `activeScripts`, `players`; provides `loadFromDatabase()` & `resetWorld()`.
 * `ItemStats.ts`: 16 slots (`LIGHT`, `HEAD`, `NECK`, `BODY`, `BACK`, `WAIST`, `ARMS`, `HANDS`, `WRIST_L/R`, `FINGER_L/R`, `LEGS`, `FEET`, `WIELD`, `SHIELD`), stat/AC aggregator, wear-on & timed affects (`sanctuary`, `haste`, `infravision`, `detect invis`, `fly`), zero-mana/zero-lag weapon procs (`magic missile`, `fireball`, `lightning bolt`, `life drain`, `smite` at 1–75% frequency).
 * `CombatManager.ts`: `rollDice()`, `getPlayerArmorClass()`, `getAttackCount(player)` (Warriors scale 1–5 attacks; non-Warriors cap at 2 base attacks and scale up to 5 when hasted), `tryDodgeOrParry(player, mob)`, `processCombatRound()`, `handleMobDeath()` (drops decaying 3-min `CONTAINER` corpses, applies `autogold`/`autoloot`/`autosac`, triggers `QuestTracker.onMobKilled`, `BestiaryTracker.recordKill`, and `ON_DEATH`).
 * `Skills.ts`: `CLASS_CONFIG` + abilities per class (`WARRIOR`: `bash`, `cleave`, `shieldslam`, `whirlwind`, `execute`; `MAGE`: `magic missile`, `fireball`, `frost nova`, `lightning bolt`, `meteor`, `haste`; `CLERIC`: `heal`, `smite`, `cure serious`, `holy word`, `divine restoration`, `haste`; `ROGUE`: `backstab`, `gouge`, `envenom`, `assassinate`; passive `dodge` & `parry`).
@@ -104,4 +104,5 @@
 - [x] Day/Night Cycle, Weather & Light Sources (`src/engine/AtmosphereManager.ts`: `LIGHT` slot + `DARK` rooms, `time`, `weather`)
 - [x] Add Per-Mob Weighted Loot Drop Tables (`LOOT_<itemId>_<chance>` in `medit` & `CombatManager.handleMobDeath`)
 - [x] Add Item Level Requirements (`minLevel`) & Soulbound (`bindOnEquip` / `bound`) protections across `oedit`, `wear`, `drop`, `put`, `sell`, and `consign`
+- [x] Add Playable Races & Racial Passives (`src/world/Races.ts`: `HUMAN`, `ELF`, `DWARF`, `HALFLING` in character creation, `ItemStats`, `CombatManager`, `RegenManager`, `score`)
 - [ ] Timed Status Effects, Buffs & Debuffs (`src/combat/Affects.ts`: Poison DOTs, Stun, Blindness, timed buffs, `affects` command)
