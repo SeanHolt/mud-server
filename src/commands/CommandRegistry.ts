@@ -30,6 +30,7 @@ import { GroupManager, registerGroupCommands } from "./GroupCommands.js";
 import { getPlayerRace } from "../world/Races.js";
 import { FeatureFlags } from "../engine/FeatureFlags.js";
 import { registerPromptCommands } from "./PromptCommands.js";
+import { registerAffectCommands } from '../combat/Affects.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -64,6 +65,7 @@ export class CommandRegistry {
     registerMarketCommands(this);
     registerRemortCommands(this);
     registerGroupCommands(this);
+    registerAffectCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {

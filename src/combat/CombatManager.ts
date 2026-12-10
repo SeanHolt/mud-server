@@ -9,6 +9,7 @@ import { ItemStats } from "../world/ItemStats.js";
 import { getPlayerRace } from "../world/Races.js";
 import { Room } from "../world/Room.js";
 import { World } from "../world/World.js";
+import { AffectManager } from './Affects.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -37,10 +38,18 @@ export class CombatManager {
         player.session.send('\r\n');
       }
     };
+    AffectManager.processCombatRoundAffects(world, (killer, mob, room, w) => {
+      this.handleMobDeath(killer, mob, room, w);
+    });
 
     // 1. Players execute 1-5 attacks against their engaged mob target
     for (const player of world.players.values()) {
       if (!player.targetId) continue;
+      if (AffectManager.hasPlayerAffect(player, 'STUN')) {
+        startRoundOutput(player);
+        player.session.sendLine('{YYou are stunned and cannot act this round!{x');
+        continue;
+      }
 
       const room = world.rooms.get(player.roomId);
       const mob = room?.mobs.get(player.targetId);
@@ -109,6 +118,11 @@ export class CombatManager {
         if (!targetPlayer.targetId) {
           targetPlayer.targetId = mob.instanceId;
         }
+        if (AffectManager.hasMobAffect(mob, 'STUN')) {
+          room.broadcast(`{Y${mob.shortDesc} is stunned and recovers its balance!{x`);
+          continue;
+        }
+
         if (targetPlayer.flags['position'] === 'RESTING') {
           delete targetPlayer.flags['position'];
         }
@@ -191,6 +205,7 @@ export class CombatManager {
       mob,
     });
 
+    AffectManager.clearMobAffects(mob.instanceId);
     room.mobs.delete(mob.instanceId);
     killer.targetId = undefined;
 

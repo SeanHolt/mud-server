@@ -4,6 +4,7 @@ import { Room } from "../world/Room.js";
 import { World } from "../world/World.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { ElementType } from "../commands/BestiaryCommands.js";
+import { AffectManager } from './Affects.js';
 
 export type CharacterClass = "WARRIOR" | "MAGE" | "CLERIC" | "ROGUE";
 
@@ -56,6 +57,55 @@ export interface AbilityDef {
 }
 
 export const ABILITIES: Record<string, AbilityDef> = {
+  bless: {
+    name: 'bless',
+    classes: ['CLERIC'],
+    minLevel: 2,
+    manaCost: 18,
+    waitTicks: 4,
+    targetType: 'SELF_OR_ALLY',
+    description: 'Bestow divine favor (+2 Hitroll, +2 AC) for 3 minutes.',
+    execute(player, target, room) {
+      const recipient = target as LivePlayer;
+      AffectManager.applyToPlayer(recipient, {
+        type: 'BLESS',
+        label: 'Divine Blessing',
+        isDebuff: false,
+        durationSeconds: 180,
+        hitrollMod: 2,
+        acMod: 2,
+      });
+      recipient.session.sendLine('{WYou feel righteous divine favor fill your soul!{x');
+      if (recipient.characterId !== player.characterId) {
+        player.session.sendLine(`{WYou invoke a divine blessing upon ${recipient.name}.{x`);
+      }
+      room.broadcast(`${recipient.name} glows with a soft golden aura.`, recipient.characterId);
+    },
+  },
+  armor: {
+    name: 'armor',
+    classes: ['CLERIC', 'MAGE'],
+    minLevel: 3,
+    manaCost: 20,
+    waitTicks: 4,
+    targetType: 'SELF_OR_ALLY',
+    description: 'Surround an ally with a shimmering ward (+5 AC) for 4 minutes.',
+    execute(player, target, room) {
+      const recipient = target as LivePlayer;
+      AffectManager.applyToPlayer(recipient, {
+        type: 'ARMOR',
+        label: 'Mystic Armor',
+        isDebuff: false,
+        durationSeconds: 240,
+        acMod: 5,
+      });
+      recipient.session.sendLine('{CYou feel surrounded by a shimmering ward of protection!{x');
+      if (recipient.characterId !== player.characterId) {
+        player.session.sendLine(`{CYou conjure a shimmering ward around ${recipient.name}.{x`);
+      }
+    },
+  },
+
   bash: {
     name: "bash",
     classes: ["WARRIOR"],
@@ -238,6 +288,12 @@ export const ABILITIES: Record<string, AbilityDef> = {
       "Smash your foe with your shield, dealing damage and delaying their next swing.",
     execute(player, target, room) {
       const mob = target as LiveMob;
+      AffectManager.applyToMob(mob, {
+        type: 'STUN',
+        label: 'Concussive Stun',
+        isDebuff: true,
+        durationSeconds: 4,
+      });
       const effStr = ItemStats.getEffectiveStat(player, "str");
       const dmg = CombatManager.rollDice("2d6") + Math.floor(effStr * 0.7);
       mob.hp -= dmg;
@@ -483,6 +539,13 @@ export const ABILITIES: Record<string, AbilityDef> = {
     description: "Strike at a foe’s eyes for quick DEX-scaled damage.",
     execute(player, target, room) {
       const mob = target as LiveMob;
+      AffectManager.applyToMob(mob, {
+        type: 'BLINDNESS',
+        label: 'Blinded',
+        isDebuff: true,
+        durationSeconds: 10,
+        hitrollMod: -5,
+      });
       const effDex = ItemStats.getEffectiveStat(player, "dex");
       const dmg = CombatManager.rollDice("2d6") + Math.floor(effDex * 0.85);
       mob.hp -= dmg;
@@ -505,6 +568,13 @@ export const ABILITIES: Record<string, AbilityDef> = {
     description: "Slash with a venom-coated blade for immediate toxic damage.",
     execute(player, target, room) {
       const mob = target as LiveMob;
+      AffectManager.applyToMob(mob, {
+        type: 'POISON',
+        label: 'Deadly Venom',
+        isDebuff: true,
+        durationSeconds: 16,
+        tickDamage: 6 + Math.floor(player.level * 1.5),
+      });
       const effDex = ItemStats.getEffectiveStat(player, "dex");
       const dmg = CombatManager.rollDice("4d6") + effDex;
       mob.hp -= dmg;
@@ -576,9 +646,12 @@ export const ABILITIES: Record<string, AbilityDef> = {
     description: 'Accelerate an ally for 3 minutes, granting bonus attacks up to 5 per round.',
     execute(player, target, room) {
       const recipient = target as LivePlayer;
-      const durationMs = 3 * 60 * 1000;
-      recipient.flags['affect_HASTE_until'] = Date.now() + durationMs;
-
+      AffectManager.applyToPlayer(recipient, {
+        type: 'HASTE',
+        label: 'Arcane Haste',
+        isDebuff: false,
+        durationSeconds: 180,
+      });
       recipient.session.sendLine('{CYour muscles surge with blinding arcane speed!{x');
       if (recipient.characterId !== player.characterId) {
         player.session.sendLine(`{CYou weave a spell of haste around ${recipient.name}!{x`);

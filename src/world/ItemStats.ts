@@ -3,6 +3,7 @@ import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { getActiveSetTiers, getEquippedSetCounts } from './EquipmentSets.js';
 import { getPlayerRace } from './Races.js';
 import { Room } from './Room.js';
+import { AffectManager, AffectType } from '../combat/Affects.js';
 
 export const EQUIPMENT_SLOTS = [
   'LIGHT', 'HEAD', 'NECK', 'BODY', 'BACK', 'WAIST',
@@ -171,6 +172,10 @@ export class ItemStats {
         }
       }
     }
+    const affBonuses = AffectManager.getPlayerAffectBonuses(player);
+    out.ac += affBonuses.ac;
+    out.hitroll += affBonuses.hitroll;
+    out.damroll += affBonuses.damroll;
 
     return out;
   }
@@ -198,6 +203,8 @@ export class ItemStats {
       if (expiry > Date.now()) return true;
       delete player.flags[`affect_${upper}_until`];
     }
+    if (AffectManager.hasPlayerAffect(player, upper as AffectType)) return true;
+
     return false;
   }
   public static applyWearEffects(player: LivePlayer, item: LiveItem): void {
