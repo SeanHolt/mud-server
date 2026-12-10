@@ -224,6 +224,19 @@ export class ItemEditState extends MenuOlcState {
             }
           ),
       },
+      {
+        key: '10',
+        label: 'Equipment Set',
+        valuePreview: () => this.item.setName ?? 'None',
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Set Name (e.g. DragonPower, DwarfsMight, Archmage, Shadowstalker, or "none")',
+            (v) => {
+              this.item.setName = v.toLowerCase() === 'none' ? null : v.trim();
+            }
+          ),
+      },
 
     ];
   }

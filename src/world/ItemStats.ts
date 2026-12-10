@@ -1,5 +1,6 @@
 import { CombatManager } from '../combat/CombatManager.js';
 import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
+import { getActiveSetTiers, getEquippedSetCounts } from './EquipmentSets.js';
 import { getPlayerRace } from './Races.js';
 import { Room } from './Room.js';
 
@@ -153,6 +154,24 @@ export class ItemStats {
         out.activeAffects.add(p.wearSpell.toUpperCase());
       }
     }
+    for (const [normSet, { count }] of getEquippedSetCounts(player).entries()) {
+      for (const tier of getActiveSetTiers(normSet, count)) {
+        out.ac += tier.ac ?? 0;
+        out.hitroll += tier.hitroll ?? 0;
+        out.damroll += tier.damroll ?? 0;
+        out.str += tier.str ?? 0;
+        out.dex += tier.dex ?? 0;
+        out.con += tier.con ?? 0;
+        out.int += tier.int ?? 0;
+        out.wis += tier.wis ?? 0;
+        out.maxHp += tier.maxHp ?? 0;
+        out.maxMana += tier.maxMana ?? 0;
+        for (const aff of tier.affects ?? []) {
+          out.activeAffects.add(aff.toUpperCase());
+        }
+      }
+    }
+
     return out;
   }
 

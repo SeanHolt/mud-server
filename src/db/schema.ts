@@ -135,6 +135,7 @@ export const itemTemplates = pgTable("item_templates", {
   longDesc: text("long_desc").notNull(),
   itemType: itemTypeEnum("item_type").default("MISC").notNull(),
   wearSlot: varchar("wear_slot", { length: 24 }),
+  setName: varchar('set_name', { length: 64 }),
   properties: jsonb("properties")
     .$type<Record<string, unknown>>()
     .default({})

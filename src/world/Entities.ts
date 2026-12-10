@@ -14,6 +14,7 @@ export interface LiveItem {
   longDesc: string;
   itemType: string;
   wearSlot: string | null;
+  setName?: string | null;
   properties: Record<string, unknown>;
   contents?: LiveItem[];
   gold?: number;
