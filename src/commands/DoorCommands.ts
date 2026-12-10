@@ -1,6 +1,7 @@
 import { CommandRegistry } from './CommandRegistry.js';
 import { LivePlayer, RoomExit } from '../world/Entities.js';
 import { World } from '../world/World.js';
+import { hasKeyForDoor } from './KeyringCommands.js';
 
 const OPPOSITE_DIR: Record<string, string> = {
   north: 'south',
@@ -74,8 +75,9 @@ export function registerDoorCommands(registry: CommandRegistry): void {
     if (!exit.doorFlags.includes('LOCKED')) {
       return player.session.sendLine("It isn't locked.");
     }
-    if (!playerHasKey(player, exit.keyItemId)) {
-      return player.session.sendLine('You lack the key.');
+    if (!hasKeyForDoor(player, exit.keyItemId, world)) {
+      player.session.sendLine('You lack the proper key for that lock (checked inventory and keyring).');
+      return;
     }
 
     exit.doorFlags = exit.doorFlags.filter((f) => f !== 'LOCKED');
@@ -97,8 +99,9 @@ export function registerDoorCommands(registry: CommandRegistry): void {
     if (exit.doorFlags.includes('LOCKED')) {
       return player.session.sendLine('It is already locked.');
     }
-    if (!playerHasKey(player, exit.keyItemId)) {
-      return player.session.sendLine('You lack the key.');
+    if (!hasKeyForDoor(player, exit.keyItemId, world)) {
+      player.session.sendLine('You lack the proper key for that lock (checked inventory and keyring).');
+      return;
     }
 
     exit.doorFlags.push('LOCKED');

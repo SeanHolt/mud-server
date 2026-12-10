@@ -68,4 +68,5 @@ export interface LivePlayer {
   talentPoints: number;
   ascensionExp: number;
   talents: Map<string, number>;
+  keyring: Set<number>;
 }

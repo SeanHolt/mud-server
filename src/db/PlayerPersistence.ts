@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from './index.js';
-import { characterBestiary, characters, itemInstances, characterAliases, characterTalents } from './schema.js';
+import { characterBestiary, characters, itemInstances, characterAliases, characterTalents, characterKeyring, } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
 export class PlayerPersistence {
@@ -84,6 +84,15 @@ export class PlayerPersistence {
           characterId: player.characterId,
           nodeKey,
           rank,
+        }))
+      );
+    }
+    await db.delete(characterKeyring).where(eq(characterKeyring.characterId, player.characterId));
+    if (player.keyring.size > 0) {
+      await db.insert(characterKeyring).values(
+        Array.from(player.keyring).map((keyTemplateId) => ({
+          characterId: player.characterId,
+          keyTemplateId,
         }))
       );
     }

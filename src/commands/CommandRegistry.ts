@@ -36,6 +36,7 @@ import { RiftManager } from '../world/RiftGenerator.js';
 import { registerAliasCommands, tryExecuteAlias } from './AliasCommands.js';
 import { registerMentorCommands } from './MentorCommands.js';
 import { registerTalentCommands } from './TalentCommands.js';
+import { registerKeyringCommands } from './KeyringCommands.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -55,6 +56,7 @@ export class CommandRegistry {
   constructor() {
     this.registerDefaults();
     registerInventoryCommands(this);
+    registerKeyringCommands(this);
     registerSkillCommands(this);
     registerShopCommands(this);
     registerContainerCommands(this);

@@ -1,8 +1,8 @@
 import { CommandRegistry } from "./CommandRegistry.js";
-import { LiveItem, LivePlayer } from "../world/Entities.js";
-import { World } from "../world/World.js";
+import { LiveItem } from "../world/Entities.js";
 import { takeFromContainer } from "./ContainerCommands.js";
 import { ItemStats } from "../world/ItemStats.js";
+import { addKeyToKeyring } from './KeyringCommands.js';
 
 function matchItem(items: LiveItem[], keyword: string): LiveItem | undefined {
   const kw = keyword.toLowerCase();
@@ -69,8 +69,10 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       }
       for (const item of takeable) {
         room.items = room.items.filter((i) => i !== item);
-        player.inventory.push(item);
-        player.session.sendLine(`You pick up ${item.shortDesc}.`);
+        if (!addKeyToKeyring(player, item)) {
+          player.inventory.push(item);
+          player.session.sendLine(`You pick up ${item.shortDesc}.`);
+        }
       }
       room.broadcast(`${player.name} gathers up the items on the ground.`, player.characterId);
       return;
@@ -87,8 +89,10 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
     }
 
     room.items = room.items.filter((i) => i !== item);
-    player.inventory.push(item);
-    player.session.sendLine(`You pick up ${item.shortDesc}.`);
+    if (!addKeyToKeyring(player, item)) {
+      player.inventory.push(item);
+      player.session.sendLine(`You pick up ${item.shortDesc}.`);
+    }
     room.broadcast(`${player.name} picks up ${item.shortDesc}.`, player.characterId);
   }, ['take'], { category: 'Items' });
 

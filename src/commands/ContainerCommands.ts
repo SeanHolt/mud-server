@@ -2,6 +2,7 @@ import { CommandRegistry } from "./CommandRegistry.js";
 import { LiveItem, LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from "../world/EquipmentSets.js";
+import { addKeyToKeyring } from "./KeyringCommands.js";
 
 function matchKeyword(
   items: LiveItem[],
@@ -213,10 +214,10 @@ export function takeFromContainer(
 
     while (container.contents.length > 0) {
       const next = container.contents.shift()!;
-      player.inventory.push(next);
-      player.session.sendLine(
-        `You get ${next.shortDesc} from ${container.shortDesc}.`,
-      );
+      if (!addKeyToKeyring(player, next)) {
+        player.inventory.push(next);
+        player.session.sendLine(`You take ${next.shortDesc} from ${container.shortDesc}.`);
+      }
       tookAnything = true;
     }
 
@@ -245,8 +246,8 @@ export function takeFromContainer(
   }
 
   container.contents = container.contents.filter((i) => i !== found);
-  player.inventory.push(found);
-  player.session.sendLine(
-    `You get ${found.shortDesc} from ${container.shortDesc}.`,
-  );
+  if (!addKeyToKeyring(player, found)) {
+    player.inventory.push(found);
+    player.session.sendLine(`You take ${found.shortDesc} from ${container.shortDesc}.`);
+  }
 }

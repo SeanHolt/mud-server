@@ -9,6 +9,7 @@ import {
   characterAliases,
   characterMentorships,
   characterTalents,
+  characterKeyring,
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
@@ -139,6 +140,11 @@ export class CharacterSelectState implements ConnectionState {
     for (const row of talentRows) {
       talents.set(row.nodeKey, row.rank);
     }
+    const keyringRows = await db
+      .select()
+      .from(characterKeyring)
+      .where(eq(characterKeyring.characterId, charRow.id));
+    const keyring = new Set<number>(keyringRows.map((r) => r.keyTemplateId));
 
     const player: LivePlayer = {
       characterId: charRow.id,
@@ -169,6 +175,7 @@ export class CharacterSelectState implements ConnectionState {
       talentPoints: charRow.talentPoints,
       ascensionExp: charRow.ascensionExp,
       talents,
+      keyring,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];

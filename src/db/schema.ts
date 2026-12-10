@@ -79,6 +79,14 @@ export const characterTalents = pgTable('character_talents', {
 }, (table) => ({
   charTalentUnique: uniqueIndex('char_talent_idx').on(table.characterId, table.nodeKey),
 }));
+export const characterKeyring = pgTable('character_keyring', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  keyTemplateId: integer('key_template_id').references(() => itemTemplates.id, { onDelete: 'cascade' }).notNull(),
+  obtainedAt: timestamp('obtained_at').defaultNow().notNull(),
+}, (table) => ({
+  charKeyUnique: uniqueIndex('char_keyring_idx').on(table.characterId, table.keyTemplateId),
+}));
 
 // --- WORLD OLC PROTOTYPES ---
 export const zones = pgTable("zones", {

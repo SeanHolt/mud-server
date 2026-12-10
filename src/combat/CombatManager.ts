@@ -13,6 +13,7 @@ import { AffectManager } from './Affects.js';
 import { RiftManager } from '../world/RiftGenerator.js';
 import { getMentorXpMultiplier } from '../commands/MentorCommands.js';
 import { TalentManager } from './Talents.js';
+import { addKeyToKeyring } from '../commands/KeyringCommands.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -311,6 +312,13 @@ export class CombatManager {
         });
       }
     }
+    // Remove keys from the corpse if the killer already holds them on their keyring
+    for (let i = corpseContents.length - 1; i >= 0; i--) {
+      const drop = corpseContents[i];
+      if (drop.itemType === 'KEY' && killer.keyring.has(drop.templateId)) {
+        corpseContents.splice(i, 1);
+      }
+    }
 
     room.items.push({
       templateId: 0,
@@ -336,8 +344,10 @@ export class CombatManager {
     if (getPlayerPref(killer, 'autoloot') && corpse.contents && corpse.contents.length > 0) {
       while (corpse.contents.length > 0) {
         const item = corpse.contents.shift()!;
-        killer.inventory.push(item);
-        killer.session.sendLine(`{GYou loot ${item.shortDesc} from ${corpse.shortDesc}.{x`);
+        if (!addKeyToKeyring(killer, item)) {
+          killer.inventory.push(item);
+          killer.session.sendLine(`{GYou loot ${item.shortDesc} from ${corpse.shortDesc}.{x`);
+        }
       }
     }
 
