@@ -17,6 +17,11 @@ import { TalentManager } from './Talents.js';
 export const MAX_PLAYER_LEVEL = 50;
 
 export class CombatManager {
+  public static isImmortal(player: LivePlayer): boolean {
+    if (player.role !== 'ADMIN' && player.role !== 'BUILDER') return false;
+    // Staff are immortal by default unless they explicitly turned godmode off
+    return player.flags['godmode'] !== false;
+  }
   public static rollDice(diceExpr: string): number {
     const match = /^(\d+)d(\d+)([+-]\d+)?$/.exec(diceExpr.trim());
     if (!match) return 1;
@@ -210,7 +215,12 @@ export class CombatManager {
           }
         }
         if (targetPlayer.hp <= 0) {
-          this.handlePlayerDeath(targetPlayer, mob, room, world);
+          if (this.isImmortal(targetPlayer)) {
+            targetPlayer.hp = ItemStats.getEffectiveMaxHp(targetPlayer);
+            targetPlayer.session.sendLine('{W[Immortal] Your divine essence prevents death and restores your health!{x');
+          } else {
+            this.handlePlayerDeath(targetPlayer, mob, room, world);
+          }
         }
       }
     }
@@ -364,6 +374,12 @@ export class CombatManager {
   }
 
   public static handlePlayerDeath(player: LivePlayer, killerMob: LiveMob, room: Room, world: World): void {
+    if (this.isImmortal(player)) {
+      player.hp = ItemStats.getEffectiveMaxHp(player);
+      player.session.sendLine('{W[Immortal] Death cannot claim you.{x');
+      return;
+    }
+
     player.targetId = undefined;
     if (killerMob.targetId === String(player.characterId)) {
       killerMob.targetId = undefined;

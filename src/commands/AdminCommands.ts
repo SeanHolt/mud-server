@@ -507,6 +507,19 @@ export function registerAdminCommands(registry: CommandRegistry): void {
     [],
     { category: "OLC / Admin", builderOnly: true },
   );
+  registry.register('godmode', (player) => {
+    if (!isStaff(player)) return;
+    const currentlyImmortal = player.flags['godmode'] !== false;
+    const nextState = !currentlyImmortal;
+    player.flags['godmode'] = nextState;
+
+    player.session.sendLine(
+      nextState
+        ? '{G[Godmode] Immortality ENABLED — you cannot be slain.{x'
+        : '{Y[Godmode] Immortality DISABLED — you can now take fatal damage for testing.{x'
+    );
+  }, ['immortal', 'nohassle'], { category: 'OLC / Admin', builderOnly: true });
+
   registry.register('feature', async (player, args) => {
     if (!isAdmin(player)) return;
     const [keyArg, stateArg] = args.trim().split(/\s+/);
