@@ -9,6 +9,7 @@ import { ItemStats } from "../world/ItemStats.js";
 import { AtmosphereManager } from "./AtmosphereManager.js";
 import { formatPlayerPrompt } from "../commands/PromptCommands.js";
 import { TALENT_NODES } from '../combat/Talents.js';
+import { getExpForNextLevel } from '../combat/CombatManager.js';
 
 export class GameEngine {
   private tickCount = 0;
@@ -65,7 +66,7 @@ export class GameEngine {
       maxMoves: player.maxMoves,
       gold: player.gold,
       exp: player.exp,
-      nextExp: player.level * 100,
+      nextExp: getExpForNextLevel(player.level),
       target: activeMob
         ? {
           name: activeMob.shortDesc.replace(/\{[a-zA-Z]/g, ''),

@@ -230,11 +230,44 @@ export class RiftManager {
 
         const bossRoom = grid.get(`${lastCoord.x},${lastCoord.y}`) ?? createdRooms[createdRooms.length - 1];
         run.bossRoomId = bossRoom.id;
-
-        // Populate intermediate rooms with scaled Rift monsters
+        // Build level-appropriate Rift loot pools from existing world item prototypes
         const scaledLevel = run.baseLevel + (run.floor - 1) * 2;
         const scaleMult = 1 + (run.floor - 1) * 0.25;
 
+        const consumables = Array.from(world.itemPrototypes.values()).filter(
+            (it) => it.itemType === 'CONSUMABLE'
+        );
+        const eligibleGear = Array.from(world.itemPrototypes.values()).filter((it) => {
+            if (it.itemType !== 'WEAPON' && it.itemType !== 'ARMOR' && it.itemType !== 'CONTAINER') return false;
+            const reqLvl = typeof it.properties.minLevel === 'number' ? it.properties.minLevel : 1;
+            return reqLvl <= scaledLevel + 3;
+        });
+
+        const pickLootFlags = (isBoss: boolean, isMajorBoss: boolean): string[] => {
+            const flags: string[] = [];
+            if (consumables.length > 0) {
+                const pot = consumables[Math.floor(Math.random() * consumables.length)];
+                flags.push(`LOOT_${pot.id}_${isBoss ? 75 : 25}`);
+            }
+            if (eligibleGear.length > 0) {
+                // Prefer higher-value gear on deeper floors
+                const sorted = [...eligibleGear].sort(
+                    (a, b) => Number(a.properties.value ?? 0) - Number(b.properties.value ?? 0)
+                );
+                const startIdx = isMajorBoss
+                    ? Math.floor(sorted.length * 0.5)
+                    : isBoss
+                        ? Math.floor(sorted.length * 0.25)
+                        : 0;
+                const slice = sorted.slice(startIdx);
+                const chosen = slice[Math.floor(Math.random() * slice.length)];
+                const dropChance = isMajorBoss ? 100 : isBoss ? 50 : 12;
+                flags.push(`LOOT_${chosen.id}_${dropChance}`);
+            }
+            return flags;
+        };
+
+        // Populate intermediate rooms with scaled Rift monsters
         for (const r of createdRooms) {
             if (r.id === entrance.id || r.id === bossRoom.id) continue;
             const count = Math.random() < 0.45 ? 2 : 1;
@@ -257,7 +290,7 @@ export class RiftManager {
                     damageDice: `${diceCount}d6+${diceBonus}`,
                     expReward: Math.round((40 + scaledLevel * 18) * scaleMult),
                     goldReward: Math.round((15 + scaledLevel * 6) * scaleMult),
-                    aiFlags: [...biome.aiFlags],
+                    aiFlags: [...biome.aiFlags, ...pickLootFlags(false, false)],
                     roomId: r.id,
                 };
                 r.mobs.set(instanceId, mob);
@@ -283,9 +316,10 @@ export class RiftManager {
             damageDice: bossDice,
             expReward: Math.round((150 + scaledLevel * 40) * scaleMult),
             goldReward: Math.round((60 + scaledLevel * 20) * scaleMult),
-            aiFlags: [...biome.aiFlags],
+            aiFlags: [...biome.aiFlags, ...pickLootFlags(true, isMajorBoss)],
             roomId: bossRoom.id,
         });
+
     }
 
     public static onMobKilled(mob: LiveMob, world: World): ActiveRiftRun | undefined {

@@ -17,6 +17,12 @@ import { addKeyToKeyring } from '../commands/KeyringCommands.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
+export function getExpForNextLevel(level: number): number {
+  if (level >= MAX_PLAYER_LEVEL) return 0;
+  // Smooth RPG curve: Lvl 1 = 100 XP, Lvl 10 = 7,750 XP, Lvl 25 = 47,500 XP, Lvl 49 = 181,300 XP
+  return level * level * 75 + level * 25;
+}
+
 export class CombatManager {
   public static isImmortal(player: LivePlayer): boolean {
     if (player.role !== 'ADMIN' && player.role !== 'BUILDER') return false;
@@ -350,7 +356,7 @@ export class CombatManager {
     const recipients = partyInRoom.length > 0 ? partyInRoom : [killer];
 
     for (const member of recipients) {
-      const nextLevelExp = member.level * 100;
+      const nextLevelExp = getExpForNextLevel(member.level);
       if (member.level < MAX_PLAYER_LEVEL && member.exp >= nextLevelExp) {
         member.level += 1;
         member.maxHp += 15;

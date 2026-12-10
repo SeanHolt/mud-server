@@ -3,7 +3,7 @@ import { World } from "../world/World.js";
 import { registerInventoryCommands } from "./InventoryCommands.js";
 import { PlayerPersistence } from "../db/PlayerPersistence.js";
 import { registerShopCommands } from "./ShopCommands.js";
-import { CombatManager } from "../combat/CombatManager.js";
+import { CombatManager, getExpForNextLevel, MAX_PLAYER_LEVEL } from "../combat/CombatManager.js";
 import { registerContainerCommands } from "./ContainerCommands.js";
 import { registerDoorCommands } from "./DoorCommands.js";
 import { QuestTracker, registerQuestCommands } from "./QuestCommands.js";
@@ -37,6 +37,7 @@ import { registerAliasCommands, tryExecuteAlias } from './AliasCommands.js';
 import { registerMentorCommands } from './MentorCommands.js';
 import { registerTalentCommands } from './TalentCommands.js';
 import { registerKeyringCommands } from './KeyringCommands.js';
+import { ASCENSION_EXP_PER_POINT } from "../combat/Talents.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -579,8 +580,13 @@ export class CommandRegistry {
         player.session.sendLine(
           `  Hitroll: {G+${bonuses.hitroll}{x   Damroll: {R+${bonuses.damroll}{x   Armor Class: {C${ac}{x`,
         );
+        const reqExp = getExpForNextLevel(player.level);
+        const expLine =
+          player.level >= MAX_PLAYER_LEVEL
+            ? `  Level: ${player.level} (MAX) | Ascension XP: ${player.ascensionExp}/${ASCENSION_EXP_PER_POINT} (${player.talentPoints} TP available)`
+            : `  Level: ${player.level} | XP: ${player.exp} / ${reqExp} (${Math.max(0, reqExp - player.exp)} to next level)`;
         player.session.sendLine(
-          `  EXP: {Y${player.exp}{x / ${player.level * 100}   Gold: {Y${player.gold}{x`,
+          `  ${expLine}   Gold: {Y${player.gold}{x`,
         );
         player.session.sendLine(`  Affects: {M${affectsList}{x\r\n`);
       },

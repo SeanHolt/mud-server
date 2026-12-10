@@ -2,14 +2,15 @@ import { CommandRegistry } from './CommandRegistry.js';
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
 import { ItemStats } from '../world/ItemStats.js';
+import { getExpForNextLevel, MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
 
 export const DEFAULT_PROMPT = '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x> ';
 
 const PROMPT_PRESETS: Record<string, string> = {
   default: '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x> ',
   compact: '<{G%h{x/{C%m{x/{Y%v{x> ',
-  full:    '[{W%r{x (#%R) Exits:%e]%n<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv {M%Xxp{x>%t ',
-  combat:  '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x>%t ',
+  full: '[{W%r{x (#%R) Exits:%e]%n<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv {M%Xxp{x>%t ',
+  combat: '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x>%t ',
 };
 
 export function formatPlayerPrompt(player: LivePlayer, world: World): string {
@@ -20,14 +21,17 @@ export function formatPlayerPrompt(player: LivePlayer, world: World): string {
 
   const effMaxHp = ItemStats.getEffectiveMaxHp(player);
   const effMaxMana = ItemStats.getEffectiveMaxMana(player);
-  const nextExp = Math.max(0, player.level * 100 - player.exp);
+  const nextExp =
+    player.level >= MAX_PLAYER_LEVEL
+      ? 0
+      : Math.max(0, getExpForNextLevel(player.level) - player.exp);
   const room = world.rooms.get(player.roomId);
 
   const exitsShort = room
     ? Object.entries(room.exits)
-        .filter(([, ex]) => !ex.doorFlags?.includes('CLOSED'))
-        .map(([dir]) => dir[0].toLowerCase())
-        .join('') || 'none'
+      .filter(([, ex]) => !ex.doorFlags?.includes('CLOSED'))
+      .map(([dir]) => dir[0].toLowerCase())
+      .join('') || 'none'
     : 'none';
 
   const activeMob = player.targetId ? room?.mobs.get(player.targetId) : undefined;
@@ -53,7 +57,7 @@ export function formatPlayerPrompt(player: LivePlayer, world: World): string {
       case 't': return targetStr;
       case 'n': return '\r\n';
       case '%': return '%';
-      default:  return `%${token}`;
+      default: return `%${token}`;
     }
   });
 
