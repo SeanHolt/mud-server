@@ -3,6 +3,7 @@ import { LiveItem } from "../world/Entities.js";
 import { takeFromContainer } from "./ContainerCommands.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { addKeyToKeyring } from './KeyringCommands.js';
+import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from "../world/EquipmentSets.js";
 
 function matchItem(items: LiveItem[], keyword: string): LiveItem | undefined {
   const kw = keyword.toLowerCase();
@@ -95,6 +96,112 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
     }
     room.broadcast(`${player.name} picks up ${item.shortDesc}.`, player.characterId);
   }, ['take'], { category: 'Items' });
+  registry.register('identify', (player, args) => {
+    if (!args) {
+      player.session.sendLine('Identify which item in your inventory?');
+      return;
+    }
+
+    const item = matchItem(player.inventory, args);
+    if (!item) {
+      player.session.sendLine("You aren't carrying any item matching that name.");
+      return;
+    }
+
+    const p = item.properties;
+    const minLevel = typeof p.minLevel === 'number' ? p.minLevel : 1;
+    const goldValue = typeof p.value === 'number' ? p.value : 0;
+
+    player.session.sendLine(`\r\n{Y=== Item Identification ==={x`);
+    player.session.sendLine(`  Name       : {W${item.shortDesc}{x`);
+    player.session.sendLine(`  Keywords   : {D${item.keywords}{x`);
+    player.session.sendLine(`  Type       : {C${item.itemType}{x`);
+    player.session.sendLine(`  Wear Slot  : {C${item.wearSlot ?? 'NONE (Cannot Equip)'}{x`);
+    player.session.sendLine(`  Min Level  : ${player.level >= minLevel ? `{G${minLevel}{x` : `{R${minLevel} (Requires Level ${minLevel}){x`}`);
+    player.session.sendLine(`  Value      : {Y${goldValue} gold{x (Shop sell offer: ~${Math.max(1, Math.floor(goldValue * 0.5))}g)`);
+
+    if (p.bound) {
+      player.session.sendLine(`  Binding    : {M[Soulbound — Cannot Drop, Trade, or Auction]{x`);
+    } else if (p.bindOnEquip) {
+      player.session.sendLine(`  Binding    : {C[Binds on Equip]{x`);
+    }
+
+    // Weapon Damage Dice + Average Damage
+    if (typeof p.damageDice === 'string') {
+      const match = /^(\d+)d(\d+)([+-]\d+)?$/i.exec(p.damageDice.trim());
+      let avgText = '';
+      if (match) {
+        const count = Number(match[1]);
+        const sides = Number(match[2]);
+        const bonus = Number(match[3] ?? 0);
+        const avg = ((count * (sides + 1)) / 2 + bonus).toFixed(1);
+        avgText = ` (Avg: ${avg} damage)`;
+      }
+      player.session.sendLine(`  Damage     : {R${p.damageDice}${avgText}{x`);
+    }
+
+    // Armor & Combat Modifiers
+    const combatStats: string[] = [];
+    if (typeof p.ac === 'number' && p.ac !== 0) combatStats.push(`AC ${p.ac > 0 ? '+' : ''}${p.ac}`);
+    if (typeof p.hitroll === 'number' && p.hitroll !== 0) combatStats.push(`Hitroll ${p.hitroll > 0 ? '+' : ''}${p.hitroll}`);
+    if (typeof p.damroll === 'number' && p.damroll !== 0) combatStats.push(`Damroll ${p.damroll > 0 ? '+' : ''}${p.damroll}`);
+    if (combatStats.length > 0) {
+      player.session.sendLine(`  Combat     : {G${combatStats.join(', ')}{x`);
+    }
+
+    // Primary Attribute & Vital Modifiers
+    const attrStats: string[] = [];
+    if (typeof p.str === 'number' && p.str !== 0) attrStats.push(`STR ${p.str > 0 ? '+' : ''}${p.str}`);
+    if (typeof p.dex === 'number' && p.dex !== 0) attrStats.push(`DEX ${p.dex > 0 ? '+' : ''}${p.dex}`);
+    if (typeof p.con === 'number' && p.con !== 0) attrStats.push(`CON ${p.con > 0 ? '+' : ''}${p.con}`);
+    if (typeof p.int === 'number' && p.int !== 0) attrStats.push(`INT ${p.int > 0 ? '+' : ''}${p.int}`);
+    if (typeof p.wis === 'number' && p.wis !== 0) attrStats.push(`WIS ${p.wis > 0 ? '+' : ''}${p.wis}`);
+    if (typeof p.maxHp === 'number' && p.maxHp !== 0) attrStats.push(`MaxHP ${p.maxHp > 0 ? '+' : ''}${p.maxHp}`);
+    if (typeof p.maxMana === 'number' && p.maxMana !== 0) attrStats.push(`MaxMana ${p.maxMana > 0 ? '+' : ''}${p.maxMana}`);
+    if (attrStats.length > 0) {
+      player.session.sendLine(`  Attributes : {G${attrStats.join(', ')}{x`);
+    }
+
+    // Consumable / Container / Key Special Properties
+    if (typeof p.healHp === 'number' && p.healHp > 0) {
+      player.session.sendLine(`  Consumable : {GRestores ${p.healHp} HP when quaffed{x`);
+    }
+    if (typeof p.healMana === 'number' && p.healMana > 0) {
+      player.session.sendLine(`  Consumable : {CRestores ${p.healMana} Mana when quaffed{x`);
+    }
+    if (item.itemType === 'CONTAINER') {
+      player.session.sendLine(`  Capacity   : Holds up to ${typeof p.capacity === 'number' ? p.capacity : 10} items`);
+    }
+    if (item.itemType === 'KEY' && typeof p.keyId === 'number') {
+      player.session.sendLine(`  Key Lock ID: #${p.keyId} (Automatically added to keyring when looted)`);
+    }
+
+    // Magical Wear Spells, Affects & Weapon Procs
+    if (typeof p.wearSpell === 'string') {
+      player.session.sendLine(`  Wear Spell : {MGrants '${p.wearSpell}' while equipped{x`);
+    }
+    if (Array.isArray(p.wearAffects) && p.wearAffects.length > 0) {
+      player.session.sendLine(`  Wear Buffs : {M${p.wearAffects.join(', ')}{x`);
+    }
+    if (typeof p.procSpell === 'string') {
+      player.session.sendLine(`  Weapon Proc: {R${p.procChance ?? 15}% chance on hit to cast '${p.procSpell}'{x`);
+    }
+
+    // Equipment Set Breakdown
+    if (item.setName) {
+      const def = getEquipmentSetDef(item.setName);
+      const wornCount = getEquippedSetCounts(player).get(item.setName.trim().toLowerCase())?.count ?? 0;
+      player.session.sendLine(`  Equip Set  : ${def ? def.displayName : `{Y${item.setName}{x`} (${wornCount} piece(s) currently worn)`);
+      if (def) {
+        for (const tier of def.tiers) {
+          const active = wornCount >= tier.piecesRequired ? '{G[ACTIVE]{x' : '{D[LOCKED]{x';
+          player.session.sendLine(`    (${tier.piecesRequired} pcs) ${active} ${formatTierSummary(tier)}`);
+        }
+      }
+    }
+
+    player.session.sendLine(`  Description: ${item.longDesc}`);
+  }, ['id', 'lore'], { category: 'Items' });
 
   registry.register('drop', (player, args, world) => {
     if (!args) {
