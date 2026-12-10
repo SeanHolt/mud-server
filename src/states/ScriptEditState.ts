@@ -1,105 +1,33 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { scripts } from '../db/schema.js';
-import { ClientSession } from '../network/ClientSession.js';
-import { ConnectionState, SessionRouter } from './ConnectionState.js';
-import { PlayingState } from './CharacterStates.js';
+import { SessionRouter } from './ConnectionState.js';
+import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import { AuditTargetType } from '../db/AuditLogger.js';
 import { LivePlayer } from '../world/Entities.js';
 import { ScriptRecord } from '../world/World.js';
 
 const VALID_TRIGGERS = ['ON_ENTER', 'ON_SAY', 'ON_FIGHT_TICK', 'ON_DEATH', 'ON_USE'] as const;
 const VALID_TARGETS = ['ROOM', 'MOB', 'ITEM'] as const;
 
-export class ScriptEditState implements ConnectionState {
-  private editingCode = false;
-  private codeBuffer: string[] = [];
-
-  constructor(
-    private router: SessionRouter,
-    private player: LivePlayer,
-    private script: ScriptRecord
-  ) {}
-
-  public enter(session: ClientSession): void {
-    session.sendLine(`\r\n{Y=== OLC Script Editor [Script #${this.script.id}] ==={x`);
-    session.sendLine(`  Name:      ${this.script.name} | Active: ${this.script.isActive ? '{GYES{x' : '{RNO{x'}`);
-    session.sendLine(`  Trigger:   ${this.script.trigger} | Condition: ${this.script.condition ?? 'none'}`);
-    session.sendLine(`  Target:    ${this.script.targetType} #${this.script.targetTemplateId}`);
-    session.sendLine(`  {C--- JS Code (ctx API) ---{x`);
-    for (const line of this.script.code.split('\n')) {
-      session.sendLine(`    {W${line}{x`);
-    }
-    session.sendLine(`{CCommands: name <txt> | trigger <ON_ENTER|ON_SAY|ON_FIGHT_TICK|ON_DEATH|ON_USE> | target <ROOM|MOB|ITEM> <id>{x`);
-    session.sendLine(`{C         cond <keyword|none> | toggle | code (enter multi-line JS, end with @) | done{x`);
-    session.send('[sedit]> ');
+export class ScriptEditState extends MenuOlcState {
+  constructor(router: SessionRouter, player: LivePlayer, private script: ScriptRecord) {
+    super(router, player);
   }
 
-  public async handleInput(session: ClientSession, input: string): Promise<void> {
-    if (this.editingCode) {
-      if (input.trim() === '@') {
-        this.editingCode = false;
-        this.script.code = this.codeBuffer.join('\n');
-        this.codeBuffer = [];
-        await this.persistAndRefresh();
-        session.sendLine('{GSaved script code.{x');
-        this.enter(session);
-        return;
-      }
-      this.codeBuffer.push(input);
-      session.send('code> ');
-      return;
-    }
-
-    const [cmd, ...rest] = input.trim().split(/\s+/);
-    const arg = rest.join(' ');
-
-    if (!cmd || cmd === 'show') return this.enter(session);
-    if (cmd === 'done') return this.router.setState(session, new PlayingState(this.player));
-
-    if (cmd === 'code') {
-      this.editingCode = true;
-      this.codeBuffer = [];
-      session.sendLine('{YEnter JavaScript code using ctx.* helpers. Type @ on a new line to save:{x');
-      session.send('code> ');
-      return;
-    }
-
-    if (cmd === 'name' && arg) {
-      this.script.name = arg;
-    } else if (cmd === 'trigger' && arg) {
-      const upper = arg.toUpperCase() as (typeof VALID_TRIGGERS)[number];
-      if (!VALID_TRIGGERS.includes(upper)) {
-        session.sendLine(`{RValid triggers: ${VALID_TRIGGERS.join(', ')}{x`);
-        session.send('[sedit]> ');
-        return;
-      }
-      this.script.trigger = upper;
-    } else if (cmd === 'target' && rest.length >= 2) {
-      const tType = rest[0].toUpperCase() as (typeof VALID_TARGETS)[number];
-      const tId = Number.parseInt(rest[1], 10);
-      if (!VALID_TARGETS.includes(tType) || Number.isNaN(tId)) {
-        session.sendLine('{RUsage: target <ROOM|MOB|ITEM> <templateId>{x');
-        session.send('[sedit]> ');
-        return;
-      }
-      this.script.targetType = tType;
-      this.script.targetTemplateId = tId;
-    } else if (cmd === 'cond' && arg) {
-      this.script.condition = arg.toLowerCase() === 'none' ? null : arg;
-    } else if (cmd === 'toggle') {
-      this.script.isActive = !this.script.isActive;
-    } else {
-      session.sendLine('{RUnknown sedit command.{x');
-      session.send('[sedit]> ');
-      return;
-    }
-
-    await this.persistAndRefresh();
-    session.sendLine('{GSaved script.{x');
-    this.enter(session);
+  protected getTitle(): string {
+    return `OLC Script Editor [Script #${this.script.id}]`;
   }
 
-  private async persistAndRefresh(): Promise<void> {
+  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+    return {
+      targetType: 'SCRIPT',
+      targetId: this.script.id,
+      snapshot: structuredClone({ ...this.script }),
+    };
+  }
+
+  protected async saveToDatabase(): Promise<void> {
     await db.update(scripts).set(this.script).where(eq(scripts.id, this.script.id));
     const idx = this.router.world.activeScripts.findIndex((s) => s.id === this.script.id);
     if (this.script.isActive) {
@@ -108,5 +36,29 @@ export class ScriptEditState implements ConnectionState {
     } else if (idx >= 0) {
       this.router.world.activeScripts.splice(idx, 1);
     }
+  }
+
+  protected getEntries(): MenuEntry[] {
+    return [
+      { key: '1', label: 'Script Name', valuePreview: () => this.script.name, onSelect: () => this.promptValue(this.player.session, 'Script Name', (v) => { this.script.name = v; }) },
+      { key: '2', label: 'Active Status', valuePreview: () => (this.script.isActive ? '{GACTIVE{x' : '{RDISABLED{x'), onSelect: async () => { this.script.isActive = !this.script.isActive; await this.saveToDatabase(); this.enter(this.player.session); } },
+      { key: '3', label: 'Trigger Event', valuePreview: () => this.script.trigger, onSelect: () => this.promptValue(this.player.session, `Trigger (${VALID_TRIGGERS.join(' | ')})`, (v) => {
+        const up = v.toUpperCase() as (typeof VALID_TRIGGERS)[number];
+        if (VALID_TRIGGERS.includes(up)) this.script.trigger = up;
+      }) },
+      { key: '4', label: 'Target Entity', valuePreview: () => `${this.script.targetType} #${this.script.targetTemplateId}`, onSelect: () => this.promptValue(this.player.session, 'Enter "<ROOM|MOB|ITEM> <templateId>"', (v) => {
+        const [t, idStr] = v.split(/\s+/);
+        const up = t?.toUpperCase() as (typeof VALID_TARGETS)[number];
+        const id = Number.parseInt(idStr ?? '', 10);
+        if (VALID_TARGETS.includes(up) && !Number.isNaN(id)) {
+          this.script.targetType = up;
+          this.script.targetTemplateId = id;
+        }
+      }) },
+      { key: '5', label: 'Speech Condition', valuePreview: () => this.script.condition ?? 'None', onSelect: () => this.promptValue(this.player.session, 'Keyword for ON_SAY (or "none")', (v) => {
+        this.script.condition = v.toLowerCase() === 'none' ? null : v;
+      }) },
+      { key: '6', label: 'JavaScript Code', valuePreview: () => `${this.script.code.split('\n').length} line(s) — ctx.* API`, onSelect: () => this.editMultiline(this.player.session, 'Script JavaScript Code', this.script.code, (code) => { this.script.code = code; }) },
+    ];
   }
 }

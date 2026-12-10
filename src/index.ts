@@ -20,6 +20,8 @@ async function bootstrap() {
   const router = new SessionRouter(world, (player) => {
     engine.addPlayerToWorld(player);
   });
+  commands.setRouter(router);
+
   registerOlcCommands(commands, router);
   const handleNewSession = (session: ClientSession) => {
     router.setState(session, new LoginUsernameState(router));

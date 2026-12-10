@@ -5,7 +5,7 @@ import { ClientSession } from './ClientSession.js';
 export class WebSocketServer {
   private wss?: WSServer;
 
-  constructor(private onNewSession: (session: ClientSession) => void) {}
+  constructor(private onNewSession: (session: ClientSession) => void) { }
 
   public listen(port: number): void {
     this.wss = new WSServer({ port });
@@ -19,7 +19,11 @@ export class WebSocketServer {
           if (ws.readyState === WebSocket.OPEN) ws.close();
         },
       });
-
+      session.on('gmcpOut', (payload: { pkg: string; data: unknown }) => {
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(`\x00GMCP:${JSON.stringify(payload)}`);
+        }
+      });
       ws.on('message', (data) => {
         const text = data.toString('utf8');
         for (const rawLine of text.split(/\r\n|\r|\n/)) {

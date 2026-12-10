@@ -6,6 +6,7 @@ import { PlayerPersistence } from "../db/PlayerPersistence.js";
 import { RegenManager } from "./RegenManager.js";
 import { NpcAiManager } from "./NpcAiManager.js";
 import { ItemStats } from "../world/ItemStats.js";
+import { AtmosphereManager } from "./AtmosphereManager.js";
 
 export class GameEngine {
   private tickCount = 0;
@@ -47,13 +48,30 @@ export class GameEngine {
     if (player.session.isQuietMode) return;
     const effMaxHp = ItemStats.getEffectiveMaxHp(player);
     const effMaxMana = ItemStats.getEffectiveMaxMana(player);
+    const currentRoom = this.world.rooms.get(player.roomId);
+    const activeMob = player.targetId ? currentRoom?.mobs.get(player.targetId) : undefined;
+
     player.session.sendGmcp('Char.Vitals', {
+      name: player.name,
+      level: player.level,
+      characterClass: player.characterClass,
       hp: player.hp,
       maxHp: effMaxHp,
       mana: player.mana,
       maxMana: effMaxMana,
       moves: player.moves,
       maxMoves: player.maxMoves,
+      gold: player.gold,
+      exp: player.exp,
+      nextExp: player.level * 100,
+      target: activeMob
+        ? {
+          name: activeMob.shortDesc.replace(/\{[a-zA-Z]/g, ''),
+          level: activeMob.level,
+          hp: activeMob.hp,
+          maxHp: activeMob.maxHp,
+        }
+        : null,
     });
     player.session.send(`\r\n<{G${player.hp}/${effMaxHp}hp {C${player.mana}/${effMaxMana}m {Y${player.moves}/${player.maxMoves}mv{x> `);
   }
@@ -109,6 +127,9 @@ export class GameEngine {
     // Zone respawn check every 60 seconds (240 ticks @ 250ms)
     if (this.tickCount % 240 === 0) {
       this.world.resetWorld();
+    }
+    if (this.tickCount % 240 === 0) {
+      AtmosphereManager.advanceHour(this.world, (p) => this.sendPrompt(p));
     }
     // Autosave all connected players every 2 minutes (480 ticks @ 250ms)
     if (this.tickCount % 480 === 0) {

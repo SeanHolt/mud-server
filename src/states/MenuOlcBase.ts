@@ -111,7 +111,7 @@ export abstract class MenuOlcState implements ConnectionState {
 
     if (this.mode.kind === 'MULTILINE') {
       if (trimmed === '@') {
-        await this.mode.onSave(this.mode.lines.join(' ').trim());
+        await this.mode.onSave(this.mode.lines.join('\n').trim());
         await this.commitWithAudit();
         session.sendLine('{GSaved text.{x');
         this.enter(session);

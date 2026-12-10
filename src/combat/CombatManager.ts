@@ -1,6 +1,7 @@
 import { BestiaryTracker } from "../commands/BestiaryCommands.js";
 import { CommandRegistry } from "../commands/CommandRegistry.js";
 import { getPlayerPref } from "../commands/ConfigCommands.js";
+import { GroupManager } from "../commands/GroupCommands.js";
 import { QuestTracker } from "../commands/QuestCommands.js";
 import { ScriptRunner } from "../engine/ScriptRunner.js";
 import { LiveItem, LiveMob, LivePlayer } from "../world/Entities.js";
@@ -192,23 +193,55 @@ export class CombatManager {
     killer.session.sendLine(`{Y${mob.shortDesc} is DEAD! R.I.P.{x`);
     room.broadcast(`${mob.shortDesc} is DEAD! R.I.P.`, killer.characterId);
 
-    killer.exp += mob.expReward;
+    if (!GroupManager.distributeMobExp(killer, mob.expReward, room.id, world)) {
+      killer.exp += mob.expReward;
+      killer.session.sendLine(`{YYou gain ${mob.expReward} experience!{x`);
+    }
+
     killer.session.sendLine(`{YYou gain ${mob.expReward} experience!{x`);
     BestiaryTracker.recordKill(killer, mob);
 
     const corpseContents: LiveItem[] = [];
-    const zoneItems = Array.from(world.itemPrototypes.values());
-    if (zoneItems.length > 0 && Math.random() < 0.35) {
-      const proto = zoneItems[Math.floor(Math.random() * zoneItems.length)];
-      corpseContents.push({
-        templateId: proto.id,
-        keywords: proto.keywords,
-        shortDesc: proto.shortDesc,
-        longDesc: proto.longDesc,
-        itemType: proto.itemType,
-        wearSlot: proto.wearSlot,
-        properties: { ...proto.properties },
-      });
+    const lootRules = mob.aiFlags.filter((f) => f.startsWith('LOOT_'));
+
+    if (lootRules.length > 0) {
+      for (const rule of lootRules) {
+        const [, idStr, chanceStr] = rule.split('_');
+        const itemId = Number.parseInt(idStr ?? '', 10);
+        const chance = Number.parseInt(chanceStr ?? '0', 10);
+        const proto = world.itemPrototypes.get(itemId);
+        if (!proto) continue;
+
+        if (Math.random() * 100 < chance) {
+          corpseContents.push({
+            templateId: proto.id,
+            keywords: proto.keywords,
+            shortDesc: proto.shortDesc,
+            longDesc: proto.longDesc,
+            itemType: proto.itemType,
+            wearSlot: proto.wearSlot,
+            properties: { ...proto.properties },
+          });
+        }
+      }
+    } else {
+      // Fallback for mobs without custom loot tables: 25% chance to drop a non-key item from the same zone
+      const roomZoneId = room.zoneId;
+      const zoneItems = Array.from(world.itemPrototypes.values()).filter(
+        (it) => it.zoneId === roomZoneId && it.itemType !== 'KEY'
+      );
+      if (zoneItems.length > 0 && Math.random() < 0.25) {
+        const proto = zoneItems[Math.floor(Math.random() * zoneItems.length)];
+        corpseContents.push({
+          templateId: proto.id,
+          keywords: proto.keywords,
+          shortDesc: proto.shortDesc,
+          longDesc: proto.longDesc,
+          itemType: proto.itemType,
+          wearSlot: proto.wearSlot,
+          properties: { ...proto.properties },
+        });
+      }
     }
 
     room.items.push({
@@ -252,16 +285,21 @@ export class CombatManager {
 
     QuestTracker.onMobKilled(killer, mob.templateId, world);
 
-    const nextLevelExp = killer.level * 100;
-    if (killer.level < MAX_PLAYER_LEVEL && killer.exp >= nextLevelExp) {
-      killer.level += 1;
-      killer.maxHp += 15;
-      killer.hp = killer.maxHp;
-      killer.maxMana += 10;
-      killer.mana = killer.maxMana;
-      killer.session.sendLine(
-        `{G*** YOU HAVE REACHED LEVEL ${killer.level}! ***{x`,
-      );
+    const partyInRoom = GroupManager.getPartyMembers(killer.characterId, world).filter(
+      (m) => m.roomId === room.id
+    );
+    const recipients = partyInRoom.length > 0 ? partyInRoom : [killer];
+
+    for (const member of recipients) {
+      const nextLevelExp = member.level * 100;
+      if (member.level < MAX_PLAYER_LEVEL && member.exp >= nextLevelExp) {
+        member.level += 1;
+        member.maxHp += 15;
+        member.hp = member.maxHp;
+        member.maxMana += 10;
+        member.mana = member.maxMana;
+        member.session.sendLine(`{G*** YOU HAVE REACHED LEVEL ${member.level}! ***{x`);
+      }
     }
   }
 

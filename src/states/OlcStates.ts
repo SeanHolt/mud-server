@@ -7,7 +7,7 @@ import { LivePlayer } from '../world/Entities.js';
 import { Room } from '../world/Room.js';
 import { AuditTargetType } from '../db/AuditLogger.js';
 
-const ROOM_FLAG_OPTIONS = ['SAFE', 'NO_MOB', 'INN', 'BANK', 'FORGE', 'ALCHEMY', 'FOR_SALE'];
+const ROOM_FLAG_OPTIONS = ['SAFE', 'NO_MOB', 'DARK', 'INDOORS', 'INN', 'BANK', 'MARKET', 'FORGE', 'ALCHEMY', 'FOR_SALE'];
 
 export class RoomEditState extends MenuOlcState {
   constructor(router: SessionRouter, player: LivePlayer, private room: Room) {

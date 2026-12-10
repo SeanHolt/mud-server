@@ -4,6 +4,8 @@ import { characters, notes, playerMail } from '../db/schema.js';
 import { CommandRegistry } from './CommandRegistry.js';
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
+import { SessionRouter } from '../states/ConnectionState.js';
+import { NoteComposeState } from '../states/NoteComposeState.js';
 
 function getRoomBoard(player: LivePlayer, world: World): string | null {
   const room = world.rooms.get(player.roomId);
@@ -26,7 +28,7 @@ export async function notifyUnreadMail(player: LivePlayer): Promise<void> {
   }
 }
 
-export function registerBoardMailCommands(registry: CommandRegistry): void {
+export function registerBoardMailCommands(registry: CommandRegistry, router: SessionRouter): void {
   registry.register('note', async (player, args, world) => {
     const board = getRoomBoard(player, world);
     if (!board) {
@@ -76,11 +78,22 @@ export function registerBoardMailCommands(registry: CommandRegistry): void {
     }
 
     if (action === 'write' || action === 'post') {
-      const sep = restText.indexOf('|');
-      if (sep === -1) {
-        player.session.sendLine('Usage: note write <subject> | <message body>');
+      if (!restText) {
+        player.session.sendLine('Usage: note write <subject>  (or: note write <subject> | <message>)');
         return;
       }
+
+      const sep = restText.indexOf('|');
+      if (sep === -1) {
+        const subject = restText.trim().slice(0, 100);
+        router.setState(player.session, new NoteComposeState(router, player, {
+          kind: 'NOTE',
+          boardName: board,
+          subject,
+        }));
+        return;
+      }
+
       const subject = restText.slice(0, sep).trim().slice(0, 100);
       const body = restText.slice(sep + 1).trim();
       if (!subject || !body) {
@@ -177,25 +190,38 @@ export function registerBoardMailCommands(registry: CommandRegistry): void {
 
     if (action === 'send') {
       const spaceIdx = restText.indexOf(' ');
-      const sepIdx = restText.indexOf('|');
-      if (spaceIdx === -1 || sepIdx === -1 || sepIdx < spaceIdx) {
-        player.session.sendLine('Usage: mail send <characterName> <subject> | <message>');
+      if (spaceIdx === -1) {
+        player.session.sendLine('Usage: mail send <characterName> <subject>');
         return;
       }
 
       const recipientName = restText.slice(0, spaceIdx).trim();
-      const subject = restText.slice(spaceIdx + 1, sepIdx).trim().slice(0, 100);
-      const body = restText.slice(sepIdx + 1).trim();
+      const afterName = restText.slice(spaceIdx + 1).trim();
+      const formattedName = recipientName.charAt(0).toUpperCase() + recipientName.slice(1).toLowerCase();
+      const [recipientRow] = await db.select().from(characters).where(eq(characters.name, formattedName));
 
-      if (!recipientName || !subject || !body) {
-        player.session.sendLine('Recipient, subject, and message body are all required.');
+      if (!recipientRow) {
+        player.session.sendLine(`No character named '${formattedName}' exists in the realm.`);
         return;
       }
 
-      const formattedName = recipientName.charAt(0).toUpperCase() + recipientName.slice(1).toLowerCase();
-      const [recipientRow] = await db.select().from(characters).where(eq(characters.name, formattedName));
-      if (!recipientRow) {
-        player.session.sendLine(`No character named '${formattedName}' exists in the realm.`);
+      const sepIdx = afterName.indexOf('|');
+      if (sepIdx === -1) {
+        const subject = afterName.slice(0, 100);
+        if (!subject) return player.session.sendLine('Please provide a subject.');
+        router.setState(player.session, new NoteComposeState(router, player, {
+          kind: 'MAIL',
+          recipientCharacterId: recipientRow.id,
+          recipientName: formattedName,
+          subject,
+        }));
+        return;
+      }
+
+      const subject = afterName.slice(0, sepIdx).trim().slice(0, 100);
+      const body = afterName.slice(sepIdx + 1).trim();
+      if (!subject || !body) {
+        player.session.sendLine('Recipient, subject, and message body are all required.');
         return;
       }
 
@@ -210,7 +236,9 @@ export function registerBoardMailCommands(registry: CommandRegistry): void {
 
       const onlineTarget = world.players.get(recipientRow.id);
       if (onlineTarget) {
-        onlineTarget.session.sendLine(`\r\n{Y[Mail] A courier delivers a new letter from ${player.name}! Type 'mail list' at an Inn or Town Square.{x`);
+        onlineTarget.session.sendLine(
+          `\r\n{Y[Mail] A courier delivers a new letter from ${player.name}! Type 'mail list' at an Inn or Town Square.{x`
+        );
       }
       return;
     }

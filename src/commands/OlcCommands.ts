@@ -20,6 +20,7 @@ import { QuestEditState } from "../states/QuestEditState.js";
 import { CraftEditState } from "../states/CraftEditState.js";
 import { ScriptEditState } from "../states/ScriptEditState.js";
 import { AuditLogger } from "../db/AuditLogger.js";
+import { Room } from "../world/Room.js";
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === "BUILDER" || player.role === "ADMIN") return true;
@@ -31,6 +32,69 @@ export function registerOlcCommands(
   registry: CommandRegistry,
   router: SessionRouter,
 ): void {
+  registry.register('rclone', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const srcId = Number.parseInt(args, 10) || player.roomId;
+    const src = world.rooms.get(srcId);
+    if (!src) return player.session.sendLine('Usage: rclone [sourceRoomId]');
+
+    const [created] = await db.insert(roomTemplates).values({
+      zoneId: src.zoneId,
+      title: src.title,
+      description: src.description,
+      exits: {},
+      flags: [...src.flags],
+    }).returning();
+
+    const clonedRoom = new Room(created);
+    world.rooms.set(clonedRoom.id, clonedRoom);
+    player.session.sendLine(`{GCloned Room #${srcId} -> new Room #${clonedRoom.id}.${'{x'}`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('mclone', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const srcId = Number.parseInt(args, 10);
+    const src = world.mobPrototypes.get(srcId);
+    if (Number.isNaN(srcId) || !src) return player.session.sendLine('Usage: mclone <sourceMobId>');
+
+    const [created] = await db.insert(mobTemplates).values({
+      zoneId: src.zoneId,
+      keywords: src.keywords,
+      shortDesc: src.shortDesc,
+      longDesc: src.longDesc,
+      level: src.level,
+      maxHp: src.maxHp,
+      damageDice: src.damageDice,
+      expReward: src.expReward,
+      goldReward: src.goldReward,
+      aiFlags: [...src.aiFlags],
+      spawnRoomId: player.roomId,
+    }).returning();
+
+    world.mobPrototypes.set(created.id, created);
+    player.session.sendLine(`{GCloned Mob #${srcId} -> new Mob #${created.id} (spawn set to Room #${player.roomId}).{x`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('oclone', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const srcId = Number.parseInt(args, 10);
+    const src = world.itemPrototypes.get(srcId);
+    if (Number.isNaN(srcId) || !src) return player.session.sendLine('Usage: oclone <sourceItemId>');
+
+    const [created] = await db.insert(itemTemplates).values({
+      zoneId: src.zoneId,
+      keywords: src.keywords,
+      shortDesc: src.shortDesc,
+      longDesc: src.longDesc,
+      itemType: src.itemType,
+      wearSlot: src.wearSlot,
+      properties: structuredClone(src.properties),
+    }).returning();
+
+    world.itemPrototypes.set(created.id, created);
+    player.session.sendLine(`{GCloned Item #${srcId} -> new Item #${created.id}.${'{x'}`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
   registry.register("redit", (player, _args, world) => {
     if (!isBuilder(player)) return;
     const room = world.rooms.get(player.roomId);

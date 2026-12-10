@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TypeScript MUD - Web Terminal</title>
+  <title>Realm of TypeScript - Graphical Web Client</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -16,71 +16,129 @@
     }
     #status-badge { padding: 2px 8px; border-radius: 4px; background: #3b1d1d; color: #ff7b72; }
     #status-badge.connected { background: #163322; color: #56d364; }
+    #workspace { flex: 1; display: flex; overflow: hidden; }
+    #main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     #terminal {
       flex: 1; padding: 14px 18px; overflow-y: auto; white-space: pre-wrap;
       word-break: break-word; font-size: 15px; line-height: 1.45;
     }
-    #hud {
-      background: #141923; border-top: 1px solid #263042; padding: 8px 16px;
-      display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+    #side-hud {
+      width: 310px; background: #10151f; border-left: 1px solid #263042;
+      display: flex; flex-direction: column; overflow-y: auto; padding: 12px; gap: 12px;
+      font-family: system-ui, -apple-system, sans-serif;
     }
-    .vital { flex: 1; min-width: 140px; }
+    .hud-card { background: #161c28; border: 1px solid #263042; border-radius: 6px; padding: 10px; }
+    .hud-title { font-size: 11px; text-transform: uppercase; color: #8b949e; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    #minimap-svg { width: 100%; height: 185px; background: #0b0e14; border-radius: 4px; border: 1px solid #1f2633; display: block; }
+    .entity-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid #1f2633; font-size: 12px; gap: 6px; }
+    .entity-row:last-child { border-bottom: none; }
+    .entity-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mini-btn { padding: 2px 6px; font-size: 11px; border-radius: 3px; background: #21262d; color: #c9d1d9; border: 1px solid #30363d; cursor: pointer; }
+    .mini-btn:hover { background: #30363d; }
+    .mini-btn.atk { border-color: #da3633; color: #ff7b72; }
+    #target-card { display: none; border-color: #da3633; background: #221318; }
+    #hud-bottom {
+      background: #141923; border-top: 1px solid #263042; padding: 8px 16px;
+      display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+    }
+    .vital { flex: 1; min-width: 120px; }
     .vital-label { font-size: 12px; margin-bottom: 3px; display: flex; justify-content: space-between; }
     .bar-bg { background: #1f2633; height: 10px; border-radius: 4px; overflow: hidden; }
     .bar-fill { height: 100%; width: 100%; transition: width 0.2s ease; }
     #hp-fill { background: #3fb950; }
     #mana-fill { background: #58a6ff; }
     #mv-fill { background: #d29922; }
-    #input-row {
-      display: flex; background: #0d1117; border-top: 1px solid #263042; padding: 8px 12px; gap: 8px;
-    }
+    #target-fill { background: #f85149; }
+    #hotbar { display: flex; gap: 6px; flex-wrap: wrap; background: #0f131c; border-top: 1px solid #263042; padding: 6px 12px; }
+    #input-row { display: flex; background: #0d1117; border-top: 1px solid #263042; padding: 8px 12px; gap: 8px; }
     #cmd-input {
       flex: 1; background: #161b22; border: 1px solid #30363d; color: #f0f6fc;
-      padding: 8px 12px; font-family: inherit; font-size: 15px; border-radius: 4px; outline: none;
+      padding: 8px 12px; font-family: 'Consolas', monospace; font-size: 15px; border-radius: 4px; outline: none;
     }
     #cmd-input:focus { border-color: #58a6ff; }
-    button {
-      background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 6px 12px;
-      font-family: inherit; cursor: pointer; border-radius: 4px;
-    }
+    button { background: #21262d; color: #c9d1d9; border: 1px solid #30363d; padding: 5px 10px; font-family: inherit; cursor: pointer; border-radius: 4px; font-size: 12px; }
     button:hover { background: #30363d; }
+    @media (max-width: 820px) { #side-hud { display: none; } }
   </style>
 </head>
 <body>
   <header>
-    <div><strong>REALM OF TYPESCRIPT</strong> &mdash; Web Terminal</div>
+    <div><strong>REALM OF TYPESCRIPT</strong> <span id="char-banner" style="color:#8b949e;margin-left:10px;"></span></div>
     <div>
       <span id="status-badge">Disconnected</span>
       <button id="reconnect-btn" style="margin-left:8px;">Reconnect</button>
     </div>
   </header>
-  <div id="terminal"></div>
-  <div id="hud">
-    <div class="vital">
-      <div class="vital-label"><span>HP</span><span id="hp-text">--/--</span></div>
-      <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
+
+  <div id="workspace">
+    <div id="main-col">
+      <div id="terminal"></div>
+      <div id="hotbar">
+        <button onclick="sendQuick('look')">Look</button>
+        <button onclick="sendQuick('score')">Score</button>
+        <button onclick="sendQuick('inventory')">Inv</button>
+        <button onclick="sendQuick('equipment')">Equip</button>
+        <button onclick="sendQuick('skills')">Skills</button>
+        <button onclick="sendQuick('quests')">Quests</button>
+        <button onclick="sendQuick('bestiary')">Bestiary</button>
+        <button onclick="sendQuick('rest')">Rest</button>
+        <button onclick="sendQuick('stand')">Stand</button>
+        <button onclick="sendQuick('flee')" style="color:#ff7b72;">Flee</button>
+        <button onclick="sendQuick('recall')" style="color:#79c0ff;">Recall</button>
+      </div>
+      <div id="hud-bottom">
+        <div class="vital">
+          <div class="vital-label"><span>HP</span><span id="hp-text">--/--</span></div>
+          <div class="bar-bg"><div id="hp-fill" class="bar-fill"></div></div>
+        </div>
+        <div class="vital">
+          <div class="vital-label"><span>MANA</span><span id="mana-text">--/--</span></div>
+          <div class="bar-bg"><div id="mana-fill" class="bar-fill"></div></div>
+        </div>
+        <div class="vital">
+          <div class="vital-label"><span>MOVES</span><span id="mv-text">--/--</span></div>
+          <div class="bar-bg"><div id="mv-fill" class="bar-fill"></div></div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button onclick="sendQuick('north')">N</button>
+          <button onclick="sendQuick('south')">S</button>
+          <button onclick="sendQuick('east')">E</button>
+          <button onclick="sendQuick('west')">W</button>
+          <button onclick="sendQuick('up')">U</button>
+          <button onclick="sendQuick('down')">D</button>
+        </div>
+      </div>
+      <form id="input-row">
+        <input id="cmd-input" type="text" placeholder="Enter command..." autocomplete="off" autofocus />
+        <button type="submit">Send</button>
+      </form>
     </div>
-    <div class="vital">
-      <div class="vital-label"><span>MANA</span><span id="mana-text">--/--</span></div>
-      <div class="bar-bg"><div id="mana-fill" class="bar-fill"></div></div>
-    </div>
-    <div class="vital">
-      <div class="vital-label"><span>MOVES</span><span id="mv-text">--/--</span></div>
-      <div class="bar-bg"><div id="mv-fill" class="bar-fill"></div></div>
-    </div>
-    <div>
-      <button onclick="sendQuick('look')">Look</button>
-      <button onclick="sendQuick('map')">Map</button>
-      <button onclick="sendQuick('north')">N</button>
-      <button onclick="sendQuick('south')">S</button>
-      <button onclick="sendQuick('east')">E</button>
-      <button onclick="sendQuick('west')">W</button>
-    </div>
+
+    <aside id="side-hud">
+      <div class="hud-card">
+        <div class="hud-title"><span id="zone-label">Zone Map</span><span id="room-id-label">#--</span></div>
+        <svg id="minimap-svg" viewBox="-140 -105 280 210"></svg>
+        <div id="room-name-label" style="font-size:12px;font-weight:600;color:#f0f6fc;margin-top:6px;">--</div>
+      </div>
+
+      <div class="hud-card" id="target-card">
+        <div class="hud-title" style="color:#ff7b72;"><span>Combat Target</span><span id="target-lvl"></span></div>
+        <div id="target-name" style="font-size:13px;font-weight:600;color:#f0f6fc;margin-bottom:5px;">--</div>
+        <div class="vital-label"><span style="font-size:11px;">Enemy HP</span><span id="target-hp-text" style="font-size:11px;">--/--</span></div>
+        <div class="bar-bg"><div id="target-fill" class="bar-fill"></div></div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Creatures &amp; NPCs</span></div>
+        <div id="room-mobs"><span style="font-size:12px;color:#8b949e;">None</span></div>
+      </div>
+
+      <div class="hud-card">
+        <div class="hud-title"><span>Items &amp; Adventurers</span></div>
+        <div id="room-items"><span style="font-size:12px;color:#8b949e;">None</span></div>
+      </div>
+    </aside>
   </div>
-  <form id="input-row">
-    <input id="cmd-input" type="text" placeholder="Enter command..." autocomplete="off" autofocus />
-    <button type="submit">Send</button>
-  </form>
   <script src="/config.js"></script>
   <script>
     const terminal = document.getElementById('terminal');
@@ -98,20 +156,16 @@
     };
 
     function escapeHtml(str) {
-      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     function ansiToHtml(raw) {
       const parts = raw.split(/(\x1b\[[0-9;]*m)/g);
       let html = '';
       let openSpan = false;
-
       for (const part of parts) {
         const match = /^\x1b\[([0-9;]*)m$/.exec(part);
-        if (!match) {
-          html += escapeHtml(part);
-          continue;
-        }
+        if (!match) { html += escapeHtml(part); continue; }
         const codes = match[1].split(';').map(Number);
         if (codes.includes(0) || match[1] === '') {
           if (openSpan) { html += '</span>'; openSpan = false; }
@@ -130,21 +184,111 @@
       return html;
     }
 
-    function updateVitalsFromPrompt(plainText) {
-      const m = /<(\d+)\/(\d+)hp\s+(\d+)\/(\d+)m\s+(\d+)\/(\d+)mv>/.exec(plainText);
-      if (!m) return;
-      const [, hp, maxHp, mana, maxMana, mv, maxMv] = m.map(Number);
-      document.getElementById('hp-text').textContent = `${hp}/${maxHp}`;
-      document.getElementById('mana-text').textContent = `${mana}/${maxMana}`;
-      document.getElementById('mv-text').textContent = `${mv}/${maxMv}`;
-      document.getElementById('hp-fill').style.width = `${Math.min(100, (hp / Math.max(1, maxHp)) * 100)}%`;
-      document.getElementById('mana-fill').style.width = `${Math.min(100, (mana / Math.max(1, maxMana)) * 100)}%`;
-      document.getElementById('mv-fill').style.width = `${Math.min(100, (mv / Math.max(1, maxMv)) * 100)}%`;
+    function renderMinimap(info) {
+      const svg = document.getElementById('minimap-svg');
+      const nodes = info.minimap || [];
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const step = 48;
+      let markup = '';
+
+      for (const n of nodes) {
+        const x1 = n.x * step, y1 = n.y * step;
+        for (const [dir, ex] of Object.entries(n.exits || {})) {
+          const target = byId.get(ex.targetId);
+          if (!target) continue;
+          const x2 = target.x * step, y2 = target.y * step;
+          const stroke = ex.closed ? '#f85149' : '#388bfd';
+          markup += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="2" />`;
+        }
+      }
+
+      for (const n of nodes) {
+        const cx = n.x * step, cy = n.y * step;
+        const isHere = n.id === info.id;
+        let fill = '#1f2633', stroke = '#484f58';
+        if (isHere) { fill = '#d29922'; stroke = '#f0f6fc'; }
+        else if (n.flags.includes('SAFE')) { fill = '#163322'; stroke = '#3fb950'; }
+        else if (n.flags.includes('INN') || n.flags.includes('BANK')) { fill = '#132f4c'; stroke = '#58a6ff'; }
+        else if (n.flags.includes('FORGE') || n.flags.includes('ALCHEMY')) { fill = '#3b1d1d'; stroke = '#ff7b72'; }
+
+        markup += `<rect x="${cx - 12}" y="${cy - 10}" width="24" height="20" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${isHere ? 2.5 : 1.5}" />`;
+        if (isHere) {
+          markup += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#ffffff" />`;
+        }
+      }
+      svg.innerHTML = markup;
+    }
+
+    function handleGmcpPacket(pkg, data) {
+      if (pkg === 'Char.Vitals' && data) {
+        document.getElementById('hp-text').textContent = `${data.hp}/${data.maxHp}`;
+        document.getElementById('mana-text').textContent = `${data.mana}/${data.maxMana}`;
+        document.getElementById('mv-text').textContent = `${data.moves}/${data.maxMoves}`;
+        document.getElementById('hp-fill').style.width = `${Math.min(100, (data.hp / Math.max(1, data.maxHp)) * 100)}%`;
+        document.getElementById('mana-fill').style.width = `${Math.min(100, (data.mana / Math.max(1, data.maxMana)) * 100)}%`;
+        document.getElementById('mv-fill').style.width = `${Math.min(100, (data.moves / Math.max(1, data.maxMoves)) * 100)}%`;
+
+        if (data.name) {
+          document.getElementById('char-banner').textContent = `${data.name} • Lvl ${data.level} ${data.characterClass} • ${data.gold}g`;
+        }
+
+        const tCard = document.getElementById('target-card');
+        if (data.target) {
+          tCard.style.display = 'block';
+          document.getElementById('target-name').textContent = data.target.name;
+          document.getElementById('target-lvl').textContent = `Lvl ${data.target.level}`;
+          document.getElementById('target-hp-text').textContent = `${Math.max(0, data.target.hp)}/${data.target.maxHp}`;
+          document.getElementById('target-fill').style.width = `${Math.max(0, Math.min(100, (data.target.hp / Math.max(1, data.target.maxHp)) * 100))}%`;
+        } else {
+          tCard.style.display = 'none';
+        }
+      }
+
+      if (pkg === 'Room.Info' && data) {
+        document.getElementById('zone-label').textContent = data.zoneName || 'Zone Map';
+        document.getElementById('room-id-label').textContent = `#${data.id}`;
+        document.getElementById('room-name-label').textContent = data.title;
+        renderMinimap(data);
+
+        const mobBox = document.getElementById('room-mobs');
+        mobBox.innerHTML = !(data.mobs && data.mobs.length)
+          ? '<span style="font-size:12px;color:#8b949e;">None</span>'
+          : data.mobs.map((m) => `
+            
+              ${escapeHtml(m.name)} <span style="color:#8b949e;">(L${m.level})</span></span>
+              <span style="display:flex;gap:3px;flex-shrink:0;">
+                ${m.isShop ? `<button class="mini-btn" onclick="sendQuick('list')">Shop</button>` : ''}
+                <button class="mini-btn" onclick="sendQuick('talk ${escapeHtml(m.keyword)}')">Talk</button>
+                <button class="mini-btn atk" onclick="sendQuick('kill ${escapeHtml(m.keyword)}')">Kill</button>
+              </span>
+            </div>
+          `).join('');
+
+        const itemBox = document.getElementById('room-items');
+        const itemRows = (data.items || []).map((i) => `
+          
+            ${escapeHtml(i.name)}</span>
+            <span style="display:flex;gap:3px;flex-shrink:0;">
+              ${i.isCorpse
+                ? `<button class="mini-btn" onclick="sendQuick('loot')">Loot</button>`
+                : `<button class="mini-btn" onclick="sendQuick('get ${escapeHtml(i.keyword)}')">Get</button>`}
+              <button class="mini-btn" onclick="sendQuick('examine ${escapeHtml(i.keyword)}')">Exam</button>
+            </span>
+          </div>
+        `).join('');
+
+        const playerRows = (data.players || []).map((p) => `
+          
+            ${escapeHtml(p.name)} (L${p.level})</span>
+            <button class="mini-btn" onclick="sendQuick('look ${escapeHtml(p.name)}')">Look</button>
+          </div>
+        `).join('');
+
+        itemBox.innerHTML = (itemRows + playerRows) || '<span style="font-size:12px;color:#8b949e;">None</span>';
+      }
     }
 
     function appendOutput(text) {
-      const plain = text.replace(/\x1b\[[0-9;]*m/g, '');
-      updateVitalsFromPrompt(plain);
       const span = document.createElement('span');
       span.innerHTML = ansiToHtml(text);
       terminal.appendChild(span);
@@ -169,8 +313,21 @@
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       ws = new WebSocket(`${proto}://${location.hostname || 'localhost'}:${port}`);
       ws.onopen = () => { badge.textContent = 'Connected'; badge.classList.add('connected'); };
-      ws.onmessage = (e) => appendOutput(e.data);
-      ws.onclose = () => { badge.textContent = 'Disconnected'; badge.classList.remove('connected'); appendOutput('\r\n\x1b[1;31m[Connection closed]\x1b[0m\r\n'); };
+      ws.onmessage = (e) => {
+        if (typeof e.data === 'string' && e.data.startsWith('\x00GMCP:')) {
+          try {
+            const parsed = JSON.parse(e.data.slice(6));
+            handleGmcpPacket(parsed.pkg, parsed.data);
+          } catch {}
+          return;
+        }
+        appendOutput(e.data);
+      };
+      ws.onclose = () => {
+        badge.textContent = 'Disconnected';
+        badge.classList.remove('connected');
+        appendOutput('\r\n\x1b[1;31m[Connection closed]\x1b[0m\r\n');
+      };
     }
 
     document.getElementById('input-row').addEventListener('submit', (e) => {

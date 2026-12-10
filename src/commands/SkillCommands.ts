@@ -5,6 +5,7 @@ import { LiveMob, LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { BestiaryTracker } from "./BestiaryCommands.js";
 import { getRetainedSkills } from "./RemortCommands.js";
+import { GroupManager } from "./GroupCommands.js";
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -77,17 +78,33 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     const room = world.rooms.get(player.roomId);
     if (!room) return;
 
-    if (ability.targetType === "SELF_OR_ALLY") {
-      const ally = targetArg
-        ? Array.from(room.players.values()).find((p) =>
-          p.name.toLowerCase().startsWith(targetArg.toLowerCase()),
-        )
-        : player;
-      if (!ally) return player.session.sendLine("They aren't here.");
+    if (ability.targetType === 'SELF_OR_ALLY') {
+      let targetPlayer: LivePlayer | undefined = player;
+
+      if (targetArg) {
+        const kw = targetArg.toLowerCase();
+        targetPlayer = Array.from(room.players.values()).find((p) =>
+          p.name.toLowerCase().startsWith(kw)
+        );
+        if (!targetPlayer) {
+          player.session.sendLine("They aren't here.");
+          return;
+        }
+      } else if (player.targetId) {
+        // With no target specified during combat, auto-target the lowest-HP party member in the room
+        const partyHere = GroupManager.getPartyMembers(player.characterId, world).filter(
+          (m) => m.roomId === room.id
+        );
+        if (partyHere.length > 1) {
+          targetPlayer = partyHere.reduce((lowest, m) =>
+            m.hp / m.maxHp < lowest.hp / lowest.maxHp ? m : lowest
+          );
+        }
+      }
 
       player.mana -= ability.manaCost;
       player.waitTicks = ability.waitTicks;
-      ability.execute(player, ally, room);
+      ability.execute(player, targetPlayer, room);
       return;
     }
 

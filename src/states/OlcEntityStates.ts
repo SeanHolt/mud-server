@@ -60,14 +60,17 @@ export class MobEditState extends MenuOlcState {
         })
       },
       {
-        key: '8', label: 'AI & Element Flags', valuePreview: () => `[${this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_')).join(', ')}]`, onSelect: () => this.editFlags(
+        key: '8',
+        label: 'AI & Element Flags',
+        valuePreview: () => `[${this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_') && !f.startsWith('LOOT_')).join(', ')}]`,
+        onSelect: () => this.editFlags(
           this.player.session,
           'Mob AI & Elemental Flags',
           MOB_BEHAVIOR_OPTIONS,
           () => this.mob.aiFlags,
           (next) => {
-            const shops = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_'));
-            this.mob.aiFlags = [...next, ...shops];
+            const preserved = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_') || f.startsWith('LOOT_'));
+            this.mob.aiFlags = [...next, ...preserved];
           }
         )
       },
@@ -84,6 +87,37 @@ export class MobEditState extends MenuOlcState {
             this.mob.aiFlags.push('SHOPKEEPER');
           }
         })
+      },
+      {
+        key: '10',
+        label: 'Loot Drop Table',
+        valuePreview: () =>
+          this.mob.aiFlags
+            .filter((f) => f.startsWith('LOOT_'))
+            .map((f) => {
+              const [, itemId, chance] = f.split('_');
+              return `#${itemId} (${chance}%)`;
+            })
+            .join(', ') || 'Default Zone Random',
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<itemId> <chance 1-100 | 0 to remove>" (e.g. 15 25)',
+            (v) => {
+              const [idStr, chanceStr] = v.split(/\s+/);
+              const itemId = Number.parseInt(idStr ?? '', 10);
+              const chance = Number.parseInt(chanceStr ?? '', 10);
+              if (Number.isNaN(itemId) || Number.isNaN(chance)) return;
+
+              // Remove any existing drop rule for this itemId
+              this.mob.aiFlags = this.mob.aiFlags.filter((f) => !f.startsWith(`LOOT_${itemId}_`));
+
+              if (chance > 0) {
+                const clamped = Math.min(100, Math.max(1, chance));
+                this.mob.aiFlags.push(`LOOT_${itemId}_${clamped}`);
+              }
+            }
+          ),
       },
     ];
   }

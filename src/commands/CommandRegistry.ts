@@ -23,6 +23,10 @@ import { registerMarketCommands } from "./MarketCommands.js";
 import { getRemortCount, registerRemortCommands } from "./RemortCommands.js";
 import { registerBoardMailCommands } from "./BoardMailCommands.js";
 import { AuditLogger } from "../db/AuditLogger.js";
+import { SessionRouter } from "../states/ConnectionState.js";
+import { Room } from "../world/Room.js";
+import { AtmosphereManager } from "../engine/AtmosphereManager.js";
+import { GroupManager, registerGroupCommands } from "./GroupCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -51,13 +55,52 @@ export class CommandRegistry {
     registerHousingCommands(this);
     registerMapCommands(this);
     registerSocialCommands(this);
-    registerBoardMailCommands(this);
     registerBestiaryCommands(this);
     registerConfigCommands(this);
     registerMarketCommands(this);
     registerRemortCommands(this);
+    registerGroupCommands(this);
+  }
+  private buildMinimapSnapshot(startRoom: Room, world: World) {
+    const offsets: Record<string, { dx: number; dy: number }> = {
+      north: { dx: 0, dy: -1 },
+      south: { dx: 0, dy: 1 },
+      east: { dx: 1, dy: 0 },
+      west: { dx: -1, dy: 0 },
+    };
+    const nodes: Array<{ id: number; x: number; y: number; title: string; flags: string[]; exits: Record<string, { targetId: number; closed: boolean }> }> = [];
+    const visited = new Set<number>([startRoom.id]);
+    const queue: Array<{ room: Room; x: number; y: number; depth: number }> = [{ room: startRoom, x: 0, y: 0, depth: 0 }];
+
+    while (queue.length > 0) {
+      const { room, x, y, depth } = queue.shift()!;
+      const exitMap: Record<string, { targetId: number; closed: boolean }> = {};
+
+      for (const [dir, ex] of Object.entries(room.exits)) {
+        exitMap[dir] = { targetId: ex.targetRoomId, closed: Boolean(ex.doorFlags?.includes('CLOSED')) };
+        const step = offsets[dir];
+        const target = world.rooms.get(ex.targetRoomId);
+        if (step && target && target.zoneId === startRoom.zoneId && depth < 2 && !visited.has(target.id)) {
+          visited.add(target.id);
+          queue.push({ room: target, x: x + step.dx, y: y + step.dy, depth: depth + 1 });
+        }
+      }
+
+      nodes.push({
+        id: room.id,
+        x,
+        y,
+        title: room.title.replace(/\{[a-zA-Z]/g, ''),
+        flags: room.flags,
+        exits: exitMap,
+      });
+    }
+    return nodes;
   }
 
+  public setRouter(router: SessionRouter): void {
+    registerBoardMailCommands(this, router);
+  }
   public register(
     name: string,
     handler: CommandHandler,
@@ -117,6 +160,24 @@ export class CommandRegistry {
   }
 
   private registerDefaults(): void {
+    this.register('time', (player) => {
+      const h = AtmosphereManager.hour;
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const displayHour = h % 12 === 0 ? 12 : h % 12;
+      player.session.sendLine(
+        `{YIt is ${displayHour}:00 ${ampm} (${AtmosphereManager.getTimePeriod()}).{x`
+      );
+    }, ['clock'], { category: 'General' });
+
+    this.register('weather', (player, _args, world) => {
+      const room = world.rooms.get(player.roomId);
+      if (room?.flags.includes('INDOORS')) {
+        player.session.sendLine("You can't see the sky from indoors.");
+        return;
+      }
+      player.session.sendLine(`{C${AtmosphereManager.getWeatherDescription()}{x`);
+    }, ['sky'], { category: 'General' });
+
     this.register('missed', (player) => {
       const messages = player.session.readAndClearMissed();
       if (messages.length === 0) {
@@ -511,6 +572,7 @@ export class CommandRegistry {
       player.session.sendLine(
         "{YGoodbye, adventurer. Your progress has been saved.{x",
       );
+      GroupManager.removePlayer(player, world);
       player.session.disconnect();
     });
     this.register("rest", (player, _args, world) => {
@@ -548,7 +610,14 @@ export class CommandRegistry {
       player.session.sendLine('{RYou are floating in an empty void.{x');
       return;
     }
-
+    if (!AtmosphereManager.canSeeInRoom(player, room)) {
+      player.session.sendLine('\r\n{DIt is pitch black... You cannot see a thing without a light source or infravision!{x');
+      if (getPlayerPref(player, 'autoexit')) {
+        const exitNames = Object.keys(room.exits);
+        player.session.sendLine(`{G[Exits: ${exitNames.length > 0 ? exitNames.join(' ') : 'none'}]{x`);
+      }
+      return;
+    }
     player.session.sendLine(`\r\n${room.title}`);
     if (!isMoving || !getPlayerPref(player, 'brief')) {
       player.session.sendLine(`  ${room.description}`);
@@ -573,6 +642,31 @@ export class CommandRegistry {
         player.session.sendLine(`  {W${other.name} is standing here.{x`);
       }
     }
+
+    player.session.sendGmcp('Room.Info', {
+      id: room.id,
+      zoneId: room.zoneId,
+      zoneName: world.zones.get(room.zoneId)?.name ?? `Zone #${room.zoneId}`,
+      title: room.title.replace(/\{[a-zA-Z]/g, ''),
+      exits: Object.keys(room.exits),
+      mobs: Array.from(room.mobs.values()).map((m) => ({
+        keyword: m.keywords.split(/\s+/)[0] ?? 'mob',
+        name: m.shortDesc.replace(/\{[a-zA-Z]/g, ''),
+        level: m.level,
+        hp: m.hp,
+        maxHp: m.maxHp,
+        isShop: m.aiFlags.includes('SHOPKEEPER'),
+      })),
+      items: room.items.map((i) => ({
+        keyword: i.keywords.split(/\s+/)[0] ?? 'item',
+        name: i.shortDesc.replace(/\{[a-zA-Z]/g, ''),
+        isCorpse: i.templateId === 0 && i.itemType === 'CONTAINER',
+      })),
+      players: Array.from(room.players.values())
+        .filter((p) => p.characterId !== player.characterId)
+        .map((p) => ({ name: p.name, level: p.level, characterClass: p.characterClass })),
+      minimap: this.buildMinimapSnapshot(room, world),
+    });
   }
 
   private async handleMove(
@@ -622,6 +716,7 @@ export class CommandRegistry {
       player.characterId,
     );
 
+    const prevRoomId = player.roomId;
     player.roomId = nextRoom.id;
     nextRoom.players.set(player.characterId, player);
     nextRoom.broadcast(`${player.name} has arrived.`, player.characterId);
@@ -632,6 +727,8 @@ export class CommandRegistry {
     for (const mob of nextRoom.mobs.values()) {
       await ScriptRunner.trigger('ON_ENTER', 'MOB', mob.templateId, { world, room: nextRoom, player, mob });
     }
+    await GroupManager.onLeaderMoved(player, direction, prevRoomId, world, (f, d, w) => this.handleMove(f, d, w));
+
   }
   public static attemptFlee(player: LivePlayer, world: World): boolean {
     if (!player.targetId) {
