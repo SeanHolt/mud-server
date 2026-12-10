@@ -140,6 +140,169 @@ export function registerOlcCommands(
     world.itemPrototypes.set(created.id, created);
     player.session.sendLine(`{GCloned Item #${srcId} -> new Item #${created.id}.${'{x'}`);
   }, [], { category: 'OLC / Admin', builderOnly: true });
+  registry.register('mset', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const parts = args.trim().split(/\s+/);
+    if (parts.length < 3) {
+      player.session.sendLine('Usage: mset <mobKeyword> <field> <value>');
+      player.session.sendLine('Fields: level | hp | maxhp | dice | exp | gold | short | long | keywords | flag');
+      return;
+    }
+
+    const mobKw = parts[0].toLowerCase();
+    const field = parts[1].toLowerCase();
+    const rawVal = parts.slice(2).join(' ');
+
+    const room = world.rooms.get(player.roomId);
+    const mob = room
+      ? Array.from(room.mobs.values()).find((m) =>
+        m.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(mobKw))
+      )
+      : undefined;
+
+    if (!mob) {
+      player.session.sendLine(`No mob matching '${parts[0]}' found in this room.`);
+      return;
+    }
+
+    if (field === 'level') {
+      const n = Number.parseInt(rawVal, 10);
+      if (Number.isNaN(n) || n < 1) return player.session.sendLine('Level must be >= 1.');
+      mob.level = n;
+    } else if (field === 'hp') {
+      const n = Number.parseInt(rawVal, 10);
+      if (Number.isNaN(n) || n < 1) return player.session.sendLine('HP must be >= 1.');
+      mob.hp = n;
+      if (mob.hp > mob.maxHp) mob.maxHp = mob.hp;
+    } else if (field === 'maxhp') {
+      const n = Number.parseInt(rawVal, 10);
+      if (Number.isNaN(n) || n < 1) return player.session.sendLine('MaxHP must be >= 1.');
+      mob.maxHp = n;
+      mob.hp = n;
+    } else if (field === 'dice') {
+      mob.damageDice = rawVal;
+    } else if (field === 'exp') {
+      const n = Number.parseInt(rawVal, 10);
+      if (Number.isNaN(n) || n < 0) return player.session.sendLine('EXP must be >= 0.');
+      mob.expReward = n;
+    } else if (field === 'gold') {
+      const n = Number.parseInt(rawVal, 10);
+      if (Number.isNaN(n) || n < 0) return player.session.sendLine('Gold must be >= 0.');
+      mob.goldReward = n;
+    } else if (field === 'short') {
+      mob.shortDesc = rawVal;
+    } else if (field === 'long') {
+      mob.longDesc = rawVal;
+    } else if (field === 'keywords') {
+      mob.keywords = rawVal;
+    } else if (field === 'flag') {
+      const up = rawVal.toUpperCase();
+      mob.aiFlags = mob.aiFlags.includes(up)
+        ? mob.aiFlags.filter((f) => f !== up)
+        : [...mob.aiFlags, up];
+    } else {
+      player.session.sendLine('Valid fields: level | hp | maxhp | dice | exp | gold | short | long | keywords | flag');
+      return;
+    }
+
+    await AuditLogger.log({
+      actorName: player.name,
+      actorRole: player.role,
+      category: 'OLC',
+      action: 'MSET',
+      targetType: 'MOB',
+      targetId: mob.templateId,
+      summary: `mset ${mob.shortDesc} ${field} -> ${rawVal}`,
+    });
+
+    player.session.sendLine(`{GUpdated live mob ${mob.shortDesc} (${field} = ${rawVal}).{x`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('oset', async (player, args) => {
+    if (!isBuilder(player)) return;
+    const parts = args.trim().split(/\s+/);
+    if (parts.length < 3) {
+      player.session.sendLine('Usage: oset <inventoryItemKeyword> <field> <value>');
+      player.session.sendLine('Fields: short | long | keywords | type | slot | set | prop <key> <val|none> | spell <name|none> | proc <spell|none> [chance]');
+      return;
+    }
+
+    const itemKw = parts[0].toLowerCase();
+    const field = parts[1].toLowerCase();
+    const rawVal = parts.slice(2).join(' ');
+
+    // Targets ONLY items currently in the builder's inventory
+    const item = player.inventory.find((i) =>
+      i.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(itemKw))
+    );
+
+    if (!item) {
+      player.session.sendLine(`No item matching '${parts[0]}' found in your inventory.`);
+      return;
+    }
+
+    if (field === 'short') {
+      item.shortDesc = rawVal;
+    } else if (field === 'long') {
+      item.longDesc = rawVal;
+    } else if (field === 'keywords') {
+      item.keywords = rawVal;
+    } else if (field === 'type') {
+      const up = rawVal.toUpperCase() as typeof item.itemType;
+      if (!['WEAPON', 'ARMOR', 'CONSUMABLE', 'CONTAINER', 'KEY', 'MISC'].includes(up)) {
+        return player.session.sendLine('Valid types: WEAPON | ARMOR | CONSUMABLE | CONTAINER | KEY | MISC');
+      }
+      item.itemType = up;
+    } else if (field === 'slot') {
+      item.wearSlot = rawVal.toLowerCase() === 'none' ? null : rawVal.toUpperCase();
+    } else if (field === 'set') {
+      item.setName = rawVal.toLowerCase() === 'none' ? null : rawVal.trim();
+    } else if (field === 'prop') {
+      const [propKey, ...propRest] = parts.slice(2);
+      const propRaw = propRest.join(' ');
+      if (!propKey || !propRaw) {
+        return player.session.sendLine('Usage: oset <item> prop <key> <value|none>');
+      }
+      if (propRaw.toLowerCase() === 'none') {
+        delete item.properties[propKey];
+      } else if (!Number.isNaN(Number(propRaw))) {
+        item.properties[propKey] = Number(propRaw);
+      } else if (propRaw.toLowerCase() === 'true' || propRaw.toLowerCase() === 'false') {
+        item.properties[propKey] = propRaw.toLowerCase() === 'true';
+      } else {
+        item.properties[propKey] = propRaw;
+      }
+    } else if (field === 'spell') {
+      if (rawVal.toLowerCase() === 'none') delete item.properties.wearSpell;
+      else item.properties.wearSpell = rawVal.toLowerCase();
+    } else if (field === 'proc') {
+      const procParts = parts.slice(2);
+      if (procParts[0].toLowerCase() === 'none') {
+        delete item.properties.procSpell;
+        delete item.properties.procChance;
+      } else {
+        const maybeNum = Number.parseInt(procParts[procParts.length - 1], 10);
+        const hasNum = !Number.isNaN(maybeNum) && procParts.length >= 2;
+        item.properties.procSpell = (hasNum ? procParts.slice(0, -1).join(' ') : procParts.join(' ')).toLowerCase();
+        item.properties.procChance = Math.min(75, Math.max(1, hasNum ? maybeNum : 15));
+      }
+    } else {
+      player.session.sendLine('Valid fields: short | long | keywords | type | slot | set | prop | spell | proc');
+      return;
+    }
+
+    await AuditLogger.log({
+      actorName: player.name,
+      actorRole: player.role,
+      category: 'OLC',
+      action: 'OSET',
+      targetType: 'ITEM',
+      targetId: item.templateId,
+      summary: `oset ${item.shortDesc} ${field} -> ${rawVal}`,
+    });
+
+    player.session.sendLine(`{GUpdated inventory item ${item.shortDesc} (${field} = ${rawVal}).{x`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
 
   registry.register("redit", (player, _args, world) => {
     if (!isBuilder(player)) return;

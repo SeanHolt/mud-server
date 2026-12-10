@@ -6,6 +6,7 @@ import { World } from "../world/World.js";
 import { BestiaryTracker } from "./BestiaryCommands.js";
 import { getRetainedSkills } from "./RemortCommands.js";
 import { GroupManager } from "./GroupCommands.js";
+import { RiftManager } from '../world/RiftGenerator.js';
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -30,48 +31,59 @@ export function registerSkillCommands(registry: CommandRegistry): void {
   );
 
   const invokeAbility = (player: LivePlayer, rawArgs: string, world: World) => {
-    if (!rawArgs) {
-      player.session.sendLine(
-        "Use which skill or spell? Type 'skills' to view yours.",
-      );
+    const trimmed = rawArgs.trim();
+    if (!trimmed) {
+      player.session.sendLine('Cast or use which ability?');
       return;
     }
 
-    // Supports: cast 'magic missile' dummy OR cast fireball dummy OR bash dummy
-    let abilityName = "";
-    let targetArg = "";
-    if (rawArgs.startsWith("'")) {
-      const endQuote = rawArgs.indexOf("'", 1);
-      if (endQuote === -1)
-        return player.session.sendLine(
-          "Close the single quote around the spell name.",
-        );
-      abilityName = rawArgs.slice(1, endQuote).toLowerCase();
-      targetArg = rawArgs.slice(endQuote + 1).trim();
+    let abilityKey = '';
+    let targetArg = '';
+
+    // 1. Check for quoted multi-word spell name (e.g. 'magic missile' goblin)
+    const quoteMatch = /^['"]([^'"]+)['"]\s*(.*)$/.exec(trimmed);
+    if (quoteMatch) {
+      abilityKey = quoteMatch[1].toLowerCase();
+      targetArg = quoteMatch[2].trim();
     } else {
-      const parts = rawArgs.split(/\s+/);
-      abilityName = parts[0].toLowerCase();
-      targetArg = parts.slice(1).join(" ");
+      // 2. Match longest known ability prefix (supports unquoted multi-word spells like `magic missile goblin`)
+      const lower = trimmed.toLowerCase();
+      const matchedName = Object.keys(ABILITIES)
+        .sort((a, b) => b.length - a.length)
+        .find((k) => lower === k || lower.startsWith(`${k} `));
+
+      if (matchedName) {
+        abilityKey = matchedName;
+        targetArg = trimmed.slice(matchedName.length).trim();
+      } else {
+        const spaceIdx = trimmed.indexOf(' ');
+        abilityKey = (spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)).toLowerCase();
+        targetArg = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx + 1).trim();
+      }
     }
 
-    const ability = ABILITIES[abilityName];
-    const isRetained = getRetainedSkills(player).includes(ability.name);
+    const ability = ABILITIES[abilityKey];
+    const isRetained = getRetainedSkills(player).includes(ability?.name ?? '');
+
     if (!ability || (!ability.classes.includes(player.characterClass as CharacterClass) && !isRetained)) {
       player.session.sendLine("You don't know any spell or skill by that name.");
+      return;
+    }
+    if (ability.passive) {
+      player.session.sendLine('That is a passive combat skill and triggers automatically.');
       return;
     }
     if (!isRetained && player.level < ability.minLevel) {
       player.session.sendLine(`You must reach level ${ability.minLevel} to use ${ability.name}.`);
       return;
-    } if (ability.passive) { player.session.sendLine('That is a passive combat skill and triggers automatically.'); return; }
-    if (player.level < ability.minLevel) {
-      player.session.sendLine(
-        `You must be level ${ability.minLevel} to use ${ability.name}.`,
-      );
-      return;
     }
-    if (player.mana < ability.manaCost) {
-      player.session.sendLine("{BYou do not have enough mana!{x");
+
+    // Apply Rift Boon mana cost discount (Arcane Echo: 25% less mana)
+    const manaMult = ability.manaCost > 0 && RiftManager.hasBoon(player.characterId, 'arcane_echo') ? 0.75 : 1.0;
+    const effectiveManaCost = ability.manaCost > 0 ? Math.max(1, Math.floor(ability.manaCost * manaMult)) : 0;
+
+    if (player.mana < effectiveManaCost) {
+      player.session.sendLine(`You don't have enough mana (requires ${effectiveManaCost}).`);
       return;
     }
 
@@ -91,7 +103,6 @@ export function registerSkillCommands(registry: CommandRegistry): void {
           return;
         }
       } else if (player.targetId) {
-        // With no target specified during combat, auto-target the lowest-HP party member in the room
         const partyHere = GroupManager.getPartyMembers(player.characterId, world).filter(
           (m) => m.roomId === room.id
         );
@@ -102,37 +113,66 @@ export function registerSkillCommands(registry: CommandRegistry): void {
         }
       }
 
-      player.mana -= ability.manaCost;
+      player.mana -= effectiveManaCost;
       player.waitTicks = ability.waitTicks;
       ability.execute(player, targetPlayer, room);
       return;
     }
 
-    if (room.flags.includes("SAFE")) {
-      player.session.sendLine("{YFighting is forbidden in this sanctuary.{x");
+    if (ability.targetType === 'ROOM_AOE') {
+      if (room.flags.includes('SAFE')) {
+        player.session.sendLine('{YThis is a safe sanctuary. Violence is forbidden here.{x');
+        return;
+      }
+      if (room.mobs.size === 0) {
+        player.session.sendLine('There are no enemies here to strike.');
+        return;
+      }
+
+      player.mana -= effectiveManaCost;
+      player.waitTicks = ability.waitTicks;
+      const targets = Array.from(room.mobs.values());
+      ability.execute(player, targets[0], room);
+
+      for (const mob of targets) {
+        if (mob.hp <= 0) {
+          CombatManager.handleMobDeath(player, mob, room, world);
+        } else {
+          if (!player.targetId) player.targetId = mob.instanceId;
+          if (!mob.targetId) mob.targetId = String(player.characterId);
+        }
+      }
       return;
     }
 
-    const mob: LiveMob | undefined = targetArg
-      ? Array.from(room.mobs.values()).find((m) =>
-        m.keywords.toLowerCase().includes(targetArg.toLowerCase()),
-      )
-      : player.targetId
-        ? room.mobs.get(player.targetId)
-        : undefined;
+    // SINGLE_ENEMY target resolution
+    if (room.flags.includes('SAFE')) {
+      player.session.sendLine('{YThis is a safe sanctuary. Violence is forbidden here.{x');
+      return;
+    }
+
+    let mob: LiveMob | undefined;
+    if (targetArg) {
+      const kw = targetArg.toLowerCase();
+      mob = Array.from(room.mobs.values()).find((m) =>
+        m.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
+      );
+    } else if (player.targetId) {
+      mob = room.mobs.get(player.targetId);
+    }
 
     if (!mob) {
-      player.session.sendLine("Target whom?");
+      player.session.sendLine('Use that on whom?');
       return;
     }
 
-    player.mana -= ability.manaCost;
+    player.mana -= effectiveManaCost;
     player.waitTicks = ability.waitTicks;
 
     const hpBefore = mob.hp;
     ability.execute(player, mob, room);
 
-    // Apply Bestiary mastery & elemental weakness/resistance multipliers to damage dealt
+    // Apply Bestiary mastery, elemental weakness/resistance, and Rift Boon multipliers
     const rawDealt = Math.max(0, hpBefore - mob.hp);
     if (rawDealt > 0) {
       const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
@@ -148,11 +188,17 @@ export function registerSkillCommands(registry: CommandRegistry): void {
         }
       }
 
-      const finalDealt = Math.max(1, Math.floor(rawDealt * masteryMult * elemMult));
+      const boons = RiftManager.getPlayerBoons(player.characterId);
+      let boonMult = 1.0;
+      for (const b of boons) {
+        if (b.damageMult) boonMult *= b.damageMult;
+        if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
+      }
+
+      const finalDealt = Math.max(1, Math.floor(rawDealt * masteryMult * elemMult * boonMult));
       mob.hp = hpBefore - finalDealt;
     }
 
-    // Engage combat or resolve lethal skill hit
     if (mob.hp <= 0) {
       CombatManager.handleMobDeath(player, mob, room, world);
     } else {
@@ -160,6 +206,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       if (!mob.targetId) mob.targetId = String(player.characterId);
     }
   };
+
 
   registry.register("cast", invokeAbility, ["c", "skill"]);
   registry.register("bash", (p, args, w) =>

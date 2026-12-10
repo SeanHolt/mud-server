@@ -31,6 +31,8 @@ import { getPlayerRace } from "../world/Races.js";
 import { FeatureFlags } from "../engine/FeatureFlags.js";
 import { registerPromptCommands } from "./PromptCommands.js";
 import { registerAffectCommands } from '../combat/Affects.js';
+import { registerRiftCommands } from './RiftCommands.js';
+import { RiftManager } from '../world/RiftGenerator.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -66,6 +68,7 @@ export class CommandRegistry {
     registerRemortCommands(this);
     registerGroupCommands(this);
     registerAffectCommands(this);
+    registerRiftCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {
@@ -232,6 +235,10 @@ export class CommandRegistry {
     this.register('recall', (player, _args, world) => {
       if (player.targetId) {
         player.session.sendLine('{RYou cannot recall while in combat! Use `flee` first.{x');
+        return;
+      }
+      if (RiftManager.getRunForPlayer(player.characterId)) {
+        player.session.sendLine('{YYou cannot recall inside an Endless Rift! Use `rift leave` to exit and record your score.{x');
         return;
       }
       if (player.flags['position'] === 'RESTING') {
@@ -578,6 +585,10 @@ export class CommandRegistry {
       room?.broadcast(`${player.name} has left the realm.`, player.characterId);
       world.players.delete(player.characterId);
 
+      const activeRift = RiftManager.getRunForPlayer(player.characterId);
+      if (activeRift) {
+        await RiftManager.endRun(activeRift, world, `${player.name} disconnected from the Rift.`);
+      }
       await PlayerPersistence.savePlayer(player);
 
       player.session.sendLine(

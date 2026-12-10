@@ -10,6 +10,7 @@ import { ClientSession } from "./network/ClientSession.js";
 import { registerOlcCommands } from "./commands/OlcCommands.js";
 import { WebClientServer } from "./network/WebClientServer.js";
 import { FeatureFlags } from "./engine/FeatureFlags.js";
+import { RiftManager } from "./world/RiftGenerator.js";
 
 async function bootstrap() {
   await FeatureFlags.load();
@@ -35,10 +36,14 @@ async function bootstrap() {
       }
     });
 
-    session.on("disconnect", () => {
+    session.on("disconnect", async () => {
       if (session.characterId) {
         const player = world.players.get(session.characterId);
         if (player) {
+          const activeRift = RiftManager.getRunForPlayer(player.characterId);
+          if (activeRift) {
+            await RiftManager.endRun(activeRift, world, `${player.name} disconnected from the Rift.`);
+          }
           const room = world.rooms.get(player.roomId);
           room?.players.delete(player.characterId);
           room?.broadcast(

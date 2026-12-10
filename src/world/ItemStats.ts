@@ -4,6 +4,7 @@ import { getActiveSetTiers, getEquippedSetCounts } from './EquipmentSets.js';
 import { getPlayerRace } from './Races.js';
 import { Room } from './Room.js';
 import { AffectManager, AffectType } from '../combat/Affects.js';
+import { RiftManager } from './RiftGenerator.js';
 
 export const EQUIPMENT_SLOTS = [
   'LIGHT', 'HEAD', 'NECK', 'BODY', 'BACK', 'WAIST',
@@ -197,6 +198,8 @@ export class ItemStats {
     const upper = affect.toUpperCase();
     if (getPlayerRace(player).innateAffects.includes(upper)) return true;
     if (this.getBonuses(player).activeAffects.has(upper)) return true;
+
+    if (upper === 'HASTE' && RiftManager.hasBoon(player.characterId, 'swiftness')) return true;
 
     const expiry = player.flags[`affect_${upper}_until`];
     if (typeof expiry === 'number') {

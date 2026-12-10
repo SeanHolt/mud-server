@@ -311,3 +311,13 @@ export const serverFeatures = pgTable('server_features', {
   updatedBy: varchar('updated_by', { length: 32 }).default('SYSTEM').notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+export const riftLeaderboard = pgTable('rift_leaderboard', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  characterName: varchar('character_name', { length: 32 }).notNull(),
+  characterClass: varchar('character_class', { length: 16 }).notNull(),
+  remortTier: integer('remort_tier').default(0).notNull(),
+  deepestFloor: integer('deepest_floor').notNull(),
+  clearTimeSeconds: integer('clear_time_seconds').notNull(),
+  achievedAt: timestamp('achieved_at').defaultNow().notNull(),
+});

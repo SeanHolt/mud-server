@@ -10,6 +10,7 @@ import { getPlayerRace } from "../world/Races.js";
 import { Room } from "../world/Room.js";
 import { World } from "../world/World.js";
 import { AffectManager } from './Affects.js';
+import { RiftManager } from '../world/RiftGenerator.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -82,9 +83,20 @@ export class CombatManager {
           player.session.sendLine(`Your ${label}attack misses ${mob.shortDesc}!`);
         } else {
           const baseDmg = this.rollDice(weaponDice) + strBonus + bonuses.damroll;
-          const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult));
+          const boons = RiftManager.getPlayerBoons(player.characterId);
+          let boonMult = 1.0;
+          for (const b of boons) {
+            if (b.damageMult) boonMult *= b.damageMult;
+            if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
+          }
+          const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult * boonMult));
           mob.hp -= damage;
 
+          const lifesteal = boons.reduce((sum, b) => sum + (b.lifestealPct ?? 0), 0);
+          if (lifesteal > 0) {
+            const healed = Math.max(1, Math.floor(damage * lifesteal));
+            player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + healed);
+          }
           player.session.sendLine(`{GYour ${label}strike hits ${mob.shortDesc} for ${damage} damage!{x`);
           for (const observer of room.players.values()) {
             if (observer.characterId !== player.characterId) {
@@ -153,7 +165,18 @@ export class CombatManager {
             observer.session.sendLine(`${mob.shortDesc} hits ${targetPlayer.name}!`);
           }
         }
-
+        const thornsDmg = RiftManager.getPlayerBoons(targetPlayer.characterId).reduce(
+          (sum, b) => sum + (b.thornsDamage ?? 0),
+          0
+        );
+        if (thornsDmg > 0 && mob.hp > 0) {
+          mob.hp -= thornsDmg;
+          targetPlayer.session.sendLine(`{MYour Thorns Aura reflects ${thornsDmg} damage back at ${mob.shortDesc}!{x`);
+          if (mob.hp <= 0) {
+            this.handleMobDeath(targetPlayer, mob, room, world);
+            continue;
+          }
+        }
         void ScriptRunner.trigger('ON_FIGHT_TICK', 'MOB', mob.templateId, {
           world,
           room,
@@ -219,6 +242,7 @@ export class CombatManager {
     killer.session.sendLine(`{YYou gain ${adjustedExp} experience!{x`);
 
     BestiaryTracker.recordKill(killer, mob);
+    RiftManager.onMobKilled(mob, world);
 
     const corpseContents: LiveItem[] = [];
     const lootRules = mob.aiFlags.filter((f) => f.startsWith('LOOT_'));
@@ -322,25 +346,37 @@ export class CombatManager {
     }
   }
 
-  private static handlePlayerDeath(
-    player: LivePlayer,
-    killer: LiveMob,
-    room: Room,
-    world: World,
-  ): void {
-    killer.targetId = undefined;
+  public static handlePlayerDeath(player: LivePlayer, killerMob: LiveMob, room: Room, world: World): void {
     player.targetId = undefined;
-    player.hp = Math.max(1, Math.floor(player.maxHp * 0.25));
+    if (killerMob.targetId === String(player.characterId)) {
+      killerMob.targetId = undefined;
+    }
 
-    room.players.delete(player.characterId);
-    room.broadcast(`{R${player.name} has been slain!{x`, player.characterId);
+    room.broadcast(`{R${player.name} has been slain by ${killerMob.shortDesc}!{x`, player.characterId);
+    player.session.sendLine(`\r\n{R*** YOU HAVE BEEN SLAIN BY ${killerMob.shortDesc.toUpperCase()}! ***{x`);
 
-    const recallRoom = world.rooms.get(1) ?? room;
-    player.roomId = recallRoom.id;
-    recallRoom.players.set(player.characterId, player);
-    player.session.sendLine(
-      "{RYou have been defeated and awaken back at the Town Square!{x",
-    );
+    // Restore minimal vitals so the player isn't stuck at 0 HP
+    player.hp = Math.max(1, Math.floor(ItemStats.getEffectiveMaxHp(player) * 0.25));
+    player.mana = Math.max(1, Math.floor(ItemStats.getEffectiveMaxMana(player) * 0.25));
+    player.moves = Math.max(10, Math.floor(player.maxMoves * 0.5));
+
+    // If slain inside an Endless Rift, end the run and record deepest cleared floor
+    const activeRift = RiftManager.getRunForPlayer(player.characterId);
+    if (activeRift) {
+      void RiftManager.endRun(activeRift, world, `${player.name} fell in battle on Floor ${activeRift.floor}!`);
+      return;
+    }
+
+    // Standard open-world death: respawn at Town Square (#1)
+    const recallRoom = world.rooms.get(1);
+    if (recallRoom && room.id !== recallRoom.id) {
+      room.players.delete(player.characterId);
+      player.roomId = recallRoom.id;
+      recallRoom.players.set(player.characterId, player);
+      recallRoom.broadcast(`${player.name} appears in a flash of restorative light.`, player.characterId);
+    }
+
+    player.session.sendLine('{YYou awaken bruised and exhausted back at Town Square.{x');
   }
   public static getAttackCount(player: LivePlayer): number {
     const isWarrior = player.characterClass === 'WARRIOR';

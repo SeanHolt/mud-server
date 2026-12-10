@@ -49,7 +49,7 @@ export interface AbilityDef {
   minLevel: number;
   manaCost: number;
   waitTicks: number;
-  targetType: "OFFENSIVE" | "SELF_OR_ALLY";
+  targetType: "OFFENSIVE" | "SELF_OR_ALLY" | "ROOM_AOE";
   description: string;
   element?: ElementType;
   passive?: boolean;
