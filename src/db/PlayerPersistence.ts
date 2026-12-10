@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from './index.js';
-import { characterBestiary, characters, itemInstances } from './schema.js';
+import { characterBestiary, characters, itemInstances, characterAliases } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
 export class PlayerPersistence {
@@ -64,6 +64,16 @@ export class PlayerPersistence {
             updatedAt: new Date(),
           },
         });
+    }
+        await db.delete(characterAliases).where(eq(characterAliases.characterId, player.characterId));
+    if (player.aliases.size > 0) {
+      await db.insert(characterAliases).values(
+        Array.from(player.aliases.entries()).map(([aliasName, expansion]) => ({
+          characterId: player.characterId,
+          aliasName,
+          expansion,
+        }))
+      );
     }
   }
 }

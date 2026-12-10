@@ -62,4 +62,7 @@ export interface LivePlayer {
   targetId?: string;
   characterClass: string;
   bestiary: Map<number, number>;
+  aliases: Map<string, string>;
+  mentorId: number | null;
+  apprenticeIds: Set<number>;
 }

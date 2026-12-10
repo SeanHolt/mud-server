@@ -11,6 +11,7 @@ import { Room } from "../world/Room.js";
 import { World } from "../world/World.js";
 import { AffectManager } from './Affects.js';
 import { RiftManager } from '../world/RiftGenerator.js';
+import { getMentorXpMultiplier } from '../commands/MentorCommands.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -235,7 +236,7 @@ export class CombatManager {
     killer.session.sendLine(`{Y${mob.shortDesc} is DEAD! R.I.P.{x`);
     room.broadcast(`${mob.shortDesc} is DEAD! R.I.P.`, killer.characterId);
 
-    const adjustedExp = Math.round(mob.expReward * getPlayerRace(killer).xpMultiplier);
+    const adjustedExp = Math.round(mob.expReward * getPlayerRace(killer).xpMultiplier) * getMentorXpMultiplier(killer, world);
     if (!GroupManager.distributeMobExp(killer, adjustedExp, room.id, world)) {
       killer.exp += adjustedExp;
     }

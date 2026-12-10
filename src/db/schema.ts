@@ -321,3 +321,20 @@ export const riftLeaderboard = pgTable('rift_leaderboard', {
   clearTimeSeconds: integer('clear_time_seconds').notNull(),
   achievedAt: timestamp('achieved_at').defaultNow().notNull(),
 });
+export const characterAliases = pgTable('character_aliases', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  aliasName: varchar('alias_name', { length: 32 }).notNull(),
+  expansion: varchar('expansion', { length: 200 }).notNull(),
+}, (table) => ({
+  charAliasUnique: uniqueIndex('char_alias_idx').on(table.characterId, table.aliasName),
+}));
+
+export const characterMentorships = pgTable('character_mentorships', {
+  id: serial('id').primaryKey(),
+  mentorCharacterId: integer('mentor_character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  apprenticeCharacterId: integer('apprentice_character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull().unique(),
+  status: varchar('status', { length: 16 }).default('ACTIVE').notNull(), // 'ACTIVE' | 'GRADUATED'
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  graduatedAt: timestamp('graduated_at'),
+});

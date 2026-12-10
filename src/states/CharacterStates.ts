@@ -6,6 +6,7 @@ import {
   characters,
   itemInstances,
   itemTemplates,
+  characterAliases, characterMentorships
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
@@ -104,6 +105,30 @@ export class CharacterSelectState implements ConnectionState {
     for (const row of bestiaryRows) {
       bestiary.set(row.mobTemplateId, row.killCount);
     }
+        const aliasRows = await db
+      .select()
+      .from(characterAliases)
+      .where(eq(characterAliases.characterId, charRow.id));
+    const aliases = new Map<string, string>();
+    for (const row of aliasRows) {
+      aliases.set(row.aliasName, row.expansion);
+    }
+
+    const [asApprentice] = await db
+      .select()
+      .from(characterMentorships)
+      .where(eq(characterMentorships.apprenticeCharacterId, charRow.id));
+
+    const asMentorRows = await db
+      .select()
+      .from(characterMentorships)
+      .where(eq(characterMentorships.mentorCharacterId, charRow.id));
+
+    const mentorId = asApprentice?.status === 'ACTIVE' ? asApprentice.mentorCharacterId : null;
+    const apprenticeIds = new Set<number>(
+      asMentorRows.filter((r) => r.status === 'ACTIVE').map((r) => r.apprenticeCharacterId)
+    );
+
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -127,6 +152,9 @@ export class CharacterSelectState implements ConnectionState {
       waitTicks: 0,
       characterClass: charRow.characterClass,
       bestiary,
+      aliases,
+      mentorId,
+      apprenticeIds,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];

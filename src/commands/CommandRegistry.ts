@@ -33,6 +33,8 @@ import { registerPromptCommands } from "./PromptCommands.js";
 import { registerAffectCommands } from '../combat/Affects.js';
 import { registerRiftCommands } from './RiftCommands.js';
 import { RiftManager } from '../world/RiftGenerator.js';
+import { registerAliasCommands, tryExecuteAlias } from './AliasCommands.js';
+import { registerMentorCommands } from './MentorCommands.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -67,8 +69,10 @@ export class CommandRegistry {
     registerMarketCommands(this);
     registerRemortCommands(this);
     registerGroupCommands(this);
+    registerMentorCommands(this);
     registerAffectCommands(this);
     registerRiftCommands(this);
+    registerAliasCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {
@@ -133,13 +137,12 @@ export class CommandRegistry {
     }
   }
 
-  public async execute(
-    player: LivePlayer,
-    rawInput: string,
-    world: World,
-  ): Promise<void> {
+  public async execute(player: LivePlayer, rawInput: string, world: World, skipAlias = false): Promise<void> {
     const trimmed = rawInput.trim();
     if (!trimmed) return;
+    if (!skipAlias && (await tryExecuteAlias(player, trimmed, world, this))) {
+      return;
+    }
 
     const spaceIdx = trimmed.indexOf(" ");
     const verb = (
