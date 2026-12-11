@@ -6,6 +6,7 @@ import { LivePlayer } from '../world/Entities.js';
 export class PlayerPersistence {
   public static async savePlayer(player: LivePlayer): Promise<void> {
     await db.update(characters).set({
+      characterClass: player.characterClass,
       level: player.level,
       exp: player.exp,
       gold: player.gold,

@@ -49,8 +49,7 @@ export class NpcAiManager {
 
           const [dir, exit] = exitEntries[Math.floor(Math.random() * exitEntries.length)];
           const destRoom = world.rooms.get(exit.targetRoomId);
-          if (!destRoom || destRoom.flags.includes('NO_MOB')) continue;
-
+          if (!destRoom || destRoom.zoneId !== room.zoneId || destRoom.flags.includes('NO_MOB') || exit.doorFlags?.includes('CLOSED') ) continue;
           room.mobs.delete(mob.instanceId);
           room.broadcast(`${mob.shortDesc} leaves ${dir}.`);
 

@@ -58,6 +58,27 @@ export class CombatManager {
     AffectManager.processCombatRoundAffects(world, (killer, mob, room, w) => {
       this.handleMobDeath(killer, mob, room, w);
     });
+    // 0. Party Auto-Assist: idle standing groupmates in the same room join combat automatically
+    for (const player of world.players.values()) {
+      if (!player.targetId) continue;
+      const room = world.rooms.get(player.roomId);
+      const mob = room?.mobs.get(player.targetId);
+      if (!room || !mob || mob.hp <= 0) continue;
+
+      const partyMembers = GroupManager.getPartyMembers(player.characterId, world);
+      for (const ally of partyMembers) {
+        if (ally.characterId === player.characterId) continue;
+        if (ally.roomId !== room.id) continue;
+        if (ally.targetId) continue;
+        if (ally.flags['position'] === 'RESTING') continue;
+        if (ally.session.isQuietMode) continue;
+        if (!getPlayerPref(ally, 'autoassist')) continue;
+
+        ally.targetId = mob.instanceId;
+        ally.session.sendLine(`\r\n{Y[Auto-Assist] You leap in to assist ${player.name} against ${mob.shortDesc}!{x`);
+        room.broadcast(`${ally.name} assists ${player.name} against ${mob.shortDesc}!`, ally.characterId);
+      }
+    }
 
     // 1. Players execute 1-5 attacks against their engaged mob target
     for (const player of world.players.values()) {
@@ -310,24 +331,30 @@ export class CombatManager {
       }
     }
 
-    room.items.push({
+    const corpse: LiveItem = {
       templateId: 0,
       keywords: `corpse ${mob.keywords}`,
       shortDesc: `the corpse of ${mob.shortDesc}`,
       longDesc: `The slain corpse of ${mob.shortDesc} lies here.`,
-      itemType: "CONTAINER",
+      itemType: 'CONTAINER',
       wearSlot: null,
-      properties: {},
-      contents: corpseContents,
       gold: mob.goldReward,
-      expiresAt: Date.now() + 3 * 60 * 1000,
-    });
-    const corpse = room.items[room.items.length - 1];
+      contents: corpseContents,
+      properties: {
+        capacity: 20,
+        expiresAt: Date.now() + 3 * 60 * 1000,
+        mobLevel: mob.level,
+        mobMaxHp: mob.maxHp,
+        mobDamageDice: mob.damageDice,
+        mobAiFlags: [...mob.aiFlags],
+      },
+    };
+    room.items.push(corpse);
 
     if (getPlayerPref(killer, 'autogold') && (corpse.gold ?? 0) > 0) {
       const coins = corpse.gold!;
-      killer.gold += coins;
       corpse.gold = 0;
+      killer.gold += coins;
       killer.session.sendLine(`{YYou loot ${coins} gold coins from ${corpse.shortDesc}.{x`);
     }
 
@@ -341,14 +368,15 @@ export class CombatManager {
       }
     }
 
-    if (
-      getPlayerPref(killer, 'autosac') &&
-      (corpse.gold ?? 0) === 0 &&
-      (!corpse.contents || corpse.contents.length === 0)
-    ) {
-      room.items = room.items.filter((i) => i !== corpse);
-      killer.exp += 1;
-      killer.session.sendLine(`{DYou sacrifice ${corpse.shortDesc} to the gods (+1 XP).{x`);
+    if (getPlayerPref(killer, 'autosac')) {
+      const hasGoldLeft = (corpse.gold ?? 0) > 0;
+      const hasItemsLeft = (corpse.contents?.length ?? 0) > 0;
+      if (!hasGoldLeft && !hasItemsLeft) {
+        const idx = room.items.indexOf(corpse);
+        if (idx !== -1) room.items.splice(idx, 1);
+        killer.gold += 1;
+        killer.session.sendLine(`{YYou sacrifice ${corpse.shortDesc} to the gods for 1 gold coin.{x`);
+      }
     }
 
     QuestTracker.onMobKilled(killer, mob.templateId, world);

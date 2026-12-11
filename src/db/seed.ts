@@ -5,6 +5,7 @@ import { db, pool } from './index.js';
 import {
   accounts, characters, zones, roomTemplates, mobTemplates,
   itemTemplates, itemInstances, quests, recipes,
+  characterSkills,
 } from './schema.js';
 import { SEED_ZONES, SEED_ROOMS } from './seedWorldData.js';
 import { SEED_ITEMS, SEED_MOBS } from './seedCatalogData.js';
@@ -97,6 +98,201 @@ async function seed() {
     }
     await db.update(roomTemplates).set({ exits }).where(eq(roomTemplates.id, dbRoomId));
   }
+  // Seed Max-Level Endgame Raid Tester: "Mordist" (Level 50 Cleric) on the 'player' account
+  const [mordist] = await db
+    .insert(characters)
+    .values({
+      accountId: playerAcc.id,
+      name: 'Mordist',
+      characterClass: 'CLERIC',
+      level: 50,
+      exp: 0,
+      talentPoints: 15,
+      ascensionExp: 0,
+      trains: 10,
+      practices: 20,
+      gold: 25000,
+      bankGold: 50000,
+      hp: 2500,
+      maxHp: 2500,
+      mana: 3000,
+      maxMana: 3000,
+      moves: 250,
+      maxMoves: 250,
+      stats: { str: 25, dex: 22, con: 25, int: 25, wis: 25 },
+      roomId: roomKeyToId.get('mid_square') ?? 1,
+      flags: { race: 'DWARF', autoexit: true, autogold: true, autoloot: true },
+    })
+    .returning();
+
+  // Master all Cleric skills & defensive passives to 100%
+  const mordistSkills = [
+    'heal',
+    'smite',
+    'cure serious',
+    'holy word',
+    'divine restoration',
+    'bless',
+    'armor',
+    'haste',
+    'dodge',
+    'parry',
+  ];
+  await db.insert(characterSkills).values(
+    mordistSkills.map((skillName) => ({
+      characterId: mordist.id,
+      skillName,
+      proficiency: 100,
+    }))
+  );
+
+  // Equip full endgame raid gear across slots + stock inventory potions
+  const fallbackItemId = Array.from(itemKeyToId.values())[0];
+  const getTpl = (key: string) => itemKeyToId.get(key) ?? fallbackItemId;
+
+  await db.insert(itemInstances).values([
+    {
+      templateId: getTpl('i_soul_reaver'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'WIELD',
+      customName: '{YDawnbreaker, Hammer of the High Seraph{x',
+      overrides: {
+        damageDice: '5d10+18',
+        hitroll: 12,
+        damroll: 14,
+        wis: 4,
+        str: 3,
+        procSpell: 'smite',
+        procChance: 35,
+      },
+    },
+    {
+      templateId: getTpl('i_iron_shield'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'SHIELD',
+      customName: '{WAegis of the Eternal Dawn{x',
+      overrides: {
+        ac: 18,
+        con: 4,
+        wis: 3,
+        maxHp: 250,
+        wearAffects: ['SANCTUARY'],
+      },
+    },
+    {
+      templateId: getTpl('i_dragon_plate'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'BODY',
+      customName: '{YRadiant Dragonscale Vestments{x',
+      overrides: {
+        ac: 24,
+        con: 4,
+        wis: 4,
+        maxHp: 350,
+        maxMana: 300,
+      },
+    },
+    {
+      templateId: getTpl('i_iron_helm'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'HEAD',
+      customName: '{CCrown of Astral Judgment{x',
+      overrides: {
+        ac: 12,
+        int: 4,
+        wis: 5,
+        maxMana: 250,
+      },
+    },
+    {
+      templateId: getTpl('i_wyrm_gauntlets'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'HANDS',
+      customName: '{RGauntlets of Sacred Wrath{x',
+      overrides: {
+        ac: 10,
+        hitroll: 6,
+        damroll: 6,
+        str: 3,
+      },
+    },
+    {
+      templateId: getTpl('i_ranger_boots'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'FEET',
+      customName: '{GGreaves of the Unyielding Titan{x',
+      overrides: {
+        ac: 10,
+        dex: 4,
+        con: 3,
+        maxHp: 150,
+      },
+    },
+    {
+      templateId: getTpl('i_ember_belt'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'WAIST',
+      customName: '{YGirdle of Celestial Might{x',
+      overrides: {
+        ac: 8,
+        str: 4,
+        con: 4,
+        maxHp: 200,
+      },
+    },
+    {
+      templateId: getTpl('i_bracer_haste'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'WRIST_L',
+      customName: '{CBracer of Blinding Prayer{x',
+      overrides: {
+        ac: 6,
+        dex: 3,
+        hitroll: 4,
+        wearAffects: ['HASTE'],
+      },
+    },
+    {
+      templateId: getTpl('i_wolf_cloak'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'BACK',
+      customName: '{MMantle of the Starlit Sanctum{x',
+      overrides: {
+        ac: 9,
+        wis: 4,
+        int: 3,
+        maxMana: 200,
+      },
+    },
+    {
+      templateId: getTpl('i_ring_sanc'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'FINGER_L',
+      customName: '{YSignet of the High Hierophant{x',
+      overrides: {
+        ac: 5,
+        wis: 4,
+        maxHp: 150,
+        maxMana: 150,
+      },
+    },
+    {
+      templateId: getTpl('i_lantern'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'LIGHT',
+      customName: '{WStarlight Beacon of Midgaard{x',
+      overrides: {
+        ac: 4,
+        wis: 2,
+        wearAffects: ['INFRAVISION', 'DETECT INVIS'],
+      },
+    },
+    // Stock inventory with extra healing & mana potions for raid testing
+    { templateId: getTpl('i_potion_heal'), ownerCharacterId: mordist.id, equippedSlot: null, overrides: { healHp: 500 } },
+    { templateId: getTpl('i_potion_heal'), ownerCharacterId: mordist.id, equippedSlot: null, overrides: { healHp: 500 } },
+    { templateId: getTpl('i_potion_mana'), ownerCharacterId: mordist.id, equippedSlot: null, overrides: { healMana: 500 } },
+    { templateId: getTpl('i_potion_mana'), ownerCharacterId: mordist.id, equippedSlot: null, overrides: { healMana: 500 } },
+  ]);
 
   // 6. Insert Mobs (with shop flags & per-mob LOOT_<itemId>_<chance> tables)
   const mobKeyToId = new Map<string, number>();

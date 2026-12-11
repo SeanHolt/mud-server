@@ -1,21 +1,23 @@
 import { CommandRegistry } from './CommandRegistry.js';
-import { ABILITIES, CharacterClass, CLASS_CONFIG } from '../combat/Skills.js';
+import { ABILITIES, CLASS_CONFIG, CharacterClass } from '../combat/Skills.js';
+import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
+import { MAX_TOTAL_TALENT_POINTS, TalentManager } from '../combat/Talents.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { LivePlayer } from '../world/Entities.js';
-import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
-import { MAX_TOTAL_TALENT_POINTS, TalentManager } from '../combat/Talents.js';
-
-const VALID_CLASSES = ['WARRIOR', 'MAGE', 'CLERIC', 'ROGUE'] as const;
-type PlayerClass = (typeof VALID_CLASSES)[number];
 
 export function getRemortCount(player: LivePlayer): number {
-  return Number(player.flags['remortCount'] ?? 0);
+  return typeof player.flags['remortCount'] === 'number' ? player.flags['remortCount'] : 0;
 }
 
 export function getRetainedSkills(player: LivePlayer): string[] {
   const raw = player.flags['remortSkills'];
-  return Array.isArray(raw) ? (raw as string[]) : [];
+  return Array.isArray(raw) ? raw.filter((s): s is string => typeof s === 'string') : [];
+}
+
+export function getCompletedClasses(player: LivePlayer): string[] {
+  const raw = player.flags['remortHistory'];
+  return Array.isArray(raw) ? raw.filter((c): c is string => typeof c === 'string') : [];
 }
 
 export function registerRemortCommands(registry: CommandRegistry): void {
@@ -25,103 +27,124 @@ export function registerRemortCommands(registry: CommandRegistry): void {
       return;
     }
 
-    const room = world.rooms.get(player.roomId);
-    if (!room || (!room.flags.includes('BANK') && room.id !== 1)) {
-      player.session.sendLine('{YYou must visit the Temple of the Dawn (or Town Square) to undergo Remort ascension.{x');
-      return;
-    }
-
-    if (player.targetId) {
-      player.session.sendLine('{RYou cannot remort while in combat!{x');
-      return;
-    }
-
-    const currentRemorts = getRemortCount(player);
-    const retained = getRetainedSkills(player);
-
-    if (player.level < MAX_PLAYER_LEVEL) {
-      player.session.sendLine(
-        `{YYou must reach Level ${MAX_PLAYER_LEVEL} to Remort (Current: Level ${player.level}, Remort Tier: ${currentRemorts}).{x`
-      );
-      return;
-    }
-
     const parts = args.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) {
-      const classSkills = Object.values(ABILITIES)
+    const sub = (parts[0] || '').toLowerCase();
+
+    // Staff recovery command to restore a retained skill onto a character
+    if (sub === 'addskill' && (player.role === 'ADMIN' || player.role === 'BUILDER')) {
+      const skillName = parts.slice(1).join(' ').toLowerCase();
+      const def = ABILITIES[skillName];
+      if (!def || def.passive) {
+        player.session.sendLine('Usage: `remort addskill <activeSkillOrSpellName>`');
+        return;
+      }
+      const current = getRetainedSkills(player);
+      if (!current.includes(def.name)) {
+        player.flags['remortSkills'] = [...current, def.name];
+      }
+      if (getRemortCount(player) === 0) player.flags['remortCount'] = 1;
+      await PlayerPersistence.savePlayer(player);
+      player.session.sendLine(`{G[Remort] Added '${def.name}' to your retained legacy skills and saved.{x`);
+      return;
+    }
+
+    const room = world.rooms.get(player.roomId);
+    if (!room || (room.id !== 1 && !room.flags.includes('BANK'))) {
+      player.session.sendLine('You must visit the Temple of the Dawn (#1) or a Sacred Sanctuary to ascend.');
+      return;
+    }
+
+    const remortCount = getRemortCount(player);
+    const retained = getRetainedSkills(player);
+    const completedClasses = getCompletedClasses(player);
+
+    if (!sub || sub === 'status' || sub === 'info') {
+      player.session.sendLine('\r\n{M=== Prestige Ascension & Remort Status ==={x');
+      player.session.sendLine(`  Current Tier      : {YRemort ${remortCount}{x`);
+      player.session.sendLine(`  Completed Classes : {C${completedClasses.length > 0 ? completedClasses.join(' -> ') : 'None yet'}{x`);
+      player.session.sendLine(`  Retained Skills   : {G${retained.length > 0 ? retained.join(', ') : 'None'}{x`);
+
+      if (player.level < MAX_PLAYER_LEVEL) {
+        player.session.sendLine(`\r\n{YReach Level ${MAX_PLAYER_LEVEL} to unlock your next Remort ascension.{x`);
+        return;
+      }
+
+      const classAbilities = Object.values(ABILITIES)
         .filter((a) => a.classes.includes(player.characterClass as CharacterClass) && !a.passive)
         .map((a) => a.name);
 
-      player.session.sendLine('\r\n{Y=== Remort & Multiclass Ascension ==={x');
-      player.session.sendLine(`  Current Tier: {MRemort ${currentRemorts}{x -> Ascending to {MRemort ${currentRemorts + 1}{x`);
-      player.session.sendLine('  {GBenefits:{x');
-      player.session.sendLine('    - Resets Level to 1 with +2 to ALL base stats (STR, DEX, CON, INT, WIS)');
-      player.session.sendLine('    - Grants permanent +25 Max HP and +20 Max Mana');
-      player.session.sendLine('    - Choose any class and keep up to 2 active skills/spells from your current class!');
-      player.session.sendLine(`  {CAvailable ${player.characterClass} abilities to keep:{x ${classSkills.join(', ')}`);
-      player.session.sendLine('\r\nUsage: {Wremort <WARRIOR|MAGE|CLERIC|ROGUE> [skill1] [skill2]{x');
-      player.session.sendLine('  (Use quotes for multi-word spells, e.g. `remort WARRIOR heal sanctuary`)');
+      player.session.sendLine('\r\n{YYou have reached Level 50 and are eligible to Remort!{x');
+      player.session.sendLine('  Ascending resets your level to 1, grants +2 permanent stats, +50 HP, +35 Mana, +2 Talent Points,');
+      player.session.sendLine('  and lets you keep up to 2 active skills/spells from your current class forever.');
+      player.session.sendLine(`  {CCurrent Class Abilities:{x ${classAbilities.join(', ')}`);
+      player.session.sendLine('\r\nUsage: `remort <newClass> <skill1> [skill2]`');
+      player.session.sendLine("Example: `remort warrior heal 'divine restoration'`");
       return;
     }
 
-    const chosenClass = parts[0].toUpperCase() as PlayerClass;
-    if (!VALID_CLASSES.includes(chosenClass)) {
-      player.session.sendLine(`{RInvalid class. Choose from: ${VALID_CLASSES.join(', ')}{x`);
+    if (player.level < MAX_PLAYER_LEVEL) {
+      player.session.sendLine(`{RYou must reach Level ${MAX_PLAYER_LEVEL} before you can Remort (Current: Level ${player.level}).{x`);
+      return;
+    }
+    if (player.targetId) {
+      player.session.sendLine('{RYou cannot Remort while in combat!{x');
       return;
     }
 
-    // Parse up to 2 optional skill/spell names (supports quoted multi-word names)
-    const skillArgsRaw = args.trim().slice(parts[0].length).trim();
-    const requestedSkills: string[] = [];
+    const nextClass = sub.toUpperCase() as CharacterClass;
+    if (!['WARRIOR', 'MAGE', 'CLERIC', 'ROGUE'].includes(nextClass)) {
+      player.session.sendLine('Valid classes: `warrior`, `mage`, `cleric`, `rogue`.');
+      return;
+    }
+
+    // Parse remaining tokens (supports single-quoted multi-word skill names like 'divine restoration')
+    const remainder = args.trim().slice(parts[0].length).trim();
+    const chosenSkills: string[] = [];
     const tokenRegex = /'([^']+)'|"([^"]+)"|(\S+)/g;
-    let match: RegExpExecArray | null;
-    while ((match = tokenRegex.exec(skillArgsRaw)) !== null) {
-      const name = (match[1] ?? match[2] ?? match[3]).toLowerCase();
-      if (!requestedSkills.includes(name)) requestedSkills.push(name);
+    let m: RegExpExecArray | null;
+    while ((m = tokenRegex.exec(remainder)) !== null) {
+      const rawSkill = (m[1] ?? m[2] ?? m[3]).toLowerCase();
+      if (!chosenSkills.includes(rawSkill)) chosenSkills.push(rawSkill);
     }
 
-    if (requestedSkills.length > 2) {
-      player.session.sendLine('{RYou may select at most 2 abilities to carry over per remort.{x');
+    if (chosenSkills.length === 0 || chosenSkills.length > 2) {
+      player.session.sendLine("Specify 1 or 2 active abilities from your current class to retain (e.g. `remort mage heal 'holy word'`).");
       return;
     }
 
-    for (const skName of requestedSkills) {
-      const def = ABILITIES[skName];
+    for (const sk of chosenSkills) {
+      const def = ABILITIES[sk];
       if (!def || def.passive || !def.classes.includes(player.characterClass as CharacterClass)) {
-        player.session.sendLine(`{R'${skName}' is not a valid active ability from your current class (${player.characterClass}).{x`);
+        player.session.sendLine(`{R'${sk}' is not a valid active ability of your current class (${player.characterClass}).{x`);
         return;
       }
     }
 
-    // Unequip all gear into inventory so class/level restrictions stay clean
-    for (const [slot, item] of Object.entries(player.equipment)) {
-      delete player.equipment[slot];
-      player.inventory.push(item);
-    }
+    const previousClass = player.characterClass;
+    const nextTier = remortCount + 1;
+    const mergedSkills = Array.from(new Set([...retained, ...chosenSkills]));
+    const updatedHistory = [...completedClasses, previousClass];
 
-    const nextRemort = currentRemorts + 1;
-    const statBonus = nextRemort * 2;
-    const baseCfg = CLASS_CONFIG[chosenClass];
-
-    player.characterClass = chosenClass;
+    const cfg = CLASS_CONFIG[nextClass];
+    player.characterClass = nextClass;
     player.level = 1;
     player.exp = 0;
-    player.maxHp = baseCfg.baseHp + nextRemort * 25;
+
+    player.stats.str += 2;
+    player.stats.dex += 2;
+    player.stats.con += 2;
+    player.stats.int += 2;
+    player.stats.wis += 2;
+
+    player.maxHp = cfg.baseHp + nextTier * 50;
     player.hp = player.maxHp;
-    player.maxMana = baseCfg.baseMana + nextRemort * 20;
+    player.maxMana = cfg.baseMana + nextTier * 35;
     player.mana = player.maxMana;
     player.moves = player.maxMoves;
-    player.stats = {
-      str: baseCfg.stats.str + statBonus,
-      dex: baseCfg.stats.dex + statBonus,
-      con: baseCfg.stats.con + statBonus,
-      int: baseCfg.stats.int + statBonus,
-      wis: baseCfg.stats.wis + statBonus,
-    };
 
-    const mergedSkills = Array.from(new Set([...retained, ...requestedSkills])).slice(-4);
-    player.flags['remortCount'] = nextRemort;
+    player.flags['remortCount'] = nextTier;
     player.flags['remortSkills'] = mergedSkills;
+    player.flags['remortHistory'] = updatedHistory;
 
     if (TalentManager.getTotalEarnedPoints(player) < MAX_TOTAL_TALENT_POINTS) {
       player.talentPoints = Math.min(
@@ -130,17 +153,18 @@ export function registerRemortCommands(registry: CommandRegistry): void {
       );
     }
 
+    // Immediately persist the ascension, retained skills, and class history to PostgreSQL
     await PlayerPersistence.savePlayer(player);
 
-    player.session.sendLine(`\r\n{M*** CONGRATULATIONS! YOU HAVE ASCENDED TO REMORT TIER ${nextRemort}! ***{x`);
-    player.session.sendLine(`{GYou are reborn as a Level 1 ${chosenClass} with +${statBonus} permanent stats!{x`);
-    if (mergedSkills.length > 0) {
-      player.session.sendLine(`{CRetained Multiclass Abilities:{x ${mergedSkills.join(', ')}`);
-    }
+    player.session.sendLine(`\r\n{M*** ASCENSION COMPLETE! You are now a Remort ${nextTier} ${nextClass}! ***{x`);
+    player.session.sendLine(`{CCompleted Classes:{x ${updatedHistory.join(' -> ')}`);
+    player.session.sendLine(`{GRetained Legacy Skills:{x ${mergedSkills.join(', ')}`);
 
     for (const other of world.players.values()) {
       if (other.characterId !== player.characterId) {
-        other.session.sendLine(`\r\n{Y[ANNOUNCEMENT] ${player.name} has ascended to Remort Tier ${nextRemort} as a ${chosenClass}!{x`);
+        other.session.sendLine(
+          `\r\n{Y[Ascension] ${player.name} has transcended mortality and reborn as a Remort ${nextTier} ${nextClass}!{x`
+        );
       }
     }
   }, ['ascend'], { category: 'General' });

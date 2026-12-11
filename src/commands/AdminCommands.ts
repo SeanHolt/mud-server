@@ -9,6 +9,7 @@ import { World } from "../world/World.js";
 import { CommandRegistry } from "./CommandRegistry.js";
 import { AuditLogger } from "../db/AuditLogger.js";
 import { FEATURE_CATALOG, FeatureFlags, FeatureKey } from "../engine/FeatureFlags.js";
+import { AffectManager } from '../combat/Affects.js';
 
 function isAdmin(player: LivePlayer): boolean {
   if (player.role === "ADMIN") return true;
@@ -339,38 +340,62 @@ export function registerAdminCommands(registry: CommandRegistry): void {
     { category: "OLC / Admin", builderOnly: true },
   );
 
-  registry.register(
-    "purge",
-    (player, args, world) => {
-      if (!isStaff(player)) return;
-      const room = world.rooms.get(player.roomId);
-      if (!room) return;
+  registry.register('purge', (player, args, world) => {
+    if (!isStaff(player)) return;
+    const room = world.rooms.get(player.roomId);
+    if (!room) return;
 
-      const mode = args.trim().toLowerCase() || "all";
-      let clearedMobs = 0;
-      let clearedItems = 0;
+    const kw = args.trim().toLowerCase();
 
-      if (mode === "all" || mode === "mob" || mode === "mobs") {
-        clearedMobs = room.mobs.size;
-        room.mobs.clear();
-      }
-      if (mode === "all" || mode === "item" || mode === "items") {
-        clearedItems = room.items.length;
-        room.items = [];
-      }
-
-      player.session.sendLine(
-        `{YPurged ${clearedMobs} mob(s) and ${clearedItems} ground item(s) from this room.{x`,
+    // 1. Targeted purge: `purge <keyword>` removes the first matching mob or floor item
+    if (kw) {
+      const targetMob = Array.from(room.mobs.values()).find((m) =>
+        m.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
       );
-      room.broadcast(
-        `${player.name} gestures, and the room is cleansed.`,
-        player.characterId,
-      );
-    },
-    [],
-    { category: "OLC / Admin", builderOnly: true },
-  );
 
+      if (targetMob) {
+        for (const p of room.players.values()) {
+          if (p.targetId === targetMob.instanceId) p.targetId = undefined;
+        }
+        AffectManager.clearMobAffects(targetMob.instanceId);
+        room.mobs.delete(targetMob.instanceId);
+        player.session.sendLine(`{YYou disintegrate ${targetMob.shortDesc} into nothingness.{x`);
+        room.broadcast(`${player.name} gestures sharply, and ${targetMob.shortDesc} vanishes in a puff of smoke!`, player.characterId);
+        return;
+      }
+
+      const itemIdx = room.items.findIndex((i) =>
+        i.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
+      );
+
+      if (itemIdx !== -1) {
+        const [removedItem] = room.items.splice(itemIdx, 1);
+        player.session.sendLine(`{YYou disintegrate ${removedItem.shortDesc} into nothingness.{x`);
+        room.broadcast(`${player.name} gestures sharply, and ${removedItem.shortDesc} vanishes in a puff of smoke!`, player.characterId);
+        return;
+      }
+
+      player.session.sendLine(`No mob or floor item matching '${args.trim()}' found in this room.`);
+      return;
+    }
+
+    // 2. Room-wide purge: `purge` with no arguments removes all mobs and floor items
+    const mobCount = room.mobs.size;
+    const itemCount = room.items.length;
+
+    for (const mob of room.mobs.values()) {
+      AffectManager.clearMobAffects(mob.instanceId);
+    }
+    for (const p of room.players.values()) {
+      p.targetId = undefined;
+    }
+
+    room.mobs.clear();
+    room.items.length = 0;
+
+    player.session.sendLine(`{YPurged ${mobCount} mob(s) and ${itemCount} item(s) from the room.{x`);
+    room.broadcast(`${player.name} waves a hand, purging all creatures and objects from the area!`, player.characterId);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
   registry.register(
     "peace",
     (player, _args, world) => {

@@ -20,7 +20,7 @@ import { registerSocialCommands } from "./SocialCommands.js";
 import { registerBestiaryCommands } from "./BestiaryCommands.js";
 import { getPlayerPref, registerConfigCommands } from "./ConfigCommands.js";
 import { registerMarketCommands } from "./MarketCommands.js";
-import { getRemortCount, registerRemortCommands } from "./RemortCommands.js";
+import { getCompletedClasses, getRemortCount, getRetainedSkills, registerRemortCommands } from './RemortCommands.js';
 import { registerBoardMailCommands } from "./BoardMailCommands.js";
 import { AuditLogger } from "../db/AuditLogger.js";
 import { SessionRouter } from "../states/ConnectionState.js";
@@ -42,6 +42,7 @@ import { registerDungeonCommands } from './DungeonCommands.js';
 import { DungeonManager } from '../world/DungeonManager.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
 import { registerBankCommands } from './BankCommands.js';
+import { registerAdminCommands } from "./AdminCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -85,6 +86,7 @@ export class CommandRegistry {
     registerDungeonCommands(this);
     registerAliasCommands(this);
     registerTrainPracticeCommands(this);
+    registerAdminCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {
@@ -582,6 +584,14 @@ export class CommandRegistry {
         player.session.sendLine(
           `\r\n{Y=== ${player.name} - Level ${player.level} ${player.characterClass} ${getRemortCount(player) > 0 ? `[R${getRemortCount(player)}]` : ''} ==={x`,
         );
+        const completed = getCompletedClasses(player);
+        const legacy = getRetainedSkills(player);
+        if (completed.length > 0 || getRemortCount(player) > 0) {
+          player.session.sendLine(`  Remort Tier: R${getRemortCount(player)} | Completed Classes: ${completed.join(' -> ') || 'None'}`);
+        }
+        if (legacy.length > 0) {
+          player.session.sendLine(`  Legacy Skills: {G${legacy.join(', ')}{x`);
+        }
         player.session.sendLine(
           `  HP:   {G${player.hp}/${effMaxHp}{x   Mana: {C${player.mana}/${effMaxMana}{x   Moves: {Y${player.moves}/${player.maxMoves}{x`,
         );

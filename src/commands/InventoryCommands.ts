@@ -334,4 +334,82 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.characterId,
       );
   });
+  registry.register('give', (player, args, world) => {
+    const parts = args.trim().split(/\s+/).filter(Boolean);
+    if (parts.length < 2) {
+      player.session.sendLine('Usage: `give <item> <player>` or `give <amount> gold <player>`');
+      return;
+    }
+
+    const room = world.rooms.get(player.roomId);
+    if (!room) return;
+
+    // 1. Check gold transfer: `give <amount> gold <player>` or `give <amount> coins <player>`
+    if (parts.length >= 3 && (parts[1].toLowerCase() === 'gold' || parts[1].toLowerCase() === 'coins')) {
+      const amount = Number.parseInt(parts[0], 10);
+      if (Number.isNaN(amount) || amount <= 0) {
+        player.session.sendLine('Specify a positive amount of gold to give.');
+        return;
+      }
+      if (player.gold < amount) {
+        player.session.sendLine(`{RYou only have ${player.gold} gold on hand.{x`);
+        return;
+      }
+
+      const targetKw = parts[2].toLowerCase();
+      const recipient = Array.from(room.players.values()).find((p) =>
+        p.name.toLowerCase().startsWith(targetKw)
+      );
+      if (!recipient) {
+        player.session.sendLine("They aren't here.");
+        return;
+      }
+      if (recipient.characterId === player.characterId) {
+        player.session.sendLine('You already hold your own gold.');
+        return;
+      }
+
+      player.gold -= amount;
+      recipient.gold += amount;
+
+      player.session.sendLine(`{YYou give ${amount} gold to ${recipient.name}.{x`);
+      recipient.session.sendLine(`{Y${player.name} gives you ${amount} gold.{x`);
+      room.broadcast(`${player.name} gives some gold to ${recipient.name}.`, player.characterId);
+      return;
+    }
+
+    // 2. Item transfer: `give <itemKeyword> <playerName>`
+    const targetKw = parts[parts.length - 1].toLowerCase();
+    const itemKw = parts.slice(0, -1).join(' ');
+
+    const item = matchItem(player.inventory, itemKw);
+    if (!item) {
+      player.session.sendLine("You aren't carrying any item matching that name.");
+      return;
+    }
+    if (item.properties.bound) {
+      player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be given away!{x`);
+      return;
+    }
+
+    const recipient = Array.from(room.players.values()).find((p) =>
+      p.name.toLowerCase().startsWith(targetKw)
+    );
+    if (!recipient) {
+      player.session.sendLine("They aren't here.");
+      return;
+    }
+    if (recipient.characterId === player.characterId) {
+      player.session.sendLine('You already have that item.');
+      return;
+    }
+
+    player.inventory = player.inventory.filter((i) => i !== item);
+    recipient.inventory.push(item);
+
+    player.session.sendLine(`{GYou give ${item.shortDesc} to ${recipient.name}.{x`);
+    recipient.session.sendLine(`{G${player.name} gives you ${item.shortDesc}.{x`);
+    room.broadcast(`${player.name} gives ${item.shortDesc} to ${recipient.name}.`, player.characterId);
+  }, [], { category: 'Items' });
+
 }
