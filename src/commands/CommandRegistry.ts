@@ -38,6 +38,8 @@ import { registerMentorCommands } from './MentorCommands.js';
 import { registerTalentCommands } from './TalentCommands.js';
 import { registerKeyringCommands } from './KeyringCommands.js';
 import { ASCENSION_EXP_PER_POINT } from "../combat/Talents.js";
+import { registerDungeonCommands } from './DungeonCommands.js';
+import { DungeonManager } from '../world/DungeonManager.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -77,6 +79,7 @@ export class CommandRegistry {
     registerMentorCommands(this);
     registerAffectCommands(this);
     registerRiftCommands(this);
+    registerDungeonCommands(this);
     registerAliasCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
@@ -247,6 +250,10 @@ export class CommandRegistry {
       }
       if (RiftManager.getRunForPlayer(player.characterId)) {
         player.session.sendLine('{YYou cannot recall inside an Endless Rift! Use `rift leave` to exit and record your score.{x');
+        return;
+      }
+      if (DungeonManager.getInstanceForPlayer(player.characterId)) {
+        player.session.sendLine('{YYou cannot recall inside an instanced Dungeon/Raid! Use `dungeon leave` to exit.{x');
         return;
       }
       if (player.flags['position'] === 'RESTING') {
@@ -602,6 +609,8 @@ export class CommandRegistry {
       if (activeRift) {
         await RiftManager.endRun(activeRift, world, `${player.name} disconnected from the Rift.`);
       }
+      await DungeonManager.removePlayerFromInstance(player, world);
+
       await PlayerPersistence.savePlayer(player);
 
       player.session.sendLine(

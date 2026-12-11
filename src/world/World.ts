@@ -10,6 +10,7 @@ import {
   recipes,
   SetTierConfig,
   equipmentSets,
+  dungeonTemplates,
 } from "../db/schema.js";
 import { Room } from "./Room.js";
 import { LiveMob, LivePlayer } from "./Entities.js";
@@ -20,6 +21,7 @@ export type ScriptRecord = typeof scripts.$inferSelect;
 export type ZoneRecord = typeof zones.$inferSelect;
 export type QuestRecord = typeof quests.$inferSelect;
 export type RecipeRecord = typeof recipes.$inferSelect;
+export type DungeonTemplate = typeof dungeonTemplates.$inferSelect;
 
 export class World {
   public rooms: Map<number, Room> = new Map();
@@ -31,6 +33,7 @@ export class World {
   public quests: Map<number, QuestRecord> = new Map();
   public recipes: Map<number, RecipeRecord> = new Map();
   public equipmentSets: Map<string, { id: number; name: string; displayName: string; tiers: SetTierConfig[] }> = new Map();
+  public dungeonPrototypes: Map<number, DungeonTemplate> = new Map();
 
   public async loadFromDatabase(): Promise<void> {
     this.rooms.clear();
@@ -40,6 +43,7 @@ export class World {
     this.quests.clear();
     this.recipes.clear();
     this.equipmentSets.clear();
+    this.dungeonPrototypes.clear();
 
     const [
       allZones,
@@ -50,6 +54,7 @@ export class World {
       allQuests,
       allRecipes,
       allSets,
+      allDungeons,
     ] = await Promise.all([
       db.select().from(zones),
       db.select().from(roomTemplates),
@@ -59,6 +64,7 @@ export class World {
       db.select().from(quests),
       db.select().from(recipes),
       db.select().from(equipmentSets),
+      db.select().from(dungeonTemplates),
     ]);
 
     for (const z of allZones) {
@@ -66,6 +72,9 @@ export class World {
     }
     for (const eqsets of allSets) {
       this.equipmentSets.set(eqsets.name, eqsets)
+    }
+    for (const d of allDungeons) {
+      this.dungeonPrototypes.set(d.id, d);
     }
     for (const r of allRooms) {
       this.rooms.set(r.id, new Room(r));

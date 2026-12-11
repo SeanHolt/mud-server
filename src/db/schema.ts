@@ -96,6 +96,29 @@ export const zones = pgTable("zones", {
   minLevel: integer("min_level").default(1).notNull(),
   maxLevel: integer("max_level").default(50).notNull(),
 });
+export const dungeonTemplates = pgTable('dungeon_templates', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 64 }).notNull(),
+  dungeonType: varchar('dungeon_type', { length: 16 }).default('DUNGEON').notNull(), // 'DUNGEON' | 'RAID'
+  minLevel: integer('min_level').default(1).notNull(),
+  maxLevel: integer('max_level').default(50).notNull(),
+  maxPlayers: integer('max_players').default(5).notNull(),
+  generationMode: varchar('generation_mode', { length: 16 }).default('DYNAMIC').notNull(), // 'DYNAMIC' | 'HANDCRAFTED'
+  roomCount: integer('room_count').default(8).notNull(),
+  startRoomId: integer('start_room_id'),
+  endRoomId: integer('end_room_id'),
+  trashMobIds: jsonb('trash_mob_ids').$type<number[]>().default([]).notNull(),
+  bossMobId: integer('boss_mob_id'),
+  cooldownMinutes: integer('cooldown_minutes').default(30).notNull(),
+});
+export const characterDungeonLockouts = pgTable('character_dungeon_lockouts', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  dungeonTemplateId: integer('dungeon_template_id').references(() => dungeonTemplates.id, { onDelete: 'cascade' }).notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+}, (table) => ({
+  charDungeonUnique: uniqueIndex('char_dungeon_lockout_idx').on(table.characterId, table.dungeonTemplateId),
+}));
 
 export const roomTemplates = pgTable("room_templates", {
   id: serial("id").primaryKey(),

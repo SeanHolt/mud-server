@@ -14,6 +14,7 @@ import { RiftManager } from '../world/RiftGenerator.js';
 import { getMentorXpMultiplier } from '../commands/MentorCommands.js';
 import { TalentManager } from './Talents.js';
 import { addKeyToKeyring } from '../commands/KeyringCommands.js';
+import { DungeonManager } from '../world/DungeonManager.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -275,6 +276,7 @@ export class CombatManager {
 
     BestiaryTracker.recordKill(killer, mob);
     RiftManager.onMobKilled(mob, world);
+    void DungeonManager.onMobKilled(mob, world);
 
     const corpseContents: LiveItem[] = [];
     const lootRules = mob.aiFlags.filter((f) => f.startsWith('LOOT_'));
@@ -394,6 +396,15 @@ export class CombatManager {
     const activeRift = RiftManager.getRunForPlayer(player.characterId);
     if (activeRift) {
       void RiftManager.endRun(activeRift, world, `${player.name} fell in battle on Floor ${activeRift.floor}!`);
+      return;
+    }
+    const activeDungeon = DungeonManager.getInstanceForPlayer(player.characterId);
+    if (activeDungeon) {
+      void DungeonManager.removePlayerFromInstance(
+        player,
+        world,
+        `You were defeated inside ${activeDungeon.template.name} and returned to Town Square.`
+      );
       return;
     }
 

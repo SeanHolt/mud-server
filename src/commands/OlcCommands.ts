@@ -23,6 +23,8 @@ import { ScriptEditState } from "../states/ScriptEditState.js";
 import { AuditLogger } from "../db/AuditLogger.js";
 import { Room } from "../world/Room.js";
 import { SetEditState } from "../states/SetEditState.js";
+import { dungeonTemplates } from '../db/schema.js';
+import { DungeonEditState } from '../states/DungeonEditState.js';
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === "BUILDER" || player.role === "ADMIN") return true;
@@ -34,6 +36,81 @@ export function registerOlcCommands(
   registry: CommandRegistry,
   router: SessionRouter,
 ): void {
+  registry.register('dlist', (player, _args, world) => {
+    if (!isBuilder(player)) return;
+    player.session.sendLine('\r\n{Y=== Configured Instanced Dungeons & Raids ==={x');
+    if (world.dungeonPrototypes.size === 0) {
+      player.session.sendLine('  No dungeons or raids created yet. Use `dedit create <name>`.');
+      return;
+    }
+    for (const d of world.dungeonPrototypes.values()) {
+      const modeInfo =
+        d.generationMode === 'DYNAMIC'
+          ? `DYNAMIC (${d.roomCount} rooms)`
+          : `HANDCRAFTED (#${d.startRoomId ?? '?'} -> #${d.endRoomId ?? '?'})`;
+      player.session.sendLine(
+        `  [{G#${d.id}{x] [${d.dungeonType.padEnd(7)}] {W${d.name.padEnd(24)}{x | Lvl ${d.minLevel}-${d.maxLevel} | Max ${d.maxPlayers}p | ${modeInfo}`
+      );
+    }
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('dedit', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    if (!args) return player.session.sendLine('Usage: `dedit <dungeonId>` or `dedit create <name>`');
+
+    const parts = args.trim().split(/\s+/);
+    if (parts[0].toLowerCase() === 'create') {
+      const name = parts.slice(1).join(' ').trim() || 'Forgotten Vault';
+      const [created] = await db.insert(dungeonTemplates).values({
+        name,
+        dungeonType: 'DUNGEON',
+        minLevel: 1,
+        maxLevel: 50,
+        maxPlayers: 5,
+        generationMode: 'DYNAMIC',
+        roomCount: 8,
+        trashMobIds: [],
+        cooldownMinutes: 30,
+      }).returning();
+
+      world.dungeonPrototypes.set(created.id, created);
+      router.setState(player.session, new DungeonEditState(router, player, created));
+      return;
+    }
+
+    const id = Number.parseInt(parts[0], 10);
+    const existing = !Number.isNaN(id) ? world.dungeonPrototypes.get(id) : undefined;
+    if (!existing) {
+      player.session.sendLine(`Dungeon #${parts[0]} not found. Use \`dlist\` or \`dedit create <name>\`.`);
+      return;
+    }
+
+    router.setState(player.session, new DungeonEditState(router, player, existing));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
+  registry.register('ddel', async (player, args, world) => {
+    if (!isBuilder(player)) return;
+    const id = Number.parseInt(args, 10);
+    const target = world.dungeonPrototypes.get(id);
+    if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: `ddel <dungeonId>`');
+
+    const snapshot = structuredClone({ ...target });
+    await db.delete(dungeonTemplates).where(eq(dungeonTemplates.id, id));
+    world.dungeonPrototypes.delete(id);
+
+    await AuditLogger.log({
+      actorName: player.name,
+      actorRole: player.role,
+      category: 'OLC',
+      action: 'DELETE_DUNGEON',
+      targetType: 'DUNGEON',
+      targetId: id,
+      summary: `Deleted Dungeon/Raid #${id} (${target.name})`,
+      beforeSnapshot: snapshot,
+    });
+    player.session.sendLine(`{YDeleted Dungeon/Raid #${id}.${'{x'}`);
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
   registry.register('setlist', async (player) => {
     if (!isBuilder(player)) return;
     const rows = await db.select().from(equipmentSets);

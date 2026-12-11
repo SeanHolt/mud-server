@@ -9,6 +9,7 @@ import {
   quests,
   recipes,
   scripts,
+  dungeonTemplates,
 } from './schema.js';
 import { Room } from '../world/Room.js';
 import { World } from '../world/World.js';
@@ -22,7 +23,8 @@ export type AuditTargetType =
   | 'RECIPE'
   | 'SCRIPT'
   | 'ACCOUNT'
-  | 'PLAYER';
+  | 'PLAYER'
+  | 'DUNGEON';
 
 export interface AuditEntryInput {
   actorName: string;
@@ -87,6 +89,13 @@ export class AuditLogger {
       } else {
         world.rooms.set(id, new Room({ id, ...payload }));
       }
+    } else if (entry.targetType === 'DUNGEON') {
+      const payload = snap as typeof dungeonTemplates.$inferInsert;
+      await db.insert(dungeonTemplates).values({ ...payload, id }).onConflictDoUpdate({
+        target: dungeonTemplates.id,
+        set: payload,
+      });
+      world.dungeonPrototypes.set(id, { ...(snap as typeof dungeonTemplates.$inferSelect), id });
     } else if (entry.targetType === 'MOB') {
       const payload = {
         zoneId: Number(snap.zoneId),
