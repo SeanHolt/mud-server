@@ -8,6 +8,7 @@ import { getRetainedSkills } from "./RemortCommands.js";
 import { GroupManager } from "./GroupCommands.js";
 import { RiftManager } from '../world/RiftGenerator.js';
 import { TalentManager } from '../combat/Talents.js';
+import { getProficiencyMultiplier, tryImproveSkillPassive } from './TrainPracticeCommands.js';
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -41,13 +42,11 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     let abilityKey = '';
     let targetArg = '';
 
-    // 1. Check for quoted multi-word spell name (e.g. 'magic missile' goblin)
     const quoteMatch = /^['"]([^'"]+)['"]\s*(.*)$/.exec(trimmed);
     if (quoteMatch) {
       abilityKey = quoteMatch[1].toLowerCase();
       targetArg = quoteMatch[2].trim();
     } else {
-      // 2. Match longest known ability prefix (supports unquoted multi-word spells like `magic missile goblin`)
       const lower = trimmed.toLowerCase();
       const matchedName = Object.keys(ABILITIES)
         .sort((a, b) => b.length - a.length)
@@ -79,7 +78,6 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       return;
     }
 
-    // Apply Rift Boon mana cost discount (Arcane Echo: 25% less mana)
     const manaMult = ability.manaCost > 0 && RiftManager.hasBoon(player.characterId, 'arcane_echo') ? 0.75 : 1.0;
     const effectiveManaCost = ability.manaCost > 0 ? Math.max(1, Math.floor(ability.manaCost * manaMult)) : 0;
 
@@ -90,6 +88,8 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
     const room = world.rooms.get(player.roomId);
     if (!room) return;
+
+    const profMult = getProficiencyMultiplier(player, ability.name);
 
     if (ability.targetType === 'SELF_OR_ALLY') {
       let targetPlayer: LivePlayer | undefined = player;
@@ -117,6 +117,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       player.mana -= effectiveManaCost;
       player.waitTicks = ability.waitTicks;
       ability.execute(player, targetPlayer, room);
+      tryImproveSkillPassive(player, ability.name);
       return;
     }
 
@@ -135,7 +136,8 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
       const targets = Array.from(room.mobs.values());
       const hpSnapshot = new Map(targets.map((m) => [m.instanceId, m.hp]));
-      ability.execute(player, targets[0], room);
+      ability.execute(player, undefined, room);
+      tryImproveSkillPassive(player, ability.name);
 
       const tBonuses = TalentManager.getBonuses(player);
       const spellPowerMult = ability.manaCost > 0 ? 1 + tBonuses.spellPowerPct / 100 : 1.0;
@@ -164,7 +166,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
           const finalDealt = Math.max(
             1,
-            Math.floor(rawDealt * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
+            Math.floor(rawDealt * profMult * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
           );
           mob.hp = before - finalDealt;
         }
@@ -179,7 +181,6 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       return;
     }
 
-    // SINGLE_ENEMY target resolution
     if (room.flags.includes('SAFE')) {
       player.session.sendLine('{YThis is a safe sanctuary. Violence is forbidden here.{x');
       return;
@@ -205,8 +206,8 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
     const hpBefore = mob.hp;
     ability.execute(player, mob, room);
+    tryImproveSkillPassive(player, ability.name);
 
-    // Apply Bestiary mastery, elemental weakness/resistance, and Rift Boon multipliers
     const rawDealt = Math.max(0, hpBefore - mob.hp);
     if (rawDealt > 0) {
       const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
@@ -236,7 +237,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
       const finalDealt = Math.max(
         1,
-        Math.floor(rawDealt * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
+        Math.floor(rawDealt * profMult * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
       );
       mob.hp = hpBefore - finalDealt;
       if (isSpellCrit) {
@@ -251,6 +252,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       if (!mob.targetId) mob.targetId = String(player.characterId);
     }
   };
+
 
 
   registry.register("cast", invokeAbility, ["c", "skill"]);

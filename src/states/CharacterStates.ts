@@ -10,6 +10,7 @@ import {
   characterMentorships,
   characterTalents,
   characterKeyring,
+  characterSkills,
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
@@ -140,6 +141,15 @@ export class CharacterSelectState implements ConnectionState {
     for (const row of talentRows) {
       talents.set(row.nodeKey, row.rank);
     }
+    const skillRows = await db
+      .select()
+      .from(characterSkills)
+      .where(eq(characterSkills.characterId, charRow.id));
+    const skillProficiency = new Map<string, number>();
+    for (const row of skillRows) {
+      skillProficiency.set(row.skillName, row.proficiency);
+    }
+
     const keyringRows = await db
       .select()
       .from(characterKeyring)
@@ -176,6 +186,9 @@ export class CharacterSelectState implements ConnectionState {
       ascensionExp: charRow.ascensionExp,
       talents,
       keyring,
+      trains: charRow.trains,
+      practices: charRow.practices,
+      skillProficiency,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];

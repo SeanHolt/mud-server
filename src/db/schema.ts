@@ -55,6 +55,8 @@ export const characters = pgTable('characters', {
   characterClass: varchar("character_class", { length: 16 })
     .default("WARRIOR")
     .notNull(),
+  trains: integer('trains').default(2).notNull(),
+  practices: integer('practices').default(5).notNull(),
   exp: integer('exp').default(0).notNull(),
   talentPoints: integer('talent_points').default(0).notNull(),
   ascensionExp: integer('ascension_exp').default(0).notNull(),
@@ -70,7 +72,14 @@ export const characters = pgTable('characters', {
   flags: jsonb('flags').$type<Record<string, boolean | number | string | string[]>>().default({}).notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
-
+export const characterSkills = pgTable('character_skills', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  skillName: varchar('skill_name', { length: 48 }).notNull(),
+  proficiency: integer('proficiency').default(25).notNull(), // 1 - 100
+}, (table) => ({
+  charSkillUnique: uniqueIndex('char_skill_idx').on(table.characterId, table.skillName),
+}));
 export const characterTalents = pgTable('character_talents', {
   id: serial('id').primaryKey(),
   characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),

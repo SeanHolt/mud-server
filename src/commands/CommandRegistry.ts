@@ -40,6 +40,7 @@ import { registerKeyringCommands } from './KeyringCommands.js';
 import { ASCENSION_EXP_PER_POINT } from "../combat/Talents.js";
 import { registerDungeonCommands } from './DungeonCommands.js';
 import { DungeonManager } from '../world/DungeonManager.js';
+import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -81,6 +82,7 @@ export class CommandRegistry {
     registerRiftCommands(this);
     registerDungeonCommands(this);
     registerAliasCommands(this);
+    registerTrainPracticeCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {
@@ -584,6 +586,9 @@ export class CommandRegistry {
         player.session.sendLine(
           `  STR: ${player.stats.str}(+${bonuses.str})  DEX: ${player.stats.dex}(+${bonuses.dex})  CON: ${player.stats.con}(+${bonuses.con})  INT: ${player.stats.int}(+${bonuses.int})  WIS: ${player.stats.wis}(+${bonuses.wis})`,
         );
+        player.session.sendLine(
+          `  Trains: ${player.trains} | Practices: ${player.practices}`
+        )
         player.session.sendLine(
           `  Hitroll: {G+${bonuses.hitroll}{x   Damroll: {R+${bonuses.damroll}{x   Armor Class: {C${ac}{x`,
         );

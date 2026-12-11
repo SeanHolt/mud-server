@@ -11,7 +11,7 @@ import { syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
 const MOB_BEHAVIOR_OPTIONS = [
   'SENTINEL', 'WANDER', 'AGGRESSIVE', 'ASSIST', 'SHOPKEEPER',
   'WEAK_FIRE', 'WEAK_ICE', 'WEAK_LIGHTNING', 'WEAK_HOLY', 'WEAK_SHADOW', 'WEAK_PHYSICAL',
-  'RES_FIRE', 'RES_ICE', 'RES_LIGHTNING', 'RES_HOLY', 'RES_SHADOW', 'RES_PHYSICAL',
+  'RES_FIRE', 'RES_ICE', 'RES_LIGHTNING', 'RES_HOLY', 'RES_SHADOW', 'RES_PHYSICAL', 'GUILDMASTER',
 ];
 
 export class MobEditState extends MenuOlcState {

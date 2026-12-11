@@ -53,7 +53,8 @@ export interface AbilityDef {
   description: string;
   element?: ElementType;
   passive?: boolean;
-  execute(player: LivePlayer, target: LiveMob | LivePlayer, room: Room): void;
+  execute(player: LivePlayer, target: LiveMob | LivePlayer | undefined, room: Room): void;
+
 }
 
 export const ABILITIES: Record<string, AbilityDef> = {

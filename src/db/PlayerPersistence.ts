@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from './index.js';
-import { characterBestiary, characters, itemInstances, characterAliases, characterTalents, characterKeyring, } from './schema.js';
+import { characterBestiary, characters, itemInstances, characterAliases, characterTalents, characterKeyring, characterSkills, } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
 export class PlayerPersistence {
@@ -19,6 +19,8 @@ export class PlayerPersistence {
       flags: player.flags,
       talentPoints: player.talentPoints,
       ascensionExp: player.ascensionExp,
+      trains: player.trains,
+      practices: player.practices,
       updatedAt: new Date(),
     }).where(eq(characters.id, player.characterId));
 
@@ -84,6 +86,16 @@ export class PlayerPersistence {
           characterId: player.characterId,
           nodeKey,
           rank,
+        }))
+      );
+    }
+    await db.delete(characterSkills).where(eq(characterSkills.characterId, player.characterId));
+    if (player.skillProficiency.size > 0) {
+      await db.insert(characterSkills).values(
+        Array.from(player.skillProficiency.entries()).map(([skillName, proficiency]) => ({
+          characterId: player.characterId,
+          skillName,
+          proficiency,
         }))
       );
     }

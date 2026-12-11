@@ -15,6 +15,7 @@ import { getMentorXpMultiplier } from '../commands/MentorCommands.js';
 import { TalentManager } from './Talents.js';
 import { addKeyToKeyring } from '../commands/KeyringCommands.js';
 import { DungeonManager } from '../world/DungeonManager.js';
+import { getSkillProficiency, tryImproveSkillPassive } from '../commands/TrainPracticeCommands.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -361,11 +362,13 @@ export class CombatManager {
       const nextLevelExp = getExpForNextLevel(member.level);
       if (member.level < MAX_PLAYER_LEVEL && member.exp >= nextLevelExp) {
         member.level += 1;
+        member.trains += 1;
+        member.practices += 3;
         member.maxHp += 15;
         member.hp = member.maxHp;
         member.maxMana += 10;
         member.mana = member.maxMana;
-        member.session.sendLine(`{G*** YOU HAVE REACHED LEVEL ${member.level}! ***{x`);
+        member.session.sendLine(`{G*** YOU HAVE REACHED LEVEL ${member.level}! (+1 Train, +3 Practices) ***{x`);
       } else if (member.level >= MAX_PLAYER_LEVEL) {
         TalentManager.awardMaxLevelExp(member, Math.max(10, Math.floor(adjustedExp / recipients.length)));
       }
@@ -454,26 +457,32 @@ export class CombatManager {
   public static tryDodgeOrParry(player: LivePlayer, mob: LiveMob): boolean {
     const effDex = ItemStats.getEffectiveStat(player, 'dex');
     const effStr = ItemStats.getEffectiveStat(player, 'str');
-    const isWarrior = player.characterClass === 'WARRIOR';
-    const isRogue = player.characterClass === 'ROGUE';
+    const hasWeapon = Boolean(player.equipment['WIELD']);
+    const hasShield = Boolean(player.equipment['SHIELD']);
 
-    // 1. Dodge check (Level 2+)
-    if (player.level >= 2) {
-      const classBonus = isRogue ? 8 : isWarrior ? 4 : 2;
-      const raceDodge = getPlayerRace(player).dodgeBonus;
-      const dodgeChance = Math.min(40, Math.max(3, classBonus + raceDodge + (effDex - 10) * 1.5 + player.level * 0.25));
-      if (Math.random() * 100 < dodgeChance) {
-        player.session.sendLine(`{CYou deftly dodge ${mob.shortDesc}'s attack!{x`);
-        return true;
-      }
+    // 1. Passive Dodge check (scaled by 'dodge' skill proficiency)
+    const dodgeProfMult = 0.5 + (getSkillProficiency(player, 'dodge') / 100) * 0.5;
+    const classDodgeBonus = player.characterClass === 'ROGUE' ? 10 : 0;
+    const raceDodge = getPlayerRace(player).dodgeBonus;
+    const rawDodge = classDodgeBonus + raceDodge + (effDex - 10) * 1.5 + player.level * 0.25;
+    const dodgeChance = Math.min(40, Math.max(3, rawDodge * dodgeProfMult));
+
+    if (Math.random() * 100 < dodgeChance) {
+      player.session.sendLine(`{CYou deftly dodge ${mob.shortDesc}'s attack!{x`);
+      tryImproveSkillPassive(player, 'dodge');
+      return true;
     }
 
-    // 2. Parry check (Level 4+, requires an equipped weapon, non-Mage)
-    if (player.level >= 4 && player.characterClass !== 'MAGE' && player.equipment['WIELD']) {
-      const classBonus = isWarrior ? 10 : isRogue ? 5 : 3;
-      const parryChance = Math.min(35, Math.max(3, classBonus + Math.floor((effStr + effDex - 20) * 0.8) + player.level * 0.25));
+    // 2. Passive Parry check (requires a wielded weapon or shield; scaled by 'parry' proficiency)
+    if (hasWeapon || hasShield) {
+      const parryProfMult = 0.5 + (getSkillProficiency(player, 'parry') / 100) * 0.5;
+      const classParryBonus = player.characterClass === 'WARRIOR' ? 10 : hasShield ? 5 : 0;
+      const rawParry = classParryBonus + (effStr - 10) * 1.2 + (effDex - 10) * 0.5 + player.level * 0.25;
+      const parryChance = Math.min(35, Math.max(2, rawParry * parryProfMult));
+
       if (Math.random() * 100 < parryChance) {
-        player.session.sendLine(`{YYou parry ${mob.shortDesc}'s blow with your weapon!{x`);
+        player.session.sendLine(`{YYou parry ${mob.shortDesc}'s blow with your ${hasShield ? 'shield' : 'weapon'}!{x`);
+        tryImproveSkillPassive(player, 'parry');
         return true;
       }
     }
