@@ -401,15 +401,25 @@ export class DungeonManager {
     const bossRoom = grid.get(`${lastCoord.x},${lastCoord.y}`) ?? created[created.length - 1];
     instance.bossRoomId = bossRoom.id;
 
-    // Populate intermediate rooms from builder's trashMobIds list
-    const validTrash = trashMobIds
+    // Populate intermediate rooms from builder's trashMobIds list (or auto-pick level-appropriate world mobs)
+    let validTrash = trashMobIds
       .map((id) => world.mobPrototypes.get(id))
       .filter((p): p is MobTemplate => Boolean(p));
+
+    if (validTrash.length === 0) {
+      const combatMobs = Array.from(world.mobPrototypes.values()).filter(
+        (m) => !m.aiFlags.includes('SHOPKEEPER') && !m.aiFlags.includes('GUILDMASTER')
+      );
+      const inRange = combatMobs.filter(
+        (m) => m.level >= instance.template.minLevel && m.level <= instance.template.maxLevel
+      );
+      validTrash = inRange.length > 0 ? inRange : combatMobs;
+    }
 
     if (validTrash.length > 0) {
       for (const r of created) {
         if (r.id === entrance.id || r.id === bossRoom.id) continue;
-        const packSize = dungeonType === 'RAID' ? 2 : Math.random() < 0.4 ? 2 : 1;
+        const packSize = dungeonType === 'RAID' ? 2 : Math.random() < 0.55 ? 2 : 1;
         for (let i = 0; i < packSize; i++) {
           const proto = validTrash[Math.floor(Math.random() * validTrash.length)];
           const live = this.instantiateMob(proto, r.id, instance.scaledLevel);
@@ -418,14 +428,48 @@ export class DungeonManager {
       }
     }
 
-    // Spawn Final Boss in bossRoom
-    if (bossMobId) {
-      const bossProto = world.mobPrototypes.get(bossMobId);
-      if (bossProto) {
-        const bossLive = this.instantiateMob(bossProto, bossRoom.id, instance.scaledLevel);
-        instance.bossInstanceId = bossLive.instanceId;
-        bossRoom.mobs.set(bossLive.instanceId, bossLive);
-      }
+    // Spawn 1-2 treasure chests / consumables in side chambers
+    const lootableItems = Array.from(world.itemPrototypes.values()).filter(
+      (it) => it.itemType === 'CONSUMABLE' || it.itemType === 'WEAPON' || it.itemType === 'ARMOR'
+    );
+    const sideRooms = created.filter((r) => r.id !== entrance.id && r.id !== bossRoom.id);
+    if (lootableItems.length > 0 && sideRooms.length > 0) {
+      const chestRoom = sideRooms[Math.floor(Math.random() * sideRooms.length)];
+      const sampleItem = lootableItems[Math.floor(Math.random() * lootableItems.length)];
+      chestRoom.items.push({
+        templateId: 0,
+        keywords: 'ironbound dungeon chest cache',
+        shortDesc: 'an ironbound dungeon supply chest',
+        longDesc: 'A heavy ironbound supply chest rests against the stone wall.',
+        itemType: 'CONTAINER',
+        wearSlot: null,
+        gold: 45 + (instance.scaledLevel ?? instance.template.minLevel) * 12,
+        contents: [
+          {
+            templateId: sampleItem.id,
+            keywords: sampleItem.keywords,
+            shortDesc: sampleItem.shortDesc,
+            longDesc: sampleItem.longDesc,
+            itemType: sampleItem.itemType,
+            wearSlot: sampleItem.wearSlot,
+            setName: sampleItem.setName ?? null,
+            properties: { ...sampleItem.properties },
+          },
+        ],
+        properties: { capacity: 10 },
+      });
+    }
+
+    // Spawn Final Boss in bossRoom (fallback to strongest eligible world mob if bossMobId is unset)
+    let bossProto = bossMobId ? world.mobPrototypes.get(bossMobId) : undefined;
+    if (!bossProto && validTrash.length > 0) {
+      bossProto = [...validTrash].sort((a, b) => b.level - a.level)[0];
+    }
+
+    if (bossProto) {
+      const bossLive = this.instantiateMob(bossProto, bossRoom.id, instance.scaledLevel);
+      instance.bossInstanceId = bossLive.instanceId;
+      bossRoom.mobs.set(bossLive.instanceId, bossLive);
     }
 
     return { ok: true, message: 'Dynamic layout generated.' };

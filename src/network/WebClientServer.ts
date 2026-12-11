@@ -5,6 +5,15 @@ import { World } from '../world/World.js';
 import { BuilderApiHandler } from './BuilderApiHandler.js';
 import { AdminApiHandler } from './AdminApiHandler.js';
 
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+
 export class WebClientServer {
   private server: http.Server;
   private builderApi: BuilderApiHandler;
@@ -23,23 +32,32 @@ export class WebClientServer {
         res.end(`window.MUD_WS_PORT = ${this.wsPort};`);
         return;
       }
+      const cleanUrl = (req.url ?? '/').split('?')[0];
+      const publicDir = path.resolve(process.cwd(), 'public');
 
-      const targetFile = req.url?.startsWith('/builder')
-        ? 'builder.html'
-        : req.url?.startsWith('/admin')
-          ? 'admin.html'
-          : 'index.html';
+      let relativePath = cleanUrl === '/' ? 'index.html' : cleanUrl.replace(/^\/+/, '');
+      if (cleanUrl === '/builder') relativePath = 'builder.html';
+      else if (cleanUrl === '/admin') relativePath = 'admin.html';
 
-      const filePath = path.join(process.cwd(), 'public', targetFile);
+      const filePath = path.resolve(publicDir, relativePath);
+      if (!filePath.startsWith(publicDir)) {
+        res.writeHead(403, { 'Content-Type': 'text/plain' });
+        res.end('Forbidden.');
+        return;
+      }
+
       fs.readFile(filePath, (err, content) => {
         if (err) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
           res.end('File not found.');
           return;
         }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        const ext = path.extname(filePath).toLowerCase();
+        const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
+        res.writeHead(200, { 'Content-Type': contentType });
         res.end(content);
       });
+
     });
   }
 
