@@ -25,6 +25,7 @@ import { Room } from "../world/Room.js";
 import { SetEditState } from "../states/SetEditState.js";
 import { dungeonTemplates } from '../db/schema.js';
 import { DungeonEditState } from '../states/DungeonEditState.js';
+import { PlayerEditState } from '../states/PlayerEditState.js';
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === "BUILDER" || player.role === "ADMIN") return true;
@@ -36,6 +37,25 @@ export function registerOlcCommands(
   registry: CommandRegistry,
   router: SessionRouter,
 ): void {
+  registry.register('pedit', (player, args, world) => {
+    if (player.role !== 'ADMIN') {
+      player.session.sendLine('{ROnly ADMIN accounts can use pedit.{x');
+      return;
+    }
+
+    const kw = args.trim().toLowerCase();
+    const target = !kw
+      ? player
+      : Array.from(world.players.values()).find((p) => p.name.toLowerCase().startsWith(kw));
+
+    if (!target) {
+      player.session.sendLine(`Online player '${args.trim()}' not found.`);
+      return;
+    }
+
+    router.setState(player.session, new PlayerEditState(router, player, target));
+  }, [], { category: 'OLC / Admin', builderOnly: true });
+
   registry.register('dlist', (player, _args, world) => {
     if (!isBuilder(player)) return;
     player.session.sendLine('\r\n{Y=== Configured Instanced Dungeons & Raids ==={x');

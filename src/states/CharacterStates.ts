@@ -165,6 +165,7 @@ export class CharacterSelectState implements ConnectionState {
       level: charRow.level,
       exp: charRow.exp,
       gold: charRow.gold,
+      bankGold: charRow.bankGold,
       hp: charRow.hp,
       maxHp: charRow.maxHp,
       mana: charRow.mana,

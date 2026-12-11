@@ -9,6 +9,7 @@ export class PlayerPersistence {
       level: player.level,
       exp: player.exp,
       gold: player.gold,
+      bankGold: player.bankGold,
       hp: player.hp,
       maxHp: player.maxHp,
       mana: player.mana,

@@ -61,6 +61,7 @@ export const characters = pgTable('characters', {
   talentPoints: integer('talent_points').default(0).notNull(),
   ascensionExp: integer('ascension_exp').default(0).notNull(),
   gold: integer('gold').default(50).notNull(),
+  bankGold: integer('bank_gold').default(0).notNull(),
   hp: integer('hp').default(100).notNull(),
   maxHp: integer('max_hp').default(100).notNull(),
   mana: integer('mana').default(50).notNull(),

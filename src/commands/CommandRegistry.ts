@@ -41,6 +41,7 @@ import { ASCENSION_EXP_PER_POINT } from "../combat/Talents.js";
 import { registerDungeonCommands } from './DungeonCommands.js';
 import { DungeonManager } from '../world/DungeonManager.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
+import { registerBankCommands } from './BankCommands.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -63,6 +64,7 @@ export class CommandRegistry {
     registerKeyringCommands(this);
     registerSkillCommands(this);
     registerShopCommands(this);
+    registerBankCommands(this);
     registerContainerCommands(this);
     registerDoorCommands(this);
     registerQuestCommands(this);
@@ -598,7 +600,7 @@ export class CommandRegistry {
             ? `  Level: ${player.level} (MAX) | Ascension XP: ${player.ascensionExp}/${ASCENSION_EXP_PER_POINT} (${player.talentPoints} TP available)`
             : `  Level: ${player.level} | XP: ${player.exp} / ${reqExp} (${Math.max(0, reqExp - player.exp)} to next level)`;
         player.session.sendLine(
-          `  ${expLine}   Gold: {Y${player.gold}{x`,
+          `  ${expLine}   Gold: {Y${player.gold}{x | Bank Gold: {Y${player.bankGold}{x`,
         );
         player.session.sendLine(`  Affects: {M${affectsList}{x\r\n`);
       },

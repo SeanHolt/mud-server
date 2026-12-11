@@ -47,6 +47,7 @@ export interface LivePlayer {
   level: number;
   exp: number;
   gold: number;
+  bankGold: number;
   hp: number;
   maxHp: number;
   mana: number;

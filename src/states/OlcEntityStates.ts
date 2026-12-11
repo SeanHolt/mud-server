@@ -13,6 +13,14 @@ const MOB_BEHAVIOR_OPTIONS = [
   'WEAK_FIRE', 'WEAK_ICE', 'WEAK_LIGHTNING', 'WEAK_HOLY', 'WEAK_SHADOW', 'WEAK_PHYSICAL',
   'RES_FIRE', 'RES_ICE', 'RES_LIGHTNING', 'RES_HOLY', 'RES_SHADOW', 'RES_PHYSICAL', 'GUILDMASTER',
 ];
+const MOB_ELEMENT_OPTIONS = [
+  'WEAK_FIRE', 'RES_FIRE',
+  'WEAK_ICE', 'RES_ICE',
+  'WEAK_LIGHTNING', 'RES_LIGHTNING',
+  'WEAK_HOLY', 'RES_HOLY',
+  'WEAK_SHADOW', 'RES_SHADOW',
+  'WEAK_PHYSICAL', 'RES_PHYSICAL',
+];
 
 export class MobEditState extends MenuOlcState {
   constructor(router: SessionRouter, player: LivePlayer, private mob: MobTemplate) {
@@ -62,18 +70,20 @@ export class MobEditState extends MenuOlcState {
       },
       {
         key: '8',
-        label: 'AI & Element Flags',
-        valuePreview: () => `[${this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_') && !f.startsWith('LOOT_')).join(', ')}]`,
-        onSelect: () => this.editFlags(
-          this.player.session,
-          'Mob AI & Elemental Flags',
-          MOB_BEHAVIOR_OPTIONS,
-          () => this.mob.aiFlags,
-          (next) => {
-            const preserved = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_') || f.startsWith('LOOT_'));
-            this.mob.aiFlags = [...next, ...preserved];
-          }
-        )
+        label: 'Behavior Flags',
+        valuePreview: () =>
+          `[${this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_') && !f.startsWith('LOOT_') && !f.startsWith('WEAK_') && !f.startsWith('RES_')).join(', ')}]`,
+        onSelect: () =>
+          this.editFlags(
+            this.player.session,
+            'Mob Behavior Flags',
+            MOB_BEHAVIOR_OPTIONS,
+            () => this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_') && !f.startsWith('LOOT_') && !f.startsWith('WEAK_') && !f.startsWith('RES_')),
+            (next) => {
+              const preserved = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_') || f.startsWith('LOOT_') || f.startsWith('WEAK_') || f.startsWith('RES_'));
+              this.mob.aiFlags = [...next, ...preserved];
+            }
+          ),
       },
       {
         key: '9', label: 'Shop Stock IDs', valuePreview: () => this.mob.aiFlags.filter((f) => f.startsWith('SHOP_')).map((f) => f.slice(5)).join(', ') || 'None', onSelect: () => this.promptValue(this.player.session, 'Enter item IDs to toggle in shop (e.g. 1 2 3)', (v) => {
@@ -120,6 +130,48 @@ export class MobEditState extends MenuOlcState {
             }
           ),
       },
+      {
+        key: '11',
+        label: 'Elemental Traits',
+        valuePreview: () =>
+          `[${this.mob.aiFlags.filter((f) => f.startsWith('WEAK_') || f.startsWith('RES_')).join(', ') || 'None'}]`,
+        onSelect: () =>
+          this.editFlags(
+            this.player.session,
+            'Elemental Weaknesses & Resistances',
+            MOB_ELEMENT_OPTIONS,
+            () => this.mob.aiFlags.filter((f) => f.startsWith('WEAK_') || f.startsWith('RES_')),
+            (next) => {
+              const preserved = this.mob.aiFlags.filter((f) => !f.startsWith('WEAK_') && !f.startsWith('RES_'));
+              this.mob.aiFlags = [...preserved, ...next];
+            }
+          ),
+      },
+      {
+        key: '12',
+        label: 'Home Spawn Room',
+        valuePreview: () => {
+          if (!this.mob.spawnRoomId) return 'None (Manual Spawn Only)';
+          const r = this.router.world.rooms.get(this.mob.spawnRoomId);
+          return `#${this.mob.spawnRoomId}${r ? ` (${r.title})` : ''}`;
+        },
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter Room ID (or "here" for current room, "0" to clear)',
+            (v) => {
+              if (v.toLowerCase() === 'here') {
+                this.mob.spawnRoomId = this.player.roomId;
+                return;
+              }
+              const id = Number.parseInt(v, 10);
+              if (!Number.isNaN(id)) {
+                this.mob.spawnRoomId = id > 0 ? id : null;
+              }
+            }
+          ),
+      },
+
     ];
   }
 }
@@ -156,9 +208,23 @@ export class ItemEditState extends MenuOlcState {
         })
       },
       {
-        key: '5', label: 'Wear Slot', valuePreview: () => this.item.wearSlot ?? 'NONE', onSelect: () => this.promptValue(this.player.session, 'Slot (LIGHT|HEAD|NECK|BODY|BACK|WAIST|ARMS|HANDS|WRIST|FINGER|LEGS|FEET|WIELD|SHIELD|NONE)', (v) => {
-          this.item.wearSlot = v.toUpperCase() === 'NONE' ? null : v.toUpperCase();
-        })
+        key: '5',
+        label: 'Wear Slot',
+        valuePreview: () => this.item.wearSlot ?? 'NONE',
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Slot (LIGHT, HEAD, NECK, BODY, BACK, WAIST, ARMS, HANDS, WRIST_L, WRIST_R, FINGER_L, FINGER_R, LEGS, FEET, WIELD, SHIELD, or "none")',
+            (v) => {
+              const up = v.trim().toUpperCase();
+              const valid = ['LIGHT', 'HEAD', 'NECK', 'BODY', 'BACK', 'WAIST', 'ARMS', 'HANDS', 'WRIST_L', 'WRIST_R', 'FINGER_L', 'FINGER_R', 'LEGS', 'FEET', 'WIELD', 'SHIELD'];
+              if (up === 'NONE') {
+                this.item.wearSlot = null;
+              } else if (valid.includes(up)) {
+                this.item.wearSlot = up;
+              }
+            }
+          ),
       },
       {
         key: '6', label: 'Stat / Value Prop', valuePreview: () => JSON.stringify(this.item.properties), onSelect: () => this.promptValue(this.player.session, 'Enter "<key> <val|none>" (damageDice, ac, hitroll, damroll, str, dex, con, int, wis, maxHp, maxMana, healHp, healMana, capacity, keyId, value)', (v) => {
