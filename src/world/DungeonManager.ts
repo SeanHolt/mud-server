@@ -10,6 +10,7 @@ import { CombatManager } from '../combat/CombatManager.js';
 export interface ActiveDungeonInstance {
   instanceId: string;
   template: DungeonTemplate;
+  scaledLevel: number | null;
   leaderId: number;
   participantIds: Set<number>;
   roomIds: number[];
@@ -58,24 +59,72 @@ export class DungeonManager {
       });
   }
 
-  private static instantiateMob(proto: MobTemplate, roomId: number): LiveMob {
+  public static computeTargetLevel(members: LivePlayer[], template: DungeonTemplate): number | null {
+    if (!template.scaleToParty || members.length === 0) return null;
+    const sum = members.reduce((acc, m) => acc + m.level, 0);
+    const avgLevel = sum / members.length;
+    const maxLevel = Math.max(...members.map((m) => m.level));
+    const blended = Math.round(avgLevel * 0.7 + maxLevel * 0.3);
+    return Math.max(template.minLevel, Math.min(template.maxLevel, blended));
+  }
+
+  private static instantiateMob(proto: MobTemplate, roomId: number, scaledLevel: number | null): LiveMob {
+    if (!scaledLevel || scaledLevel <= proto.level) {
+      return {
+        instanceId: randomUUID(),
+        templateId: proto.id,
+        keywords: proto.keywords,
+        shortDesc: proto.shortDesc,
+        longDesc: proto.longDesc,
+        level: proto.level,
+        hp: proto.maxHp,
+        maxHp: proto.maxHp,
+        damageDice: proto.damageDice,
+        expReward: proto.expReward,
+        goldReward: proto.goldReward,
+        aiFlags: [...proto.aiFlags],
+        roomId,
+      };
+    }
+
+    const ratio = scaledLevel / Math.max(1, proto.level);
+    const scaledMaxHp = Math.round(proto.maxHp * Math.pow(ratio, 1.15));
+    const scaledExp = Math.round(proto.expReward * ratio);
+    const scaledGold = Math.round(proto.goldReward * ratio);
+
+    // Scale damage dice bonus & dice count proportionally
+    let scaledDice = proto.damageDice;
+    const diceMatch = /^(\d+)d(\d+)([+-]\d+)?$/i.exec(proto.damageDice.trim());
+    if (diceMatch) {
+      const baseCount = Number(diceMatch[1]);
+      const sides = Number(diceMatch[2]);
+      const baseBonus = Number(diceMatch[3] ?? 0);
+      const bonusLevels = scaledLevel - proto.level;
+      const newCount = Math.min(12, baseCount + Math.floor(bonusLevels / 6));
+      const newBonus = Math.round(baseBonus * ratio + bonusLevels * 0.75);
+      scaledDice = `${newCount}d${sides}${newBonus >= 0 ? `+${newBonus}` : newBonus}`;
+    }
+
+    // Stamp SCALED_LVL_<level> into aiFlags so CombatManager scales any items dropped by this mob
+    const nextFlags = proto.aiFlags.filter((f) => !f.startsWith('SCALED_LVL_'));
+    nextFlags.push(`SCALED_LVL_${scaledLevel}`);
+
     return {
       instanceId: randomUUID(),
       templateId: proto.id,
       keywords: proto.keywords,
-      shortDesc: proto.shortDesc,
+      shortDesc: `${proto.shortDesc} {Y[Lvl ${scaledLevel}]{x`,
       longDesc: proto.longDesc,
-      level: proto.level,
-      hp: proto.maxHp,
-      maxHp: proto.maxHp,
-      damageDice: proto.damageDice,
-      expReward: proto.expReward,
-      goldReward: proto.goldReward,
-      aiFlags: [...proto.aiFlags],
+      level: scaledLevel,
+      hp: scaledMaxHp,
+      maxHp: scaledMaxHp,
+      damageDice: scaledDice,
+      expReward: scaledExp,
+      goldReward: scaledGold,
+      aiFlags: nextFlags,
       roomId,
     };
   }
-
   public static async startInstance(
     leader: LivePlayer,
     members: LivePlayer[],
@@ -123,6 +172,7 @@ export class DungeonManager {
       bossInstanceId: null,
       bossDefeated: false,
       startedAt: Date.now(),
+      scaledLevel: this.computeTargetLevel(members, template),
     };
 
     const built =
@@ -216,7 +266,7 @@ export class DungeonManager {
         if (mob.templateId > 0 && mob.templateId !== bossMobId) {
           const proto = world.mobPrototypes.get(mob.templateId);
           if (proto) {
-            const live = this.instantiateMob(proto, newRoom.id);
+            const live = this.instantiateMob(proto, newRoom.id, instance.scaledLevel);
             newRoom.mobs.set(live.instanceId, live);
           }
         }
@@ -239,7 +289,7 @@ export class DungeonManager {
         const r = world.rooms.get(rId)!;
         if (r.mobs.size === 0 && Math.random() < 0.7) {
           const proto = validTrash[Math.floor(Math.random() * validTrash.length)];
-          const live = this.instantiateMob(proto, r.id);
+          const live = this.instantiateMob(proto, r.id, instance.scaledLevel);
           r.mobs.set(live.instanceId, live);
         }
       }
@@ -249,7 +299,7 @@ export class DungeonManager {
     if (bossMobId) {
       const bossProto = world.mobPrototypes.get(bossMobId);
       if (bossProto) {
-        const bossLive = this.instantiateMob(bossProto, bossRoom.id);
+        const bossLive = this.instantiateMob(bossProto, bossRoom.id, instance.scaledLevel);
         instance.bossInstanceId = bossLive.instanceId;
         bossRoom.mobs.set(bossLive.instanceId, bossLive);
       }
@@ -362,7 +412,7 @@ export class DungeonManager {
         const packSize = dungeonType === 'RAID' ? 2 : Math.random() < 0.4 ? 2 : 1;
         for (let i = 0; i < packSize; i++) {
           const proto = validTrash[Math.floor(Math.random() * validTrash.length)];
-          const live = this.instantiateMob(proto, r.id);
+          const live = this.instantiateMob(proto, r.id, instance.scaledLevel);
           r.mobs.set(live.instanceId, live);
         }
       }
@@ -372,7 +422,7 @@ export class DungeonManager {
     if (bossMobId) {
       const bossProto = world.mobPrototypes.get(bossMobId);
       if (bossProto) {
-        const bossLive = this.instantiateMob(bossProto, bossRoom.id);
+        const bossLive = this.instantiateMob(bossProto, bossRoom.id, instance.scaledLevel);
         instance.bossInstanceId = bossLive.instanceId;
         bossRoom.mobs.set(bossLive.instanceId, bossLive);
       }

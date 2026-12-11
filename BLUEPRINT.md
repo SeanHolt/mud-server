@@ -19,7 +19,7 @@
 * `characterKeyring`: `id`, `characterId`, `keyTemplateId`, `obtainedAt` (unique index on `(characterId, keyTemplateId)`)
 * `characterSkills`: `id`, `characterId`, `skillName`, `proficiency` (unique index on `(characterId, skillName)`)
 * `zones`: `id`, `name`, `resetIntervalMinutes`, `minLevel`, `maxLevel`
-* `dungeonTemplates`: `id`, `name`, `dungeonType` (`DUNGEON` | `RAID`), `minLevel`, `maxLevel`, `maxPlayers`, `generationMode` (`DYNAMIC` | `HANDCRAFTED`), `roomCount`, `startRoomId`, `endRoomId`, `trashMobIds`, `bossMobId`, `cooldownMinutes`
+* `dungeonTemplates`: `id`, `name`, `dungeonType` (`DUNGEON` | `RAID`), `minLevel`, `maxLevel`, `maxPlayers`, `scaleToParty`, `generationMode` (`DYNAMIC` | `HANDCRAFTED`), `roomCount`, `startRoomId`, `endRoomId`, `trashMobIds`, `bossMobId`, `cooldownMinutes`
 * `characterDungeonLockouts`: `id`, `characterId`, `dungeonTemplateId`, `expiresAt` (unique index on `(characterId, dungeonTemplateId)`)
 * `roomTemplates`: `id`, `zoneId`, `title`, `description`, `exits` (`Record<dir, { targetRoomId, doorFlags?, keyItemId? }>`), `flags` (`SAFE`, `NO_MOB`, `DARK`, `INDOORS`, `INN`, `BANK`, `MARKET`, `FORGE`, `ALCHEMY`, `FOR_SALE`, `PRICE_<n>`, `GATHER_<itemId>`)
 * `mobTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `level`, `maxHp`, `damageDice`, `expReward`, `goldReward`, `aiFlags` (`SENTINEL`, `WANDER`, `AGGRESSIVE`, `ASSIST`, `SHOPKEEPER`, `SHOP_<itemId>`, `LOOT_<itemId>_<chance>`, `WEAK_<ELEMENT>`, `RES_<ELEMENT>`), `spawnRoomId`
@@ -134,3 +134,4 @@
 - [x] Add Gold Banking (`characters.bankGold`, `BankCommands.ts`: `balance`, `deposit`, `withdraw`)
 - [x] Complete OLC Menu Coverage (`medit` elemental traits & `spawnRoomId`, `oedit` `LIGHT` slot, and `pedit` Admin Player OLC Menu Editor)
 - [x] Add player-to-player `give` command for items and gold in `InventoryCommands.ts` (respects soulbound `bound` items)
+- [x] Add 70/30 Party-Level Scaling for Instanced Dungeons & Drops (`dungeonTemplates.scaleToParty` in `dedit`, `DungeonManager.computeTargetLevel`, and `[Ascended Lvl X]` item scaling in `CombatManager`)

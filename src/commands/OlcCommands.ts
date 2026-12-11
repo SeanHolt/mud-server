@@ -84,6 +84,7 @@ export function registerOlcCommands(
       const [created] = await db.insert(dungeonTemplates).values({
         name,
         dungeonType: 'DUNGEON',
+        scaleToParty: true,
         minLevel: 1,
         maxLevel: 50,
         maxPlayers: 5,

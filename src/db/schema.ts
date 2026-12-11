@@ -113,6 +113,7 @@ export const dungeonTemplates = pgTable('dungeon_templates', {
   minLevel: integer('min_level').default(1).notNull(),
   maxLevel: integer('max_level').default(50).notNull(),
   maxPlayers: integer('max_players').default(5).notNull(),
+  scaleToParty: boolean('scale_to_party').default(true).notNull(),
   generationMode: varchar('generation_mode', { length: 16 }).default('DYNAMIC').notNull(), // 'DYNAMIC' | 'HANDCRAFTED'
   roomCount: integer('room_count').default(8).notNull(),
   startRoomId: integer('start_room_id'),

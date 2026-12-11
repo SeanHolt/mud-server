@@ -311,17 +311,64 @@ export class CombatManager {
       if (!proto) continue;
 
       if (Math.random() * 100 < chance) {
+        const scaledTag = mob.aiFlags.find((f) => f.startsWith('SCALED_LVL_'));
+        const scaledLvl = scaledTag ? Number.parseInt(scaledTag.replace('SCALED_LVL_', ''), 10) : 0;
+        const baseItemLvl = typeof proto.properties.minLevel === 'number' ? proto.properties.minLevel : 1;
+
+        const props: Record<string, unknown> = { ...proto.properties };
+        let shortDesc = proto.shortDesc;
+
+        if (scaledLvl > baseItemLvl && (proto.itemType === 'WEAPON' || proto.itemType === 'ARMOR')) {
+          const itemRatio = scaledLvl / Math.max(1, baseItemLvl);
+          const statMult = Math.min(3.5, 1 + (itemRatio - 1) * 0.65);
+
+          const scaleNumericProp = (key: string) => {
+            if (typeof props[key] === 'number' && (props[key] as number) > 0) {
+              props[key] = Math.max(1, Math.round((props[key] as number) * statMult));
+            }
+          };
+
+          scaleNumericProp('ac');
+          scaleNumericProp('hitroll');
+          scaleNumericProp('damroll');
+          scaleNumericProp('str');
+          scaleNumericProp('dex');
+          scaleNumericProp('con');
+          scaleNumericProp('int');
+          scaleNumericProp('wis');
+          scaleNumericProp('maxHp');
+          scaleNumericProp('maxMana');
+          scaleNumericProp('value');
+
+          if (typeof props.damageDice === 'string') {
+            const dm = /^(\d+)d(\d+)([+-]\d+)?$/i.exec(props.damageDice.trim());
+            if (dm) {
+              const c = Number(dm[1]);
+              const s = Number(dm[2]);
+              const b = Number(dm[3] ?? 0);
+              const lvlDiff = scaledLvl - baseItemLvl;
+              const newC = Math.min(10, c + Math.floor(lvlDiff / 8));
+              const newB = Math.round(b * statMult + lvlDiff * 0.4);
+              props.damageDice = `${newC}d${s}${newB >= 0 ? `+${newB}` : newB}`;
+            }
+          }
+
+          props.minLevel = scaledLvl;
+          shortDesc = `${proto.shortDesc} {C[Ascended Lvl ${scaledLvl}]{x`;
+        }
+
         corpseContents.push({
           templateId: proto.id,
           keywords: proto.keywords,
-          shortDesc: proto.shortDesc,
+          shortDesc,
           longDesc: proto.longDesc,
           itemType: proto.itemType,
           wearSlot: proto.wearSlot,
           setName: proto.setName ?? null,
-          properties: { ...proto.properties },
+          properties: props,
         });
       }
+
     }
     // Remove keys from the corpse if the killer already holds them on their keyring
     for (let i = corpseContents.length - 1; i >= 0; i--) {

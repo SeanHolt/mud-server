@@ -31,6 +31,7 @@ export class DungeonEditState extends MenuOlcState {
       minLevel: this.dungeon.minLevel,
       maxLevel: this.dungeon.maxLevel,
       maxPlayers: this.dungeon.maxPlayers,
+      scaleToParty: this.dungeon.scaleToParty,
       generationMode: this.dungeon.generationMode,
       roomCount: this.dungeon.roomCount,
       startRoomId: this.dungeon.startRoomId,
@@ -152,6 +153,17 @@ export class DungeonEditState extends MenuOlcState {
           if (!Number.isNaN(mins) && mins >= 0) this.dungeon.cooldownMinutes = mins;
         }),
       },
+      {
+        key: '11',
+        label: 'Party Level Scaling',
+        valuePreview: () => (this.dungeon.scaleToParty ? '{GENABLED (70/30 Party Blend){x' : '{DFIXED (Template Stats){x'),
+        onSelect: async () => {
+          this.dungeon.scaleToParty = !this.dungeon.scaleToParty;
+          await this.saveToDatabase();
+          this.enter(this.player.session);
+        },
+      },
+
     ];
   }
 }
