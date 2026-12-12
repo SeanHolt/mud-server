@@ -3,6 +3,7 @@ import { LiveItem, LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from "../world/EquipmentSets.js";
 import { addKeyToKeyring } from "./KeyringCommands.js";
+import { groupItemsForDisplay } from "../world/ItemStacker.js";
 
 function matchKeyword(
   items: LiveItem[],
@@ -118,8 +119,10 @@ export function registerContainerCommands(registry: CommandRegistry): void {
         if (hasGold) {
           player.session.sendLine(`  {Y${target.gold} gold coins{x`);
         }
-        for (const item of items) {
-          player.session.sendLine(`  ${item.shortDesc}`);
+        const stacked = groupItemsForDisplay(items);
+        for (const entry of stacked) {
+          const boundTag = entry.representative.properties.bound ? ' {C(Soulbound){x' : '';
+          player.session.sendLine(`  ${entry.displayText}${boundTag}`);
         }
       }
     },

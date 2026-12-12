@@ -154,6 +154,16 @@ export const duelRecords = pgTable('duel_records', {
   goldWon: integer('gold_won').default(0).notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+export const characterRelics = pgTable('character_relics', {
+  characterId: integer('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+  weaponName: varchar('weapon_name', { length: 64 }).notNull(),
+  baseTemplateId: integer('base_template_id').notNull(),
+  level: integer('level').default(1).notNull(), // 1 - 10
+  exp: integer('exp').default(0).notNull(),
+  perkPoints: integer('perk_points').default(0).notNull(),
+  unlockedPerks: jsonb('unlocked_perks').$type<string[]>().default([]).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
 
 // --- WORLD OLC PROTOTYPES ---
 export const zones = pgTable("zones", {

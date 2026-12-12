@@ -128,9 +128,17 @@ export class GameEngine {
       }
 
       const nextCmd = player.session.commandQueue.shift();
-      if (nextCmd) {
+      if (nextCmd !== undefined) {
+        if (player.session.hasPendingPage()) {
+          player.session.handlePagerInput(nextCmd);
+          if (!player.session.hasPendingPage()) {
+            this.sendPrompt(player);
+          }
+          continue;
+        }
+        if (!nextCmd.trim()) continue;
         await this.commands.execute(player, nextCmd, this.world);
-        if (this.world.players.has(player.characterId)) {
+        if (this.world.players.has(player.characterId) && !player.session.hasPendingPage()) {
           this.sendPrompt(player);
         }
       }

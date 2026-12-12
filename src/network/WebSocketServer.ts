@@ -25,10 +25,10 @@ export class WebSocketServer {
         }
       });
       ws.on('message', (data) => {
-        const text = data.toString('utf8');
+        const text = data.toString('utf8').replace(/\r\n$|\r$|\n$/, '');
         for (const rawLine of text.split(/\r\n|\r|\n/)) {
           const clean = rawLine.replace(/\0/g, '').trim();
-          if (!clean) continue;
+          if (!clean && !session.hasPendingPage()) continue;
           session.enqueueCommand(clean);
           session.emit('input', clean);
         }

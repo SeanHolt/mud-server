@@ -4,6 +4,7 @@ import { takeFromContainer } from "./ContainerCommands.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { addKeyToKeyring } from './KeyringCommands.js';
 import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from "../world/EquipmentSets.js";
+import { groupItemsForDisplay } from '../world/ItemStacker.js';
 
 function matchItem(items: LiveItem[], keyword: string): LiveItem | undefined {
   const kw = keyword.toLowerCase();
@@ -24,8 +25,10 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.session.sendLine("  Nothing.");
         return;
       }
-      for (const item of player.inventory) {
-        player.session.sendLine(`  ${item.shortDesc}`);
+      const stacked = groupItemsForDisplay(player.inventory);
+      for (const entry of stacked) {
+        const boundTag = entry.representative.properties.bound ? ' {C(Soulbound){x' : '';
+        player.session.sendLine(`  ${entry.displayText}${boundTag}`);
       }
     },
     ["inv", "i"],

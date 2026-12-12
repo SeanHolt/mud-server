@@ -48,6 +48,8 @@ import { registerWorkOrderCommands } from './WorkOrderCommands.js';
 import { registerAscensionCommands } from './AscensionCommands.js';
 import { registerArenaCommands } from './ArenaCommands.js';
 import { ArenaManager } from '../combat/ArenaManager.js';
+import { registerRelicCommands } from './RelicCommands.js';
+import { groupItemsForDisplay } from '../world/ItemStacker.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -76,6 +78,7 @@ export class CommandRegistry {
     registerQuestCommands(this);
     registerCraftingCommands(this);
     registerProfessionCommands(this);
+    registerRelicCommands(this);
     registerWorkOrderCommands(this);
     registerHousingCommands(this);
     registerMapCommands(this);
@@ -710,9 +713,8 @@ export class CommandRegistry {
       const exitsText = exitNames.length > 0 ? exitNames.join(' ') : 'none';
       player.session.sendLine(`{G[Exits: ${exitsText}]{x`);
     }
-
-    for (const item of room.items) {
-      player.session.sendLine(`  {y${item.longDesc}{x`);
+    for (const entry of groupItemsForDisplay(room.items)) {
+      player.session.sendLine(`  {g${entry.floorText}{x`);
     }
     for (const mob of room.mobs.values()) {
       player.session.sendLine(`  {R${mob.longDesc}{x`);

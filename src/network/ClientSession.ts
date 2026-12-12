@@ -23,6 +23,7 @@ export class ClientSession extends EventEmitter {
   public gmcpEnabled = false;
   public isQuietMode = false;
   public missedMessages: string[] = [];
+  private pagedQueue: string[] = [];
 
   constructor(id: string, protocol: ProtocolType, transport: TransportAdapter) {
     super();
@@ -67,10 +68,59 @@ export class ClientSession extends EventEmitter {
     this.missedMessages = [];
     return copy;
   }
+  public sendPaged(lines: string[], bypassQuiet = false): void {
+    const pageSize = Math.max(10, (this.terminalHeight || 24) - 3);
+    if (lines.length <= pageSize) {
+      for (const line of lines) {
+        this.sendLine(line, bypassQuiet);
+      }
+      return;
+    }
+
+    const firstPage = lines.slice(0, pageSize);
+    this.pagedQueue = lines.slice(pageSize);
+
+    for (const line of firstPage) {
+      this.sendLine(line, bypassQuiet);
+    }
+    this.sendLine(
+      `{C[More — ${this.pagedQueue.length} line(s) remaining | Press Enter for next page, 'q' to quit]{x`,
+      bypassQuiet
+    );
+  }
+
+  public hasPendingPage(): boolean {
+    return this.pagedQueue.length > 0;
+  }
+
+  public handlePagerInput(rawInput: string): boolean {
+    if (this.pagedQueue.length === 0) return false;
+
+    const cmd = rawInput.trim().toLowerCase();
+    if (cmd === 'q' || cmd === 'quit' || cmd === 'stop') {
+      const skipped = this.pagedQueue.length;
+      this.pagedQueue = [];
+      this.sendLine(`{Y[Pager stopped — ${skipped} line(s) skipped]{x`);
+      return true;
+    }
+
+    const pageSize = Math.max(10, (this.terminalHeight || 24) - 3);
+    const nextPage = this.pagedQueue.splice(0, pageSize);
+    for (const line of nextPage) {
+      this.sendLine(line);
+    }
+
+    if (this.pagedQueue.length > 0) {
+      this.sendLine(
+        `{C[More — ${this.pagedQueue.length} line(s) remaining | Press Enter for next page, 'q' to quit]{x`
+      );
+    }
+    return true;
+  }
 
   public enqueueCommand(rawLine: string): void {
     const trimmed = rawLine.trim();
-    if (trimmed.length > 0) {
+    if (trimmed.length > 0 || this.hasPendingPage()) {
       this.commandQueue.push(trimmed);
     }
   }

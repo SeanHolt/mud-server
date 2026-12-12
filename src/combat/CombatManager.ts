@@ -20,6 +20,7 @@ import { grantMaterial } from '../commands/ProfessionCommands.js';
 import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
 import { AscensionManager } from './AscensionSinks.js';
 import { ArenaManager } from './ArenaManager.js';
+import { RelicManager } from '../world/RelicManager.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -71,13 +72,14 @@ export class CombatManager {
 
       const partyMembers = GroupManager.getPartyMembers(player.characterId, world);
       for (const ally of partyMembers) {
-        if (ally.characterId === player.characterId) continue;
-        if (ally.roomId !== room.id) continue;
-        if (ally.targetId) continue;
-        if (ally.flags['position'] === 'RESTING') continue;
-        if (ally.session.isQuietMode) continue;
-        if (!getPlayerPref(ally, 'autoassist')) continue;
-
+        if (
+          !getPlayerPref(ally, 'autoassist') ||
+          ally.characterId === player.characterId ||
+          ally.roomId !== room.id ||
+          ally.targetId ||
+          ally.flags['position'] === 'RESTING' ||
+          ally.session.isQuietMode
+        ) continue;
         ally.targetId = mob.instanceId;
         ally.session.sendLine(`\r\n{Y[Auto-Assist] You leap in to assist ${player.name} against ${mob.shortDesc}!{x`);
         room.broadcast(`${ally.name} assists ${player.name} against ${mob.shortDesc}!`, ally.characterId);
@@ -154,6 +156,34 @@ export class CombatManager {
               observer.session.sendLine(`${player.name}'s ${label}strike hits ${mob.shortDesc}!`);
             }
           }
+          if (RelicManager.hasRelicPerk(player, 'boss_bane') && (mob.level >= 13 || mob.keywords.toLowerCase().includes('boss'))) {
+            const extra = Math.max(1, Math.floor(damage * 0.25));
+            mob.hp -= extra;
+            player.session.sendLine(`{M[Titanslayer Brand] +${extra} bonus boss damage!{x`);
+          }
+
+          if (RelicManager.hasRelicPerk(player, 'mana_siphon')) {
+            const effMaxMana = ItemStats.getEffectiveMaxMana(player);
+            player.mana = Math.min(effMaxMana, player.mana + 8);
+          }
+
+          if (RelicManager.hasRelicPerk(player, 'vampiric_edge')) {
+            const drain = Math.max(1, Math.floor(damage * 0.12));
+            player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + drain);
+          }
+
+          if (RelicManager.hasRelicPerk(player, 'cleaving_arc')) {
+            const arcDmg = Math.max(1, Math.floor(damage * 0.35));
+            for (const other of Array.from(room.mobs.values())) {
+              if (other.instanceId === mob.instanceId || other.hp <= 0) continue;
+              other.hp -= arcDmg;
+              player.session.sendLine(`{C[Cleaving Arc] ${other.shortDesc} takes ${arcDmg} splash damage!{x`);
+              if (other.hp <= 0) {
+                this.handleMobDeath(player, other, room, world);
+              }
+            }
+          }
+
         }
 
         if (mob.hp > 0) {
@@ -548,6 +578,7 @@ export class CombatManager {
         member.session.sendLine(`{G*** YOU HAVE REACHED LEVEL ${member.level}! (+1 Train, +3 Practices) ***{x`);
       } else if (member.level >= MAX_PLAYER_LEVEL) {
         TalentManager.awardMaxLevelExp(member, Math.max(10, Math.floor(adjustedExp / recipients.length)));
+        RelicManager.awardRelicExp(member, adjustedExp);
       }
     }
   }

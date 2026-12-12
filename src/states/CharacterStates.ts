@@ -14,11 +14,12 @@ import {
   characterProfessions,
   characterMaterials,
   characterKnownRecipes,
-  characterSkillEvolutions
+  characterSkillEvolutions,
+  characterRelics
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
-import { LiveItem, LivePlayer, PlayerProfession } from "../world/Entities.js";
+import { LiveItem, LivePlayer, PlayerProfession, PlayerRelic } from "../world/Entities.js";
 import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
 import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
 import { PlayerRace, RACES } from "../world/Races.js";
@@ -191,7 +192,21 @@ export class CharacterSelectState implements ConnectionState {
       .from(characterKnownRecipes)
       .where(eq(characterKnownRecipes.characterId, charRow.id));
     const knownRecipes = new Set<string>(recipeRows.map((r) => r.recipeKey));
+    const [relicRow] = await db
+      .select()
+      .from(characterRelics)
+      .where(eq(characterRelics.characterId, charRow.id));
 
+    const relic: PlayerRelic | null = relicRow
+      ? {
+        weaponName: relicRow.weaponName,
+        baseTemplateId: relicRow.baseTemplateId,
+        level: relicRow.level,
+        exp: relicRow.exp,
+        perkPoints: relicRow.perkPoints,
+        unlockedPerks: relicRow.unlockedPerks,
+      }
+      : null;
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -235,6 +250,7 @@ export class CharacterSelectState implements ConnectionState {
         fortune: charRow.paragonFortune,
       },
       evolvedSkills,
+      relic,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];

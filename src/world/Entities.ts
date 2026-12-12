@@ -1,5 +1,14 @@
 import { ClientSession } from '../network/ClientSession.js';
 
+export interface PlayerRelic {
+  weaponName: string;
+  baseTemplateId: number;
+  level: number;
+  exp: number;
+  perkPoints: number;
+  unlockedPerks: string[];
+}
+
 export interface ParagonRanks {
   might: number;
   arcana: number;
@@ -91,4 +100,5 @@ export interface LivePlayer {
   profession: PlayerProfession | null;
   materials: Map<string, number>;
   knownRecipes: Set<string>;
+  relic: PlayerRelic | null;
 }

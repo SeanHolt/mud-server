@@ -557,59 +557,52 @@ export function registerOlcCommands(
     ["mload"], { category: 'OLC / Admin', builderOnly: true }
   );
   // --- LISTING PROTOTYPES (zone | all) ---
-  registry.register("rlist", (player, args, world) => {
+  registry.register('rlist', (player, args, world) => {
     if (!isBuilder(player)) return;
-    const currentRoom = world.rooms.get(player.roomId);
-    const showAll = args.toLowerCase() === "all";
-    const targetZoneId =
-      args && !showAll ? Number.parseInt(args, 10) : currentRoom?.zoneId;
+    const zoneFilter = args.trim() ? Number.parseInt(args.trim(), 10) : NaN;
+    const rooms = Array.from(world.rooms.values())
+      .filter((r) => r.id > 0 && (Number.isNaN(zoneFilter) || r.zoneId === zoneFilter))
+      .sort((a, b) => a.id - b.id);
 
-    player.session.sendLine(
-      `\r\n{Y=== Rooms (${showAll ? "All Zones" : `Zone #${targetZoneId}`}) ==={x`,
-    );
-    for (const r of world.rooms.values()) {
-      if (showAll || r.zoneId === targetZoneId) {
-        player.session.sendLine(`  [{G#${r.id}{x] (Z:${r.zoneId}) ${r.title}`);
-      }
+    const lines: string[] = [
+      `\r\n{Y=== Rooms (${rooms.length}${Number.isNaN(zoneFilter) ? ' total' : ` in Zone #${zoneFilter}`}) ==={x`,
+    ];
+    for (const r of rooms) {
+      lines.push(`  [{G#${String(r.id).padEnd(4)}{x] (Z${r.zoneId}) {W${r.title}{x [${r.flags.join(', ')}]`);
     }
+    player.session.sendPaged(lines);
   }, [], { category: 'OLC / Admin', builderOnly: true });
 
-  registry.register("mlist", (player, args, world) => {
+  registry.register('mlist', (player, args, world) => {
     if (!isBuilder(player)) return;
-    const currentRoom = world.rooms.get(player.roomId);
-    const showAll = args.toLowerCase() === "all";
-    const targetZoneId =
-      args && !showAll ? Number.parseInt(args, 10) : currentRoom?.zoneId;
+    const zoneFilter = args.trim() ? Number.parseInt(args.trim(), 10) : NaN;
+    const mobs = Array.from(world.mobPrototypes.values())
+      .filter((m) => Number.isNaN(zoneFilter) || m.zoneId === zoneFilter)
+      .sort((a, b) => a.id - b.id);
 
-    player.session.sendLine(
-      `\r\n{Y=== Mob Prototypes (${showAll ? "All Zones" : `Zone #${targetZoneId}`}) ==={x`,
-    );
-    for (const m of world.mobPrototypes.values()) {
-      if (showAll || m.zoneId === targetZoneId) {
-        player.session.sendLine(
-          `  [{G#${m.id}{x] Lvl ${m.level} - ${m.shortDesc} (Spawn: ${m.spawnRoomId ?? "none"})`,
-        );
-      }
+    const lines: string[] = [
+      `\r\n{Y=== Mob Templates (${mobs.length}${Number.isNaN(zoneFilter) ? ' total' : ` in Zone #${zoneFilter}`}) ==={x`,
+    ];
+    for (const m of mobs) {
+      lines.push(`  [{G#${String(m.id).padEnd(4)}{x] (Z${m.zoneId}) Lvl ${String(m.level).padEnd(2)} | {W${m.shortDesc}{x (${m.keywords})`);
     }
+    player.session.sendPaged(lines);
   }, [], { category: 'OLC / Admin', builderOnly: true });
 
-  registry.register("olist", (player, args, world) => {
+  registry.register('olist', (player, args, world) => {
     if (!isBuilder(player)) return;
-    const currentRoom = world.rooms.get(player.roomId);
-    const showAll = args.toLowerCase() === "all";
-    const targetZoneId =
-      args && !showAll ? Number.parseInt(args, 10) : currentRoom?.zoneId;
+    const zoneFilter = args.trim() ? Number.parseInt(args.trim(), 10) : NaN;
+    const items = Array.from(world.itemPrototypes.values())
+      .filter((it) => Number.isNaN(zoneFilter) || it.zoneId === zoneFilter)
+      .sort((a, b) => a.id - b.id);
 
-    player.session.sendLine(
-      `\r\n{Y=== Item Prototypes (${showAll ? "All Zones" : `Zone #${targetZoneId}`}) ==={x`,
-    );
-    for (const i of world.itemPrototypes.values()) {
-      if (showAll || i.zoneId === targetZoneId) {
-        player.session.sendLine(
-          `  [{G#${i.id}{x] [${i.itemType}] ${i.shortDesc}`,
-        );
-      }
+    const lines: string[] = [
+      `\r\n{Y=== Item Templates (${items.length}${Number.isNaN(zoneFilter) ? ' total' : ` in Zone #${zoneFilter}`}) ==={x`,
+    ];
+    for (const it of items) {
+      lines.push(`  [{G#${String(it.id).padEnd(4)}{x] (Z${it.zoneId}) [${it.itemType.padEnd(10)}] {W${it.shortDesc}{x (${it.keywords})`);
     }
+    player.session.sendPaged(lines);
   }, [], { category: 'OLC / Admin', builderOnly: true });
 
   // --- SAFE PROTOTYPE DELETION ---

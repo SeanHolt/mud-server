@@ -35,7 +35,7 @@ export class TelnetServer {
 
         for (const rawLine of lines) {
           const clean = rawLine.replace(/\0/g, "").trim();
-          if (!clean) continue; // Ignore stray empty CR/LF packets
+          if (!clean && !session.hasPendingPage()) continue; // Ignore stray empty CR/LF packets
           session.enqueueCommand(clean);
           session.emit("input", clean);
         }

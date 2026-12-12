@@ -12,6 +12,7 @@ import {
   characterMaterials,
   characterKnownRecipes,
   characterSkillEvolutions,
+  characterRelics,
 } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
@@ -180,7 +181,31 @@ export class PlayerPersistence {
         }))
       );
     }
-
-
+    if (player.relic) {
+      await db
+        .insert(characterRelics)
+        .values({
+          characterId: player.characterId,
+          weaponName: player.relic.weaponName,
+          baseTemplateId: player.relic.baseTemplateId,
+          level: player.relic.level,
+          exp: player.relic.exp,
+          perkPoints: player.relic.perkPoints,
+          unlockedPerks: player.relic.unlockedPerks,
+        })
+        .onConflictDoUpdate({
+          target: characterRelics.characterId,
+          set: {
+            weaponName: player.relic.weaponName,
+            baseTemplateId: player.relic.baseTemplateId,
+            level: player.relic.level,
+            exp: player.relic.exp,
+            perkPoints: player.relic.perkPoints,
+            unlockedPerks: player.relic.unlockedPerks,
+          },
+        });
+    } else {
+      await db.delete(characterRelics).where(eq(characterRelics.characterId, player.characterId));
+    }
   }
 }
