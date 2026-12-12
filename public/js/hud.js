@@ -1,98 +1,100 @@
 import { escapeHtml } from './ansi.js';
+import { updateAbilityData } from './modals.js';
+import { playAlertSound } from './chat.js';
 
 let latestVitals = null;
 
 export function renderMinimap(info) {
-    const svg = document.getElementById('minimap-svg');
-    const nodes = info.minimap || [];
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const step = 48;
-    let markup = '';
+  const svg = document.getElementById('minimap-svg');
+  const nodes = info.minimap || [];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const step = 48;
+  let markup = '';
 
-    for (const n of nodes) {
-        const x1 = n.x * step;
-        const y1 = n.y * step;
-        for (const ex of Object.values(n.exits || {})) {
-            const target = byId.get(ex.targetId);
-            if (!target) continue;
-            const stroke = ex.closed ? '#f85149' : '#388bfd';
-            markup += `<line x1="${x1}" y1="${y1}" x2="${target.x * step}" y2="${target.y * step}" stroke="${stroke}" stroke-width="2" />`;
-        }
+  for (const n of nodes) {
+    const x1 = n.x * step;
+    const y1 = n.y * step;
+    for (const ex of Object.values(n.exits || {})) {
+      const target = byId.get(ex.targetId);
+      if (!target) continue;
+      const stroke = ex.closed ? '#f85149' : '#388bfd';
+      markup += `<line x1="${x1}" y1="${y1}" x2="${target.x * step}" y2="${target.y * step}" stroke="${stroke}" stroke-width="2" />`;
+    }
+  }
+
+  for (const n of nodes) {
+    const cx = n.x * step;
+    const cy = n.y * step;
+    const isHere = n.id === info.id;
+    let fill = '#1f2633';
+    let stroke = '#484f58';
+
+    if (isHere) {
+      fill = '#d29922';
+      stroke = '#f0f6fc';
+    } else if (n.flags.includes('SAFE')) {
+      fill = '#163322';
+      stroke = '#3fb950';
+    } else if (n.flags.includes('INN') || n.flags.includes('BANK')) {
+      fill = '#132f4c';
+      stroke = '#58a6ff';
+    } else if (n.flags.includes('FORGE') || n.flags.includes('ALCHEMY')) {
+      fill = '#3b1d1d';
+      stroke = '#ff7b72';
     }
 
-    for (const n of nodes) {
-        const cx = n.x * step;
-        const cy = n.y * step;
-        const isHere = n.id === info.id;
-        let fill = '#1f2633';
-        let stroke = '#484f58';
-
-        if (isHere) {
-            fill = '#d29922';
-            stroke = '#f0f6fc';
-        } else if (n.flags.includes('SAFE')) {
-            fill = '#163322';
-            stroke = '#3fb950';
-        } else if (n.flags.includes('INN') || n.flags.includes('BANK')) {
-            fill = '#132f4c';
-            stroke = '#58a6ff';
-        } else if (n.flags.includes('FORGE') || n.flags.includes('ALCHEMY')) {
-            fill = '#3b1d1d';
-            stroke = '#ff7b72';
-        }
-
-        markup += `<rect x="${cx - 12}" y="${cy - 10}" width="24" height="20" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${isHere ? 2.5 : 1.5}" />`;
-        if (isHere) {
-            markup += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#ffffff" />`;
-        }
+    markup += `<rect x="${cx - 12}" y="${cy - 10}" width="24" height="20" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${isHere ? 2.5 : 1.5}" />`;
+    if (isHere) {
+      markup += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#ffffff" />`;
     }
+  }
 
-    svg.innerHTML = markup;
+  svg.innerHTML = markup;
 }
 
 export function renderConstellation() {
-    const svg = document.getElementById('constellation-svg');
-    if (!latestVitals || !latestVitals.talents) return;
+  const svg = document.getElementById('constellation-svg');
+  if (!latestVitals || !latestVitals.talents) return;
 
-    document.getElementById('modal-tp-text').textContent = `Unspent Points: ${latestVitals.talentPoints ?? 0}`;
-    const nodes = latestVitals.talents;
-    const byKey = new Map(nodes.map((n) => [n.key, n]));
-    const colX = { 1: 115, 2: 320, 3: 525 };
-    const rowY = { 1: 65, 2: 140, 3: 215, 4: 295 };
+  document.getElementById('modal-tp-text').textContent = `Unspent Points: ${latestVitals.talentPoints ?? 0}`;
+  const nodes = latestVitals.talents;
+  const byKey = new Map(nodes.map((n) => [n.key, n]));
+  const colX = { 1: 115, 2: 320, 3: 525 };
+  const rowY = { 1: 65, 2: 140, 3: 215, 4: 295 };
 
-    let html = `
+  let html = `
     <text x="115" y="26" fill="#58a6ff" font-size="12" font-weight="700" text-anchor="middle">TITAN'S BULWARK</text>
     <text x="320" y="26" fill="#ff7b72" font-size="12" font-weight="700" text-anchor="middle">APEX EXECUTIONER</text>
     <text x="525" y="26" fill="#d2a8ff" font-size="12" font-weight="700" text-anchor="middle">ASTRAL SOVEREIGN</text>
   `;
 
-    for (const n of nodes) {
-        if (!n.requires) continue;
-        const parent = byKey.get(n.requires);
-        if (!parent) continue;
-        const active = parent.rank > 0;
-        html += `<line x1="${colX[parent.x]}" y1="${rowY[parent.y]}" x2="${colX[n.x]}" y2="${rowY[n.y]}" stroke="${active ? '#56d364' : '#30363d'}" stroke-width="2.5" />`;
-    }
+  for (const n of nodes) {
+    if (!n.requires) continue;
+    const parent = byKey.get(n.requires);
+    if (!parent) continue;
+    const active = parent.rank > 0;
+    html += `<line x1="${colX[parent.x]}" y1="${rowY[parent.y]}" x2="${colX[n.x]}" y2="${rowY[n.y]}" stroke="${active ? '#56d364' : '#30363d'}" stroke-width="2.5" />`;
+  }
 
-    for (const n of nodes) {
-        const cx = colX[n.x];
-        const cy = rowY[n.y];
-        const reqMet = !n.requires || (byKey.get(n.requires)?.rank ?? 0) > 0;
-        const fill = n.rank >= n.maxRank ? '#d29922' : n.rank > 0 ? '#238636' : reqMet ? '#1f2633' : '#0d1117';
-        const stroke = n.rank >= n.maxRank ? '#f0f6fc' : n.rank > 0 ? '#56d364' : reqMet ? '#58a6ff' : '#30363d';
-        const r = n.tier === 4 ? 20 : 15;
-        const desc = escapeHtml(`${n.name} (${n.rank}/${n.maxRank}): ${n.description}`);
+  for (const n of nodes) {
+    const cx = colX[n.x];
+    const cy = rowY[n.y];
+    const reqMet = !n.requires || (byKey.get(n.requires)?.rank ?? 0) > 0;
+    const fill = n.rank >= n.maxRank ? '#d29922' : n.rank > 0 ? '#238636' : reqMet ? '#1f2633' : '#0d1117';
+    const stroke = n.rank >= n.maxRank ? '#f0f6fc' : n.rank > 0 ? '#56d364' : reqMet ? '#58a6ff' : '#30363d';
+    const r = n.tier === 4 ? 20 : 15;
+    const desc = escapeHtml(`${n.name} (${n.rank}/${n.maxRank}): ${n.description}`);
 
-        html += `
+    html += `
       <g style="cursor:pointer" data-cmd="invest ${escapeHtml(n.key)}" data-desc="${desc}">
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2" />
         <text x="${cx}" y="${cy + 4}" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">${n.rank}/${n.maxRank}</text>
         <text x="${cx}" y="${cy + r + 13}" fill="#c9d1d9" font-size="10" text-anchor="middle">${escapeHtml(n.name.replace('Keystone: ', ''))}</text>
       </g>
     `;
-    }
+  }
 
-    svg.innerHTML = html;
+  svg.innerHTML = html;
 }
 export function makeBtn(label, cmd, extraClass = '') {
   const btn = document.createElement('button');
@@ -125,6 +127,10 @@ export function makeRow(nameText, nameTitle, buttons, nameColor = '') {
 export function handleGmcpPacket(pkg, data) {
   if (pkg === 'Char.Vitals' && data) {
     latestVitals = data;
+    if (data.target && data.hp > 0 && data.hp / Math.max(1, data.maxHp) < 0.25) {
+      playAlertSound('lowhp');
+    }
+
     document.getElementById('hp-text').textContent = `${data.hp}/${data.maxHp}`;
     document.getElementById('mana-text').textContent = `${data.mana}/${data.maxMana}`;
     document.getElementById('mv-text').textContent = `${data.moves}/${data.maxMoves}`;
@@ -218,5 +224,8 @@ export function handleGmcpPacket(pkg, data) {
       }
       itemBox.scrollTop = savedItemScroll;
     }
+  }
+  if (pkg === 'Char.Abilities' && data) {
+    updateAbilityData(data);
   }
 }

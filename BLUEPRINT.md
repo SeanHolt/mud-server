@@ -47,7 +47,7 @@
 * `AnsiFormatter.ts`: `AnsiFormatter.format(text, enableColor?)`
 * `ClientSession.ts`: `id`, `protocol`, `commandQueue`, `accountId`, `characterId`, `terminalWidth`, `terminalHeight`, `clientName`, `gmcpEnabled`, `isQuietMode`, `missedMessages`, `send(text, bypassQuiet?)`, `sendLine(text, bypassQuiet?)`, `readAndClearMissed()`, `setEcho(bool)`, `sendGmcp(pkg, data)`, `disconnect()`
 * `TelnetServer.ts` & `TelnetNegotiator.ts`: Handles IAC `NAWS`, `TTYPE`, `SGA`, `ECHO` masking, `GMCP` (opt `201`), and `MSDP` (opt `69`).
-* `WebSocketServer.ts`, `WebClientServer.ts`, `public/index.html`, `public/styles.css` & `public/js/*` (`ansi.js`, `hud.js`, `app.js`): Modular ES-module browser client (`http://localhost:3000`) forwarding `\x00GMCP:` telemetry frames for live SVG minimap, scroll-locked room entity panels, combat target HP bar, interactive SVG Talent Constellation modal, and class/action hotbar.
+* `WebSocketServer.ts`, `WebClientServer.ts`, `public/index.html`, `public/styles.css` & `public/js/*` (`ansi.js`, `hud.js`, `modals.js`, `chat.js`, `app.js`): Modular ES-module browser client (`http://localhost:3000`) forwarding `\x00GMCP:` telemetry frames for live SVG minimap, scroll-locked room entity panels, combat target HP bar, interactive SVG Talent Constellation modal, Spellbook & Macro Alias Manager modal (`Char.Abilities`), dedicated Chat Dock tabs (`All`, `Group`, `Tells`, `Gossip/OOC`), and Web Audio API sound alerts.
 * `BuilderApiHandler.ts` & `public/builder.html`: Basic-Auth REST API (`/api/builder/world`, rooms, zones, mobs, items) and visual drag-and-drop world builder (`http://localhost:3000/builder.html`).
 * `AdminApiHandler.ts` & `public/admin.html`: Basic-Auth `ADMIN` REST API (`/api/admin/status`, `/announce`, `/reload`, `/player-action`, `/account-action`) and live server/player monitor dashboard (`http://localhost:3000/admin.html`).
 
@@ -135,3 +135,4 @@
 - [x] Complete OLC Menu Coverage (`medit` elemental traits & `spawnRoomId`, `oedit` `LIGHT` slot, and `pedit` Admin Player OLC Menu Editor)
 - [x] Add player-to-player `give` command for items and gold in `InventoryCommands.ts` (respects soulbound `bound` items)
 - [x] Add 70/30 Party-Level Scaling for Instanced Dungeons & Drops (`dungeonTemplates.scaleToParty` in `dedit`, `DungeonManager.computeTargetLevel`, and `[Ascended Lvl X]` item scaling in `CombatManager`)
+- [x] Modularize Browser Web Client (`public/styles.css`, `public/js/*`) with Spellbook/Macro Manager Modal, Dedicated Chat Tabs, and Web Audio Alerts

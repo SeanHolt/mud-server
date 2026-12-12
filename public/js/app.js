@@ -1,5 +1,7 @@
 import { ansiToHtml } from './ansi.js';
 import { handleGmcpPacket, renderConstellation } from './hud.js';
+import { initSpellbookModal } from './modals.js';
+import { initChatAndAudio, processIncomingOutputForChat } from './chat.js';
 
 const terminal = document.getElementById('terminal');
 const input = document.getElementById('cmd-input');
@@ -46,6 +48,7 @@ function connect() {
       }
       return;
     }
+    processIncomingOutputForChat(e.data);
     appendOutput(e.data);
   };
 
@@ -103,4 +106,6 @@ input.addEventListener('keydown', (e) => {
 });
 
 document.getElementById('reconnect-btn').addEventListener('click', connect);
+initSpellbookModal(sendCommand);
+initChatAndAudio();
 connect();

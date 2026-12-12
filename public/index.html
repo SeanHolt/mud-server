@@ -17,6 +17,7 @@
     <div class="header-controls">
       <a href="/builder.html" target="_blank" class="nav-link">World Builder</a>
       <a href="/admin.html" target="_blank" class="nav-link">Admin</a>
+      <button type="button" id="sound-toggle-btn">Sound: ON</button>
       <span id="status-badge">Disconnected</span>
       <button id="reconnect-btn" type="button">Reconnect</button>
     </div>
@@ -24,6 +25,19 @@
 
   <div id="workspace">
     <div id="main-col">
+      <div id="chat-dock">
+        <div id="chat-tabs">
+          <button type="button" data-chat="all" class="active-chat">All Chat <span id="badge-all"></span></button>
+          <button type="button" data-chat="group">Group <span id="badge-group"></span></button>
+          <button type="button" data-chat="tell">Tells <span id="badge-tell"></span></button>
+          <button type="button" data-chat="public">Gossip / OOC <span id="badge-public"></span></button>
+          <span id="chat-dock-actions">
+            <button type="button" id="toggle-chat-dock-btn">Minimize</button>
+          </span>
+        </div>
+        <div id="chat-feed"></div>
+      </div>
+
       <div id="terminal"></div>
 
       <div id="hotbar">
@@ -36,6 +50,7 @@
         <button type="button" data-cmd="bestiary">Bestiary</button>
         <button type="button" data-cmd="keyring">Keyring</button>
         <button type="button" id="open-talents-btn" class="accent-purple">Talents <span id="tp-badge"></span></button>
+        <button type="button" id="open-spellbook-btn">Spellbook &amp; Macros</button>
         <button type="button" data-cmd="rest">Rest</button>
         <button type="button" data-cmd="stand">Stand</button>
         <button type="button" data-cmd="flee" class="accent-red">Flee</button>
@@ -120,7 +135,20 @@
       <div id="talent-hover-desc">Click any unlocked star node to invest 1 Talent Point.</div>
     </div>
   </div>
-
+  <div id="spellbook-modal">
+    <div id="spellbook-panel">
+      <div id="spellbook-header">
+        <strong>Spellbook, Skills &amp; Macro Manager</strong>
+        <span id="spellbook-prac-text">Practices: 0</span>
+        <button type="button" id="close-spellbook-btn">Close</button>
+      </div>
+      <div id="spellbook-tabs">
+        <button type="button" id="tab-abilities-btn" data-tab="abilities">Abilities &amp; Spells</button>
+        <button type="button" id="tab-aliases-btn" data-tab="aliases">Command Macros (Aliases)</button>
+      </div>
+      <div id="spellbook-body"></div>
+    </div>
+  </div>
   <script src="/config.js"></script>
   <script type="module" src="/js/app.js"></script>
 </body>

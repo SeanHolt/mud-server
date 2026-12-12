@@ -10,6 +10,9 @@ import { AtmosphereManager } from "./AtmosphereManager.js";
 import { formatPlayerPrompt } from "../commands/PromptCommands.js";
 import { TALENT_NODES } from '../combat/Talents.js';
 import { getExpForNextLevel } from '../combat/CombatManager.js';
+import { ABILITIES, CharacterClass } from '../combat/Skills.js';
+import { getRetainedSkills } from '../commands/RemortCommands.js';
+import { getSkillProficiency } from '../commands/TrainPracticeCommands.js';
 
 export class GameEngine {
   private tickCount = 0;
@@ -90,6 +93,28 @@ export class GameEngine {
       })),
 
     });
+    const retained = new Set(getRetainedSkills(player));
+    const unlockedAbilities = Object.values(ABILITIES)
+      .filter(
+        (a) =>
+          (a.classes.includes(player.characterClass as CharacterClass) && player.level >= a.minLevel) ||
+          retained.has(a.name)
+      )
+      .map((a) => ({
+        name: a.name,
+        manaCost: a.manaCost,
+        targetType: a.targetType,
+        passive: Boolean(a.passive),
+        proficiency: getSkillProficiency(player, a.name),
+        description: a.description,
+      }));
+
+    player.session.sendGmcp('Char.Abilities', {
+      practices: player.practices,
+      abilities: unlockedAbilities,
+      aliases: Array.from(player.aliases.entries()).map(([name, expansion]) => ({ name, expansion })),
+    });
+
     player.session.send(formatPlayerPrompt(player, this.world));
   }
   private async pulse(): Promise<void> {
