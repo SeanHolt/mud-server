@@ -11,7 +11,10 @@ import {
   characterTalents,
   characterKeyring,
   characterSkills,
-  characterProfessions, characterMaterials, characterKnownRecipes
+  characterProfessions,
+  characterMaterials,
+  characterKnownRecipes,
+  characterSkillEvolutions
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
@@ -150,24 +153,28 @@ export class CharacterSelectState implements ConnectionState {
     for (const row of skillRows) {
       skillProficiency.set(row.skillName, row.proficiency);
     }
-
+    const evolvedRows = await db
+      .select()
+      .from(characterSkillEvolutions)
+      .where(eq(characterSkillEvolutions.characterId, charRow.id));
+    const evolvedSkills = new Set<string>(evolvedRows.map((r) => r.skillName));
     const keyringRows = await db
       .select()
       .from(characterKeyring)
       .where(eq(characterKeyring.characterId, charRow.id));
     const keyring = new Set<number>(keyringRows.map((r) => r.keyTemplateId));
 
-        const [profRow] = await db
+    const [profRow] = await db
       .select()
       .from(characterProfessions)
       .where(eq(characterProfessions.characterId, charRow.id));
 
     const profession: PlayerProfession | null = profRow
       ? {
-          profession: profRow.profession as PlayerProfession['profession'],
-          level: profRow.level,
-          exp: profRow.exp,
-        }
+        profession: profRow.profession as PlayerProfession['profession'],
+        level: profRow.level,
+        exp: profRow.exp,
+      }
       : null;
 
     const matRows = await db
@@ -219,7 +226,15 @@ export class CharacterSelectState implements ConnectionState {
       trains: charRow.trains,
       practices: charRow.practices,
       skillProficiency,
-      profession, materials, knownRecipes,
+      profession,
+      materials,
+      knownRecipes,
+      paragon: {
+        might: charRow.paragonMight,
+        arcana: charRow.paragonArcana,
+        fortune: charRow.paragonFortune,
+      },
+      evolvedSkills,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];

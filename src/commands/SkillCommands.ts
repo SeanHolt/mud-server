@@ -9,6 +9,9 @@ import { GroupManager } from "./GroupCommands.js";
 import { RiftManager } from '../world/RiftGenerator.js';
 import { TalentManager } from '../combat/Talents.js';
 import { getProficiencyMultiplier, tryImproveSkillPassive } from './TrainPracticeCommands.js';
+import { AscensionManager } from '../combat/AscensionSinks.js';
+import { AffectManager } from '../combat/Affects.js';
+import { ItemStats } from "../world/ItemStats.js";
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -114,10 +117,21 @@ export function registerSkillCommands(registry: CommandRegistry): void {
         }
       }
 
+      const targetHpBefore = targetPlayer.hp;
       player.mana -= effectiveManaCost;
       player.waitTicks = ability.waitTicks;
       ability.execute(player, targetPlayer, room);
       tryImproveSkillPassive(player, ability.name);
+
+      const healedRaw = Math.max(0, targetPlayer.hp - targetHpBefore);
+      if (healedRaw > 0 && AscensionManager.isSkillEvolved(player, ability.name)) {
+        const evo = AscensionManager.getEvolutionDef(ability.name);
+        if (evo) {
+          const bonusHeal = Math.max(1, Math.floor(healedRaw * (evo.damageOrHealMult - 1)));
+          targetPlayer.hp = Math.min(ItemStats.getEffectiveMaxHp(targetPlayer), targetPlayer.hp + bonusHeal);
+          player.session.sendLine(`{M[Apex: ${evo.apexTitle}] Restores an extra +${bonusHeal} HP!{x`);
+        }
+      }
       return;
     }
 
@@ -231,18 +245,58 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       }
 
       const tBonuses = TalentManager.getBonuses(player);
-      const spellPowerMult = ability.manaCost > 0 ? 1 + tBonuses.spellPowerPct / 100 : 1.0;
+      const pBonuses = AscensionManager.getParagonBonuses(player);
+      const isEvolved = AscensionManager.isSkillEvolved(player, ability.name);
+      const evoDef = isEvolved ? AscensionManager.getEvolutionDef(ability.name) : undefined;
+
+      const evoMult = evoDef ? evoDef.damageOrHealMult : 1.0;
+      const spellPowerMult =
+        ability.manaCost > 0 ? 1 + (tBonuses.spellPowerPct + pBonuses.spellPowerPct) / 100 : 1.0;
       const isSpellCrit = tBonuses.critChancePct > 0 && Math.random() * 100 < tBonuses.critChancePct;
       const critMult = isSpellCrit ? 2.0 : 1.0;
 
       const finalDealt = Math.max(
         1,
-        Math.floor(rawDealt * profMult * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
+        Math.floor(rawDealt * profMult * masteryMult * elemMult * boonMult * spellPowerMult * evoMult * critMult)
       );
       mob.hp = hpBefore - finalDealt;
-      if (isSpellCrit) {
+
+      if (evoDef) {
+        player.session.sendLine(`{M[Apex: ${evoDef.apexTitle}] (${finalDealt} total damage){x`);
+        if (evoDef.bonusEffect === 'STUN_1_ROUND') {
+          AffectManager.applyToMob(mob, {
+            type: 'STUN',
+            label: evoDef.apexTitle,
+            isDebuff: true,
+            durationSeconds: 3,
+          });
+        } else if (evoDef.bonusEffect === 'BURN_DOT' || evoDef.bonusEffect === 'BLEED_DOT') {
+          AffectManager.applyToMob(mob, {
+            type: 'POISON',
+            label: evoDef.apexTitle,
+            isDebuff: true,
+            durationSeconds: 6,
+            tickDamage: Math.max(4, Math.floor(finalDealt * 0.2)),
+          });
+        } else if (evoDef.bonusEffect === 'VAMPIRIC_25') {
+          const healAmt = Math.max(1, Math.floor(finalDealt * 0.25));
+          player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + healAmt);
+          player.session.sendLine(`{G[${evoDef.apexTitle}] You siphon ${healAmt} HP!{x`);
+        } else if (evoDef.bonusEffect === 'SPLASH_50') {
+          const splashDmg = Math.max(1, Math.floor(finalDealt * 0.5));
+          for (const otherMob of Array.from(room.mobs.values())) {
+            if (otherMob.instanceId === mob.instanceId || otherMob.hp <= 0) continue;
+            otherMob.hp -= splashDmg;
+            player.session.sendLine(`{C[${evoDef.apexTitle}] Arcs to ${otherMob.shortDesc} for ${splashDmg} splash damage!{x`);
+            if (otherMob.hp <= 0) {
+              CombatManager.handleMobDeath(player, otherMob, room, world);
+            }
+          }
+        }
+      } else if (isSpellCrit) {
         player.session.sendLine(`{Y*** CRITICAL SPELL SURGE! (${finalDealt} total damage) ***{x`);
       }
+
     }
 
     if (mob.hp <= 0) {

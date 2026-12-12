@@ -213,9 +213,9 @@ export class TalentManager {
 
   public static awardMaxLevelExp(player: LivePlayer, expGained: number): void {
     if (player.level < 50) return;
-    if (this.getTotalEarnedPoints(player) >= MAX_TOTAL_TALENT_POINTS) return;
 
     player.ascensionExp += expGained;
+
     while (
       player.ascensionExp >= ASCENSION_EXP_PER_POINT &&
       this.getTotalEarnedPoints(player) < MAX_TOTAL_TALENT_POINTS

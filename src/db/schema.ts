@@ -60,6 +60,9 @@ export const characters = pgTable('characters', {
   exp: integer('exp').default(0).notNull(),
   talentPoints: integer('talent_points').default(0).notNull(),
   ascensionExp: integer('ascension_exp').default(0).notNull(),
+  paragonMight: integer('paragon_might').default(0).notNull(),
+  paragonArcana: integer('paragon_arcana').default(0).notNull(),
+  paragonFortune: integer('paragon_fortune').default(0).notNull(),
   gold: integer('gold').default(50).notNull(),
   bankGold: integer('bank_gold').default(0).notNull(),
   hp: integer('hp').default(100).notNull(),
@@ -80,6 +83,14 @@ export const characterSkills = pgTable('character_skills', {
   proficiency: integer('proficiency').default(25).notNull(), // 1 - 100
 }, (table) => ({
   charSkillUnique: uniqueIndex('char_skill_idx').on(table.characterId, table.skillName),
+}));
+export const characterSkillEvolutions = pgTable('character_skill_evolutions', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  skillName: varchar('skill_name', { length: 48 }).notNull(),
+  evolvedAt: timestamp('evolved_at').defaultNow().notNull(),
+}, (table) => ({
+  charEvolvedSkillUnique: uniqueIndex('char_evolved_skill_idx').on(table.characterId, table.skillName),
 }));
 export const characterTalents = pgTable('character_talents', {
   id: serial('id').primaryKey(),

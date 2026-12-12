@@ -1,5 +1,11 @@
 import { ClientSession } from '../network/ClientSession.js';
 
+export interface ParagonRanks {
+  might: number;
+  arcana: number;
+  fortune: number;
+}
+
 export interface PlayerProfession {
   profession: 'BLACKSMITHING' | 'ENCHANTING' | 'ALCHEMY' | 'ARTIFICING';
   level: number;
@@ -78,6 +84,8 @@ export interface LivePlayer {
   trains: number;
   practices: number;
   skillProficiency: Map<string, number>;
+  paragon: ParagonRanks;
+  evolvedSkills: Set<string>;
   keyring: Set<number>;
   profession: PlayerProfession | null;
   materials: Map<string, number>;

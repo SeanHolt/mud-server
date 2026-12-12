@@ -18,6 +18,7 @@ import { DungeonManager } from '../world/DungeonManager.js';
 import { getSkillProficiency, tryImproveSkillPassive } from '../commands/TrainPracticeCommands.js';
 import { grantMaterial } from '../commands/ProfessionCommands.js';
 import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
+import { AscensionManager } from './AscensionSinks.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -423,6 +424,9 @@ export class CombatManager {
       }
     }
 
+    const goldFindMult = 1 + AscensionManager.getParagonBonuses(killer).goldFindPct / 100;
+    const finalMobGold = Math.round(mob.goldReward * goldFindMult);
+
     const corpse: LiveItem = {
       templateId: 0,
       keywords: `corpse ${mob.keywords}`,
@@ -430,7 +434,7 @@ export class CombatManager {
       longDesc: `The slain corpse of ${mob.shortDesc} lies here.`,
       itemType: 'CONTAINER',
       wearSlot: null,
-      gold: mob.goldReward,
+      gold: finalMobGold,
       contents: corpseContents,
       properties: {
         capacity: 20,

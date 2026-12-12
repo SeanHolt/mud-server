@@ -1,6 +1,18 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from './index.js';
-import { characterBestiary, characters, itemInstances, characterAliases, characterTalents, characterKeyring, characterSkills, characterProfessions, characterMaterials, characterKnownRecipes, } from './schema.js';
+import {
+  characterBestiary,
+  characters,
+  itemInstances,
+  characterAliases,
+  characterTalents,
+  characterKeyring,
+  characterSkills,
+  characterProfessions,
+  characterMaterials,
+  characterKnownRecipes,
+  characterSkillEvolutions,
+} from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
 export class PlayerPersistence {
@@ -24,6 +36,10 @@ export class PlayerPersistence {
       trains: player.trains,
       practices: player.practices,
       updatedAt: new Date(),
+      paragonMight: player.paragon.might,
+      paragonArcana: player.paragon.arcana,
+      paragonFortune: player.paragon.fortune,
+
     }).where(eq(characters.id, player.characterId));
 
     // Sync owned inventory & equipped items
@@ -103,6 +119,16 @@ export class PlayerPersistence {
         }))
       );
     }
+    await db.delete(characterSkillEvolutions).where(eq(characterSkillEvolutions.characterId, player.characterId));
+    if (player.evolvedSkills.size > 0) {
+      await db.insert(characterSkillEvolutions).values(
+        Array.from(player.evolvedSkills).map((skillName) => ({
+          characterId: player.characterId,
+          skillName,
+        }))
+      );
+    }
+
     await db.delete(characterKeyring).where(eq(characterKeyring.characterId, player.characterId));
     if (player.keyring.size > 0) {
       await db.insert(characterKeyring).values(

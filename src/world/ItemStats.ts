@@ -6,6 +6,7 @@ import { Room } from './Room.js';
 import { AffectManager, AffectType } from '../combat/Affects.js';
 import { RiftManager } from './RiftGenerator.js';
 import { TalentManager } from '../combat/Talents.js';
+import { AscensionManager } from '../combat/AscensionSinks.js';
 
 export const EQUIPMENT_SLOTS = [
   'LIGHT', 'HEAD', 'NECK', 'BODY', 'BACK', 'WAIST',
@@ -190,6 +191,12 @@ export class ItemStats {
     totals.wis += tBonuses.wis;
     totals.maxHp += tBonuses.maxHp;
     totals.maxMana += tBonuses.maxMana;
+
+    const pBonuses = AscensionManager.getParagonBonuses(player);
+    totals.maxHp += pBonuses.maxHp;
+    totals.maxMana += pBonuses.maxMana;
+    totals.damroll += pBonuses.damroll;
+    totals.hitroll += pBonuses.hitroll;
 
     return totals;
   }

@@ -45,6 +45,7 @@ import { registerBankCommands } from './BankCommands.js';
 import { registerAdminCommands } from "./AdminCommands.js";
 import { registerProfessionCommands } from './ProfessionCommands.js';
 import { registerWorkOrderCommands } from './WorkOrderCommands.js';
+import { registerAscensionCommands } from './AscensionCommands.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -83,6 +84,7 @@ export class CommandRegistry {
     registerMarketCommands(this);
     registerRemortCommands(this);
     registerTalentCommands(this);
+    registerAscensionCommands(this);
     registerGroupCommands(this);
     registerMentorCommands(this);
     registerAffectCommands(this);
