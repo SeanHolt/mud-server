@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { db } from './index.js';
-import { characterBestiary, characters, itemInstances, characterAliases, characterTalents, characterKeyring, characterSkills, } from './schema.js';
+import { characterBestiary, characters, itemInstances, characterAliases, characterTalents, characterKeyring, characterSkills, characterProfessions, characterMaterials, characterKnownRecipes, } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
 export class PlayerPersistence {
@@ -31,8 +31,9 @@ export class PlayerPersistence {
 
     const rowsToInsert: (typeof itemInstances.$inferInsert)[] = [];
     for (const item of player.inventory) {
+      const safeTemplateId = item.templateId > 0 ? item.templateId : 1;
       rowsToInsert.push({
-        templateId: item.templateId,
+        templateId: safeTemplateId,
         ownerCharacterId: player.characterId,
         equippedSlot: null,
         customName: item.shortDesc,
@@ -40,8 +41,9 @@ export class PlayerPersistence {
       });
     }
     for (const [slot, item] of Object.entries(player.equipment)) {
+      const safeTemplateId = item.templateId > 0 ? item.templateId : 1;
       rowsToInsert.push({
-        templateId: item.templateId,
+        templateId: safeTemplateId,
         ownerCharacterId: player.characterId,
         equippedSlot: slot,
         customName: item.shortDesc,
@@ -110,6 +112,49 @@ export class PlayerPersistence {
         }))
       );
     }
+    if (player.profession) {
+      await db
+        .insert(characterProfessions)
+        .values({
+          characterId: player.characterId,
+          profession: player.profession.profession,
+          level: player.profession.level,
+          exp: player.profession.exp,
+        })
+        .onConflictDoUpdate({
+          target: characterProfessions.characterId,
+          set: {
+            profession: player.profession.profession,
+            level: player.profession.level,
+            exp: player.profession.exp,
+          },
+        });
+    } else {
+      await db.delete(characterProfessions).where(eq(characterProfessions.characterId, player.characterId));
+    }
+
+    await db.delete(characterMaterials).where(eq(characterMaterials.characterId, player.characterId));
+    const nonZeroMats = Array.from(player.materials.entries()).filter(([, qty]) => qty > 0);
+    if (nonZeroMats.length > 0) {
+      await db.insert(characterMaterials).values(
+        nonZeroMats.map(([materialKey, quantity]) => ({
+          characterId: player.characterId,
+          materialKey,
+          quantity,
+        }))
+      );
+    }
+
+    await db.delete(characterKnownRecipes).where(eq(characterKnownRecipes.characterId, player.characterId));
+    if (player.knownRecipes.size > 0) {
+      await db.insert(characterKnownRecipes).values(
+        Array.from(player.knownRecipes).map((recipeKey) => ({
+          characterId: player.characterId,
+          recipeKey,
+        }))
+      );
+    }
+
 
   }
 }

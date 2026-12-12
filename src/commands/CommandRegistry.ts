@@ -43,6 +43,8 @@ import { DungeonManager } from '../world/DungeonManager.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
 import { registerBankCommands } from './BankCommands.js';
 import { registerAdminCommands } from "./AdminCommands.js";
+import { registerProfessionCommands } from './ProfessionCommands.js';
+import { registerWorkOrderCommands } from './WorkOrderCommands.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -70,6 +72,8 @@ export class CommandRegistry {
     registerDoorCommands(this);
     registerQuestCommands(this);
     registerCraftingCommands(this);
+    registerProfessionCommands(this);
+    registerWorkOrderCommands(this);
     registerHousingCommands(this);
     registerMapCommands(this);
     registerSocialCommands(this);

@@ -16,6 +16,8 @@ import { TalentManager } from './Talents.js';
 import { addKeyToKeyring } from '../commands/KeyringCommands.js';
 import { DungeonManager } from '../world/DungeonManager.js';
 import { getSkillProficiency, tryImproveSkillPassive } from '../commands/TrainPracticeCommands.js';
+import { grantMaterial } from '../commands/ProfessionCommands.js';
+import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -300,6 +302,27 @@ export class CombatManager {
     RiftManager.onMobKilled(mob, world);
     void DungeonManager.onMobKilled(mob, world);
 
+    // Roll stackable crafting reagents directly into the killer's reagent pouch
+    if (Math.random() < 0.45) {
+      const matPool =
+        mob.level >= 20
+          ? ['wyrm_scale', 'astral_shard', 'shadow_ichor', 'starlight_ruby']
+          : mob.level >= 10
+            ? ['iron_ingot', 'arcane_dust', 'shadow_ichor', 'rough_gem']
+            : ['iron_ingot', 'arcane_dust', 'wild_herb', 'rough_gem'];
+      const chosenMat = matPool[Math.floor(Math.random() * matPool.length)];
+      grantMaterial(killer, chosenMat, mob.level >= 18 ? 2 : 1);
+    }
+
+    const isBossMob =
+      mob.level >= 13 ||
+      mob.keywords.toLowerCase().includes('boss') ||
+      mob.keywords.toLowerCase().includes('guardian');
+
+    if (isBossMob && Math.random() < 0.35) {
+      grantMaterial(killer, 'void_core', 1);
+    }
+
     const corpseContents: LiveItem[] = [];
     const lootRules = mob.aiFlags.filter((f) => f.startsWith('LOOT_'));
 
@@ -370,6 +393,28 @@ export class CombatManager {
       }
 
     }
+    if (isBossMob && Math.random() < 0.20) {
+      const bossRecipes = Object.values(GUILD_RECIPES).filter((r) => r.source === 'BOSS_DROP');
+      const baseProto = Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'MISC')
+        ?? Array.from(world.itemPrototypes.values())[0];
+
+      if (bossRecipes.length > 0 && baseProto) {
+        const dropRecipe = bossRecipes[Math.floor(Math.random() * bossRecipes.length)];
+        corpseContents.push({
+          templateId: baseProto.id,
+          keywords: `schematic scroll ${dropRecipe.key} recipe`,
+          shortDesc: `{M[${dropRecipe.name}]{x`,
+          longDesc: `A rare masterwork schematic scroll. Type 'learn schematic' to study it.`,
+          itemType: 'MISC',
+          wearSlot: null,
+          properties: {
+            recipeKey: dropRecipe.key,
+            value: 500,
+          },
+        });
+      }
+    }
+
     // Remove keys from the corpse if the killer already holds them on their keyring
     for (let i = corpseContents.length - 1; i >= 0; i--) {
       const drop = corpseContents[i];

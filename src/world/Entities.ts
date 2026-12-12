@@ -1,5 +1,11 @@
 import { ClientSession } from '../network/ClientSession.js';
 
+export interface PlayerProfession {
+  profession: 'BLACKSMITHING' | 'ENCHANTING' | 'ALCHEMY' | 'ARTIFICING';
+  level: number;
+  exp: number;
+}
+
 export interface RoomExit {
   targetRoomId: number;
   doorFlags?: string[];
@@ -73,4 +79,7 @@ export interface LivePlayer {
   practices: number;
   skillProficiency: Map<string, number>;
   keyring: Set<number>;
+  profession: PlayerProfession | null;
+  materials: Map<string, number>;
+  knownRecipes: Set<string>;
 }

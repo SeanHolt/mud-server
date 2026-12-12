@@ -97,6 +97,44 @@ export const characterKeyring = pgTable('character_keyring', {
 }, (table) => ({
   charKeyUnique: uniqueIndex('char_keyring_idx').on(table.characterId, table.keyTemplateId),
 }));
+export const characterProfessions = pgTable('character_professions', {
+  characterId: integer('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+  profession: varchar('profession', { length: 24 }).notNull(), // 'BLACKSMITHING' | 'ENCHANTING' | 'ALCHEMY' | 'ARTIFICING'
+  level: integer('level').default(1).notNull(), // 1 - 100
+  exp: integer('exp').default(0).notNull(),
+  joinedAt: timestamp('joined_at').defaultNow().notNull(),
+});
+
+export const characterMaterials = pgTable('character_materials', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  materialKey: varchar('material_key', { length: 48 }).notNull(),
+  quantity: integer('quantity').default(0).notNull(),
+}, (table) => ({
+  charMatUnique: uniqueIndex('char_material_idx').on(table.characterId, table.materialKey),
+}));
+
+export const characterKnownRecipes = pgTable('character_known_recipes', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  recipeKey: varchar('recipe_key', { length: 48 }).notNull(),
+  learnedAt: timestamp('learned_at').defaultNow().notNull(),
+}, (table) => ({
+  charRecipeUnique: uniqueIndex('char_known_recipe_idx').on(table.characterId, table.recipeKey),
+}));
+export const workOrders = pgTable('work_orders', {
+  id: serial('id').primaryKey(),
+  requesterCharacterId: integer('requester_character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  requesterName: varchar('requester_name', { length: 32 }).notNull(),
+  profession: varchar('profession', { length: 24 }).notNull(),
+  recipeKey: varchar('recipe_key', { length: 48 }).notNull(),
+  goldFee: integer('gold_fee').notNull(),
+  itemPayload: jsonb('item_payload').$type<Record<string, unknown>>().notNull(),
+  status: varchar('status', { length: 16 }).default('OPEN').notNull(), // 'OPEN' | 'COMPLETED'
+  crafterName: varchar('crafter_name', { length: 32 }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  completedAt: timestamp('completed_at'),
+});
 
 // --- WORLD OLC PROTOTYPES ---
 export const zones = pgTable("zones", {

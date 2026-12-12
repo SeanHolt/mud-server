@@ -11,10 +11,11 @@ import {
   characterTalents,
   characterKeyring,
   characterSkills,
+  characterProfessions, characterMaterials, characterKnownRecipes
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
-import { LiveItem, LivePlayer } from "../world/Entities.js";
+import { LiveItem, LivePlayer, PlayerProfession } from "../world/Entities.js";
 import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
 import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
 import { PlayerRace, RACES } from "../world/Races.js";
@@ -156,6 +157,34 @@ export class CharacterSelectState implements ConnectionState {
       .where(eq(characterKeyring.characterId, charRow.id));
     const keyring = new Set<number>(keyringRows.map((r) => r.keyTemplateId));
 
+        const [profRow] = await db
+      .select()
+      .from(characterProfessions)
+      .where(eq(characterProfessions.characterId, charRow.id));
+
+    const profession: PlayerProfession | null = profRow
+      ? {
+          profession: profRow.profession as PlayerProfession['profession'],
+          level: profRow.level,
+          exp: profRow.exp,
+        }
+      : null;
+
+    const matRows = await db
+      .select()
+      .from(characterMaterials)
+      .where(eq(characterMaterials.characterId, charRow.id));
+    const materials = new Map<string, number>();
+    for (const r of matRows) {
+      if (r.quantity > 0) materials.set(r.materialKey, r.quantity);
+    }
+
+    const recipeRows = await db
+      .select()
+      .from(characterKnownRecipes)
+      .where(eq(characterKnownRecipes.characterId, charRow.id));
+    const knownRecipes = new Set<string>(recipeRows.map((r) => r.recipeKey));
+
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -190,6 +219,7 @@ export class CharacterSelectState implements ConnectionState {
       trains: charRow.trains,
       practices: charRow.practices,
       skillProficiency,
+      profession, materials, knownRecipes,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];
