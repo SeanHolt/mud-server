@@ -46,6 +46,8 @@ import { registerAdminCommands } from "./AdminCommands.js";
 import { registerProfessionCommands } from './ProfessionCommands.js';
 import { registerWorkOrderCommands } from './WorkOrderCommands.js';
 import { registerAscensionCommands } from './AscensionCommands.js';
+import { registerArenaCommands } from './ArenaCommands.js';
+import { ArenaManager } from '../combat/ArenaManager.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -85,6 +87,7 @@ export class CommandRegistry {
     registerRemortCommands(this);
     registerTalentCommands(this);
     registerAscensionCommands(this);
+    registerArenaCommands(this);
     registerGroupCommands(this);
     registerMentorCommands(this);
     registerAffectCommands(this);
@@ -260,6 +263,11 @@ export class CommandRegistry {
         player.session.sendLine('{RYou cannot recall while in combat! Use `flee` first.{x');
         return;
       }
+      if (player.pvpTargetId) {
+        player.session.sendLine('{RYou cannot leave the arena during an active duel! Use `duel forfeit` to surrender.{x');
+        return;
+      }
+
       if (RiftManager.getRunForPlayer(player.characterId)) {
         player.session.sendLine('{YYou cannot recall inside an Endless Rift! Use `rift leave` to exit and record your score.{x');
         return;
@@ -632,6 +640,11 @@ export class CommandRegistry {
       if (activeRift) {
         await RiftManager.endRun(activeRift, world, `${player.name} disconnected from the Rift.`);
       }
+      if (player.pvpTargetId) {
+        const opp = world.players.get(player.pvpTargetId);
+        if (opp) await ArenaManager.concludeDuel(opp, player, world, 'won by forfeit against');
+      }
+
       await DungeonManager.removePlayerFromInstance(player, world);
 
       await PlayerPersistence.savePlayer(player);
@@ -744,6 +757,10 @@ export class CommandRegistry {
     const currentRoom = world.rooms.get(player.roomId);
     if (!currentRoom) return;
     if (player.targetId) return; // Cannot move while in combat
+    if (player.pvpTargetId) {
+      player.session.sendLine('{RYou cannot leave the arena during an active duel! Use `duel forfeit` to surrender.{x');
+      return;
+    }
     if (player.flags["position"] === "RESTING") {
       player.session.sendLine("You must stand up first.");
       return;

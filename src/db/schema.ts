@@ -146,6 +146,14 @@ export const workOrders = pgTable('work_orders', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   completedAt: timestamp('completed_at'),
 });
+export const duelRecords = pgTable('duel_records', {
+  characterId: integer('character_id').primaryKey().references(() => characters.id, { onDelete: 'cascade' }),
+  characterName: varchar('character_name', { length: 32 }).notNull(),
+  wins: integer('wins').default(0).notNull(),
+  losses: integer('losses').default(0).notNull(),
+  goldWon: integer('gold_won').default(0).notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
 
 // --- WORLD OLC PROTOTYPES ---
 export const zones = pgTable("zones", {

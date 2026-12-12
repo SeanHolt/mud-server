@@ -12,6 +12,7 @@ import { getProficiencyMultiplier, tryImproveSkillPassive } from './TrainPractic
 import { AscensionManager } from '../combat/AscensionSinks.js';
 import { AffectManager } from '../combat/Affects.js';
 import { ItemStats } from "../world/ItemStats.js";
+import { ArenaManager } from '../combat/ArenaManager.js';
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -208,6 +209,32 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       );
     } else if (player.targetId) {
       mob = room.mobs.get(player.targetId);
+    }
+
+    // Check if the player is targeting their active PvP Duel opponent
+    if (!mob && player.pvpTargetId) {
+      const duelOpp = room.players.get(player.pvpTargetId);
+      if (duelOpp && (!targetArg || duelOpp.name.toLowerCase().startsWith(targetArg.toLowerCase()))) {
+        player.mana -= effectiveManaCost;
+        player.waitTicks = ability.waitTicks;
+
+        const oppHpBefore = duelOpp.hp;
+        ability.execute(player, duelOpp, room);
+        tryImproveSkillPassive(player, ability.name);
+
+        const rawPvpDmg = Math.max(0, oppHpBefore - duelOpp.hp);
+        if (rawPvpDmg > 0) {
+          const pvpDmg = Math.max(1, Math.floor(rawPvpDmg * profMult * 0.65));
+          duelOpp.hp = Math.max(0, oppHpBefore - pvpDmg);
+          player.session.sendLine(`{Y[Duel] Your ${ability.name} hits ${duelOpp.name} for ${pvpDmg} damage! (${duelOpp.hp}/${ItemStats.getEffectiveMaxHp(duelOpp)} HP){x`);
+          duelOpp.session.sendLine(`{R[Duel] ${player.name}'s ${ability.name} hits you for ${pvpDmg} damage! (${duelOpp.hp}/${ItemStats.getEffectiveMaxHp(duelOpp)} HP){x`);
+        }
+
+        if (duelOpp.hp <= 0) {
+          void ArenaManager.concludeDuel(player, duelOpp, world);
+        }
+        return;
+      }
     }
 
     if (!mob) {

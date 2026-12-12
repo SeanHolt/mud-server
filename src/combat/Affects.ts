@@ -46,6 +46,9 @@ export class AffectManager {
       return [];
     }
   }
+  public static clearPlayerAffects(player: LivePlayer): void {
+    this.savePlayerAffects(player, []);
+  }
 
   private static savePlayerAffects(player: LivePlayer, list: ActiveAffect[]): void {
     if (list.length === 0) {

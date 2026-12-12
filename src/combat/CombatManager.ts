@@ -19,6 +19,7 @@ import { getSkillProficiency, tryImproveSkillPassive } from '../commands/TrainPr
 import { grantMaterial } from '../commands/ProfessionCommands.js';
 import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
 import { AscensionManager } from './AscensionSinks.js';
+import { ArenaManager } from './ArenaManager.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -255,6 +256,58 @@ export class CombatManager {
             this.handlePlayerDeath(targetPlayer, mob, room, world);
           }
         }
+      }
+    }
+
+    // Process active Safe PvP Arena Duels
+    const processedDuels = new Set<string>();
+    for (const player of world.players.values()) {
+      if (!player.pvpTargetId) continue;
+      const duel = ArenaManager.getActiveDuelForPlayer(player.characterId);
+      if (!duel || processedDuels.has(duel.id)) continue;
+      processedDuels.add(duel.id);
+
+      const fighterA = world.players.get(duel.fighterAId);
+      const fighterB = world.players.get(duel.fighterBId);
+      if (!fighterA || !fighterB || fighterA.roomId !== duel.roomId || fighterB.roomId !== duel.roomId) {
+        if (fighterA && fighterB) {
+          const victor = fighterA.roomId === duel.roomId ? fighterA : fighterB;
+          const forfeiter = victor === fighterA ? fighterB : fighterA;
+          void ArenaManager.concludeDuel(victor, forfeiter, world, 'won by forfeit against');
+        }
+        continue;
+      }
+
+      const executePvpSwing = (attacker: LivePlayer, defender: LivePlayer): boolean => {
+        const atkBonus = ItemStats.getBonuses(attacker);
+        const defBonus = ItemStats.getBonuses(defender);
+        const wielded = attacker.equipment['WIELD'];
+        const dice = typeof wielded?.properties.damageDice === 'string' ? wielded.properties.damageDice : '1d6+2';
+
+        const hitRoll = Math.floor(Math.random() * 20) + 1 + atkBonus.hitroll + Math.floor(attacker.level / 3);
+        const targetAc = 10 + Math.floor(defBonus.ac / 2);
+        if (hitRoll < targetAc) {
+          attacker.session.sendLine(`{DYour duel strike misses ${defender.name}.{x`);
+          defender.session.sendLine(`{C${attacker.name}'s strike misses you!{x`);
+          return false;
+        }
+
+        const rawDmg = Math.max(1, this.rollDice(dice) + atkBonus.damroll + Math.floor((ItemStats.getEffectiveStat(attacker, 'str') - 10) / 2));
+        const finalDmg = Math.max(1, Math.floor(rawDmg * 0.65)); // Balanced PvP dampening
+        defender.hp = Math.max(0, defender.hp - finalDmg);
+
+        attacker.session.sendLine(`{Y[Duel] You strike ${defender.name} for ${finalDmg} damage! (${defender.hp}/${ItemStats.getEffectiveMaxHp(defender)} HP){x`);
+        defender.session.sendLine(`{R[Duel] ${attacker.name} strikes you for ${finalDmg} damage! (${defender.hp}/${ItemStats.getEffectiveMaxHp(defender)} HP){x`);
+
+        return defender.hp <= 0;
+      };
+
+      if (executePvpSwing(fighterA, fighterB)) {
+        void ArenaManager.concludeDuel(fighterA, fighterB, world);
+        continue;
+      }
+      if (executePvpSwing(fighterB, fighterA)) {
+        void ArenaManager.concludeDuel(fighterB, fighterA, world);
       }
     }
 

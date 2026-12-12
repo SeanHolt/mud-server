@@ -73,6 +73,7 @@ export interface LivePlayer {
   equipment: Record<string, LiveItem>;
   waitTicks: number;
   targetId?: string;
+  pvpTargetId?: number;
   characterClass: string;
   bestiary: Map<number, number>;
   aliases: Map<string, string>;
