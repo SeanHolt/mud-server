@@ -7,6 +7,7 @@ import { LivePlayer } from '../world/Entities.js';
 import { MobTemplate, ItemTemplate } from '../world/World.js';
 import { AuditTargetType } from '../db/AuditLogger.js';
 import { syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
+import { BOSS_ABILITY_OPTIONS } from '../combat/BossMechanics.js';
 
 const MOB_BEHAVIOR_OPTIONS = [
   'SENTINEL', 'WANDER', 'AGGRESSIVE', 'ASSIST', 'SHOPKEEPER',
@@ -72,15 +73,39 @@ export class MobEditState extends MenuOlcState {
         key: '8',
         label: 'Behavior Flags',
         valuePreview: () =>
-          `[${this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_') && !f.startsWith('LOOT_') && !f.startsWith('WEAK_') && !f.startsWith('RES_')).join(', ')}]`,
+          `[${this.mob.aiFlags
+            .filter(
+              (f) =>
+                !f.startsWith('SHOP_') &&
+                !f.startsWith('LOOT_') &&
+                !f.startsWith('WEAK_') &&
+                !f.startsWith('RES_') &&
+                !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+            )
+            .join(', ')}]`,
         onSelect: () =>
           this.editFlags(
             this.player.session,
             'Mob Behavior Flags',
             MOB_BEHAVIOR_OPTIONS,
-            () => this.mob.aiFlags.filter((f) => !f.startsWith('SHOP_') && !f.startsWith('LOOT_') && !f.startsWith('WEAK_') && !f.startsWith('RES_')),
+            () =>
+              this.mob.aiFlags.filter(
+                (f) =>
+                  !f.startsWith('SHOP_') &&
+                  !f.startsWith('LOOT_') &&
+                  !f.startsWith('WEAK_') &&
+                  !f.startsWith('RES_') &&
+                  !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+              ),
             (next) => {
-              const preserved = this.mob.aiFlags.filter((f) => f.startsWith('SHOP_') || f.startsWith('LOOT_') || f.startsWith('WEAK_') || f.startsWith('RES_'));
+              const preserved = this.mob.aiFlags.filter(
+                (f) =>
+                  f.startsWith('SHOP_') ||
+                  f.startsWith('LOOT_') ||
+                  f.startsWith('WEAK_') ||
+                  f.startsWith('RES_') ||
+                  (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+              );
               this.mob.aiFlags = [...next, ...preserved];
             }
           ),
@@ -171,6 +196,26 @@ export class MobEditState extends MenuOlcState {
             }
           ),
       },
+      {
+        key: '13',
+        label: 'Boss Abilities',
+        valuePreview: () =>
+          `[${this.mob.aiFlags.filter((f) => (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)).join(', ') || 'None'}]`,
+        onSelect: () =>
+          this.editFlags(
+            this.player.session,
+            'Boss Special Combat Abilities & Enrage',
+            [...BOSS_ABILITY_OPTIONS],
+            () => this.mob.aiFlags.filter((f) => (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)),
+            (next) => {
+              const preserved = this.mob.aiFlags.filter(
+                (f) => !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+              );
+              this.mob.aiFlags = [...preserved, ...next];
+            }
+          ),
+      },
+
 
     ];
   }

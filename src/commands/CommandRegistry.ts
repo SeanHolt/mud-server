@@ -50,6 +50,8 @@ import { registerArenaCommands } from './ArenaCommands.js';
 import { ArenaManager } from '../combat/ArenaManager.js';
 import { registerRelicCommands } from './RelicCommands.js';
 import { groupItemsForDisplay } from '../world/ItemStacker.js';
+import { registerMountCommands } from './MountCommands.js';
+import { getEffectiveMoveCost } from '../world/MountCatalog.js';
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -96,6 +98,7 @@ export class CommandRegistry {
     registerAffectCommands(this);
     registerRiftCommands(this);
     registerDungeonCommands(this);
+    registerMountCommands(this);
     registerAliasCommands(this);
     registerTrainPracticeCommands(this);
     registerAdminCommands(this);
@@ -458,10 +461,10 @@ export class CommandRegistry {
           Math.floor((player.session.terminalWidth - 4) / aliasColWidth),
         );
 
-        player.session.sendLine("\r\n{Y=== Available Commands ==={x");
-        player.session.sendLine(
+        const lines: string[] = [
+          "\r\n{Y=== Available Commands ==={x",
           "  {WWhite{x = Command   {cCyan{x = Alias {D(Command){x",
-        );
+        ];
 
         for (const [category, metas] of grouped.entries()) {
           const sorted = [...metas].sort((a, b) =>
@@ -474,18 +477,18 @@ export class CommandRegistry {
             )
             .sort((a, b) => a.alias.localeCompare(b.alias));
 
-          player.session.sendLine(`\r\n  {Y[ ${category} ]{x`);
+          lines.push(`\r\n  {Y[ ${category} ]{x`);
 
           for (let i = 0; i < primaryNames.length; i += cmdCols) {
             const row = primaryNames
               .slice(i, i + cmdCols)
               .map((name) => `{W${name.padEnd(cmdColWidth)}{x`)
               .join("");
-            player.session.sendLine(`    ${row.trimEnd()}`);
+            lines.push(`    ${row.trimEnd()}`);
           }
 
           if (aliasPairs.length > 0) {
-            player.session.sendLine(`    {D--- Aliases ---{x`);
+            lines.push(`    {D--- Aliases ---{x`);
             for (let i = 0; i < aliasPairs.length; i += aliasCols) {
               const row = aliasPairs
                 .slice(i, i + aliasCols)
@@ -497,11 +500,13 @@ export class CommandRegistry {
                   return `{c${alias}{x {D(${target}){x${pad}`;
                 })
                 .join("");
-              player.session.sendLine(`    ${row.trimEnd()}`);
+              lines.push(`    ${row.trimEnd()}`);
             }
           }
         }
-        player.session.sendLine("");
+
+        lines.push("");
+        player.session.sendPaged(lines);
       },
       ["?", "commands"],
       { category: "General" },
@@ -630,6 +635,10 @@ export class CommandRegistry {
           `  ${expLine}   Gold: {Y${player.gold}{x | Bank Gold: {Y${player.bankGold}{x`,
         );
         player.session.sendLine(`  Affects: {M${affectsList}{x\r\n`);
+        if (player.activeMountKey) {
+          const m = player.mounts.get(player.activeMountKey);
+          player.session.sendLine(`  Mount      : {G${m?.customName ?? player.activeMountKey}{x (50% outdoor move cost)`);
+        }
       },
       ["sc"],
     );
@@ -781,6 +790,13 @@ export class CommandRegistry {
       player.session.sendLine("{RThat path leads nowhere.{x");
       return;
     }
+    const moveCost = getEffectiveMoveCost(player, nextRoom, 2);
+    if (player.moves < moveCost) {
+      player.session.sendLine('{YYou are too exhausted to move! Use `rest` to recover your stamina.{x');
+      return;
+    }
+    player.moves -= moveCost;
+
     const [house] = await db
       .select()
       .from(playerHouses)

@@ -164,6 +164,16 @@ export const characterRelics = pgTable('character_relics', {
   unlockedPerks: jsonb('unlocked_perks').$type<string[]>().default([]).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+export const characterMounts = pgTable('character_mounts', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  mountKey: varchar('mount_key', { length: 32 }).notNull(),
+  customName: varchar('custom_name', { length: 48 }).notNull(),
+  isMounted: boolean('is_mounted').default(false).notNull(),
+  obtainedAt: timestamp('obtained_at').defaultNow().notNull(),
+}, (table) => ({
+  charMountUnique: uniqueIndex('char_mount_idx').on(table.characterId, table.mountKey),
+}));
 
 // --- WORLD OLC PROTOTYPES ---
 export const zones = pgTable("zones", {

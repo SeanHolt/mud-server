@@ -15,11 +15,12 @@ import {
   characterMaterials,
   characterKnownRecipes,
   characterSkillEvolutions,
-  characterRelics
+  characterRelics,
+  characterMounts
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
-import { LiveItem, LivePlayer, PlayerProfession, PlayerRelic } from "../world/Entities.js";
+import { LiveItem, LivePlayer, PlayerMount, PlayerProfession, PlayerRelic } from "../world/Entities.js";
 import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
 import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
 import { PlayerRace, RACES } from "../world/Races.js";
@@ -207,6 +208,18 @@ export class CharacterSelectState implements ConnectionState {
         unlockedPerks: relicRow.unlockedPerks,
       }
       : null;
+          const mountRows = await db
+      .select()
+      .from(characterMounts)
+      .where(eq(characterMounts.characterId, charRow.id));
+
+    const mounts = new Map<string, PlayerMount>();
+    let activeMountKey: string | null = null;
+    for (const m of mountRows) {
+      mounts.set(m.mountKey, { mountKey: m.mountKey, customName: m.customName });
+      if (m.isMounted) activeMountKey = m.mountKey;
+    }
+
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -251,6 +264,8 @@ export class CharacterSelectState implements ConnectionState {
       },
       evolvedSkills,
       relic,
+      mounts,
+      activeMountKey,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];

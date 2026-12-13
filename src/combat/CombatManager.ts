@@ -21,6 +21,7 @@ import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
 import { AscensionManager } from './AscensionSinks.js';
 import { ArenaManager } from './ArenaManager.js';
 import { RelicManager } from '../world/RelicManager.js';
+import { BossMechanicsManager } from './BossMechanics.js';
 
 export const MAX_PLAYER_LEVEL = 50;
 
@@ -135,7 +136,10 @@ export class CombatManager {
           }
           const isCrit = talentBonuses.critChancePct > 0 && Math.random() * 100 < talentBonuses.critChancePct;
           const critMult = isCrit ? 2.0 : 1.0;
-          const damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult * boonMult * critMult));
+          let damage = Math.max(1, Math.floor(baseDmg * masteryMult * physElemMult * boonMult * critMult));
+          if (BossMechanicsManager.isEnraged(mob)) {
+            damage = Math.floor(damage * 1.35);
+          }
 
           mob.hp -= damage;
 
@@ -240,6 +244,17 @@ export class CombatManager {
           const mitMult = Math.max(0.25, 1 - targetTalents.damageMitigationPct / 100);
           damage = Math.max(1, Math.floor(damage * mitMult));
         }
+        const roomFighters = Array.from(room.players.values()).filter(
+          (p) => p.targetId === mob.instanceId && p.hp > 0
+        );
+        BossMechanicsManager.processBossRound(
+          mob,
+          roomFighters,
+          room,
+          world,
+          (victim, killerMob, r) => this.handlePlayerDeath(victim, killerMob, r, world)
+        );
+
         targetPlayer.hp -= damage;
         targetPlayer.session.sendLine(`{R${mob.shortDesc} hits you for ${damage} damage!{x`);
 
@@ -370,6 +385,7 @@ export class CombatManager {
     });
 
     AffectManager.clearMobAffects(mob.instanceId);
+    BossMechanicsManager.cleanupMob(mob.instanceId);
     room.mobs.delete(mob.instanceId);
     killer.targetId = undefined;
 

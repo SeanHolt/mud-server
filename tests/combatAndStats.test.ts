@@ -3,6 +3,7 @@ import { createTestMob, createTestPlayer } from './helpers/testFixtures.js';
 import { CombatManager, getExpForNextLevel } from '../src/combat/CombatManager.js';
 import { ItemStats } from '../src/world/ItemStats.js';
 import { AscensionManager } from '../src/combat/AscensionSinks.js';
+import { TalentManager } from '../src/combat/Talents.js';
 
 describe('Combat & Stat Aggregation', () => {
   it('computes quadratic XP curve per level', () => {
@@ -53,5 +54,16 @@ describe('Combat & Stat Aggregation', () => {
     mage.evolvedSkills.add('fireball');
     expect(AscensionManager.isSkillEvolved(mage, 'fireball')).toBe(true);
     expect(AscensionManager.getEvolutionDef('fireball')?.apexTitle).toBe('Hellfire Nova');
+  });
+    it('continues accumulating ascensionExp at Level 50 after all 25 Talent Points are earned', () => {
+    const maxedHero = createTestPlayer({
+      level: 50,
+      talentPoints: 25,
+      ascensionExp: 400,
+    });
+
+    TalentManager.awardMaxLevelExp(maxedHero, 1200);
+    expect(maxedHero.talentPoints).toBe(25);
+    expect(maxedHero.ascensionExp).toBe(1600);
   });
 });

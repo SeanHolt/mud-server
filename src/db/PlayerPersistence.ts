@@ -13,6 +13,7 @@ import {
   characterKnownRecipes,
   characterSkillEvolutions,
   characterRelics,
+  characterMounts,
 } from './schema.js';
 import { LivePlayer } from '../world/Entities.js';
 
@@ -206,6 +207,17 @@ export class PlayerPersistence {
         });
     } else {
       await db.delete(characterRelics).where(eq(characterRelics.characterId, player.characterId));
+    }
+        await db.delete(characterMounts).where(eq(characterMounts.characterId, player.characterId));
+    if (player.mounts.size > 0) {
+      await db.insert(characterMounts).values(
+        Array.from(player.mounts.values()).map((m) => ({
+          characterId: player.characterId,
+          mountKey: m.mountKey,
+          customName: m.customName,
+          isMounted: player.activeMountKey === m.mountKey,
+        }))
+      );
     }
   }
 }

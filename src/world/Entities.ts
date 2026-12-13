@@ -101,4 +101,10 @@ export interface LivePlayer {
   materials: Map<string, number>;
   knownRecipes: Set<string>;
   relic: PlayerRelic | null;
+  mounts: Map<string, PlayerMount>;
+  activeMountKey: string | null;
+}
+export interface PlayerMount {
+  mountKey: string;
+  customName: string;
 }

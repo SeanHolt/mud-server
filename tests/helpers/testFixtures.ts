@@ -75,6 +75,8 @@ export function createTestPlayer(overrides: Partial<LivePlayer> = {}): LivePlaye
     relic: null,
     flags: { race: 'HUMAN' },
     session,
+    mounts: new Map(),
+    activeMountKey: null,
     ...overrides,
   };
 }

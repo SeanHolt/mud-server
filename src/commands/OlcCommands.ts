@@ -917,18 +917,71 @@ export function registerOlcCommands(
         .some((k) => k.startsWith(kw)),
     );
     if (targetItem) {
+      const p = targetItem.properties;
+      player.session.sendLine(`\r\n{Y=== Item Stat [Template #${targetItem.templateId}] ==={x`);
+      player.session.sendLine(`  {WName     :{x ${targetItem.shortDesc}`);
+      player.session.sendLine(`  {WKeywords :{x ${targetItem.keywords}`);
+      player.session.sendLine(`  {WLong Desc:{x ${targetItem.longDesc}`);
       player.session.sendLine(
-        `\r\n{Y=== Item Stat [Template #${targetItem.templateId}] ==={x`,
+        `  {WType     :{x {C${targetItem.itemType}{x  |  {WWear Slot:{x {C${targetItem.wearSlot ?? 'NONE'}{x  |  {WValue:{x {Y${p.value ?? 0}g{x`
       );
       player.session.sendLine(
-        `  Keywords: ${targetItem.keywords} | Short: ${targetItem.shortDesc}`,
+        `  {WMin Level:{x ${p.minLevel ?? 1}  |  {WSoulbound:{x ${p.bound ? '{RYes{x' : 'No'}  |  {WSet:{x ${targetItem.setName ?? 'None'}`
       );
-      player.session.sendLine(
-        `  Type: ${targetItem.itemType} | WearSlot: ${targetItem.wearSlot ?? "NONE"}`,
-      );
-      player.session.sendLine(
-        `  Properties: ${JSON.stringify(targetItem.properties)}`,
-      );
+
+      // Combat & Defensive Stats
+      const combatBits: string[] = [];
+      if (p.damageDice) combatBits.push(`Damage: {R${p.damageDice}{x`);
+      if (p.ac) combatBits.push(`AC: {G+${p.ac}{x`);
+      if (p.hitroll) combatBits.push(`Hitroll: {C+${p.hitroll}{x`);
+      if (p.damroll) combatBits.push(`Damroll: {C+${p.damroll}{x`);
+      if (p.capacity) combatBits.push(`Capacity: {Y${p.capacity} items{x`);
+      if (p.keyId) combatBits.push(`Key ID: {Y#${p.keyId}{x`);
+      if (combatBits.length > 0) {
+        player.session.sendLine(`  {WCombat   :{x ${combatBits.join('  |  ')}`);
+      }
+
+      // Attribute & Vital Modifiers
+      const statKeys = [
+        ['str', 'STR'],
+        ['dex', 'DEX'],
+        ['con', 'CON'],
+        ['int', 'INT'],
+        ['wis', 'WIS'],
+        ['maxHp', 'MaxHP'],
+        ['maxMana', 'MaxMana'],
+        ['healHp', 'HealHP'],
+        ['healMana', 'HealMana'],
+      ] as const;
+      const statMods = statKeys
+        .filter(([k]) => typeof p[k] === 'number' && (p[k] as number) !== 0)
+        .map(([k, label]) => `${label} ${(p[k] as number) > 0 ? '+' : ''}${p[k]}`);
+      if (statMods.length > 0) {
+        player.session.sendLine(`  {WModifiers:{x {G${statMods.join(', ')}{x`);
+      }
+
+      // Spells, Procs & Wear Affects
+      const magicBits: string[] = [];
+      if (p.wearSpell) magicBits.push(`Wear Spell: {M${p.wearSpell}{x`);
+      if (p.procSpell) magicBits.push(`Combat Proc: {M${p.procSpell}{x (${p.procChance ?? 15}%)`);
+      if (Array.isArray(p.wearAffects) && p.wearAffects.length > 0) {
+        magicBits.push(`Affects: {C${(p.wearAffects as string[]).join(', ')}{x`);
+      }
+      if (magicBits.length > 0) {
+        player.session.sendLine(`  {WMagic    :{x ${magicBits.join('  |  ')}`);
+      }
+
+      // Relic & Enhancement Metadata
+      if (p.isRelic || p.enhancementCount) {
+        const metaBits: string[] = [];
+        if (p.isRelic) {
+          metaBits.push(`{MSoul-Forged Relic{x (Base: ${p.relicBaseDice ?? 'N/A'}, +${p.relicBaseHitroll ?? 0} Hit / +${p.relicBaseDamroll ?? 0} Dam)`);
+        }
+        if (p.enhancementCount) {
+          metaBits.push(`{GEnhancements: +${p.enhancementCount}/3{x`);
+        }
+        player.session.sendLine(`  {WUpgrades :{x ${metaBits.join('  |  ')}`);
+      }
       return;
     }
 

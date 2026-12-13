@@ -5,6 +5,7 @@ import { ItemStats } from "../world/ItemStats.js";
 import { addKeyToKeyring } from './KeyringCommands.js';
 import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from "../world/EquipmentSets.js";
 import { groupItemsForDisplay } from '../world/ItemStacker.js';
+import { getBonusMountCapacity } from '../world/MountCatalog.js';
 
 function matchItem(items: LiveItem[], keyword: string): LiveItem | undefined {
   const kw = keyword.toLowerCase();
@@ -71,6 +72,12 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.session.sendLine('There is nothing here you can pick up.');
         return;
       }
+      const maxItems = 25 + player.stats.str + getBonusMountCapacity(player);
+      if (player.inventory.length >= maxItems) {
+        player.session.sendLine(`{YYou cannot carry any more items (Limit: ${maxItems} — ride a mount or drop/store gear).{x`);
+        return;
+      }
+
       for (const item of takeable) {
         room.items = room.items.filter((i) => i !== item);
         if (!addKeyToKeyring(player, item)) {

@@ -5,7 +5,7 @@ import { db, pool } from './index.js';
 import {
   accounts, characters, zones, roomTemplates, mobTemplates,
   itemTemplates, itemInstances, quests, recipes,
-  characterSkills,
+  characterSkills, equipmentSets,
 } from './schema.js';
 import { SEED_ZONES, SEED_ROOMS } from './seedWorldData.js';
 import { SEED_ITEMS, SEED_MOBS } from './seedCatalogData.js';
@@ -79,6 +79,7 @@ async function seed() {
       longDesc: it.longDesc,
       itemType: it.itemType,
       wearSlot: it.wearSlot,
+      setName: it.setName ?? null,
       properties: it.properties,
     }).returning();
     itemKeyToId.set(it.key, inserted.id);
@@ -98,6 +99,47 @@ async function seed() {
     }
     await db.update(roomTemplates).set({ exits }).where(eq(roomTemplates.id, dbRoomId));
   }
+  await db
+    .insert(equipmentSets)
+    .values({
+      name: 'CelestialAscendant',
+      displayName: 'Regalia of the Celestial Ascendant',
+      tiers: [
+        {
+          piecesRequired: 2,
+          ac: 15,
+          maxHp: 200,
+          maxMana: 200,
+        },
+        {
+          piecesRequired: 4,
+          ac: 30,
+          hitroll: 8,
+          damroll: 8,
+          str: 3,
+          dex: 3,
+          con: 3,
+          int: 3,
+          wis: 3,
+        },
+        {
+          piecesRequired: 5,
+          ac: 55,
+          hitroll: 16,
+          damroll: 18,
+          str: 6,
+          dex: 6,
+          con: 6,
+          int: 6,
+          wis: 6,
+          maxHp: 650,
+          maxMana: 650,
+          affects: ['SANCTUARY', 'HASTE'],
+        },
+      ],
+    })
+    .onConflictDoNothing();
+
   // Seed Max-Level Endgame Raid Tester: "Mordist" (Level 50 Cleric) on the 'player' account
   const [mordist] = await db
     .insert(characters)
@@ -180,55 +222,6 @@ async function seed() {
       },
     },
     {
-      templateId: getTpl('i_dragon_plate'),
-      ownerCharacterId: mordist.id,
-      equippedSlot: 'BODY',
-      customName: '{YRadiant Dragonscale Vestments{x',
-      overrides: {
-        ac: 24,
-        con: 4,
-        wis: 4,
-        maxHp: 350,
-        maxMana: 300,
-      },
-    },
-    {
-      templateId: getTpl('i_iron_helm'),
-      ownerCharacterId: mordist.id,
-      equippedSlot: 'HEAD',
-      customName: '{CCrown of Astral Judgment{x',
-      overrides: {
-        ac: 12,
-        int: 4,
-        wis: 5,
-        maxMana: 250,
-      },
-    },
-    {
-      templateId: getTpl('i_wyrm_gauntlets'),
-      ownerCharacterId: mordist.id,
-      equippedSlot: 'HANDS',
-      customName: '{RGauntlets of Sacred Wrath{x',
-      overrides: {
-        ac: 10,
-        hitroll: 6,
-        damroll: 6,
-        str: 3,
-      },
-    },
-    {
-      templateId: getTpl('i_ranger_boots'),
-      ownerCharacterId: mordist.id,
-      equippedSlot: 'FEET',
-      customName: '{GGreaves of the Unyielding Titan{x',
-      overrides: {
-        ac: 10,
-        dex: 4,
-        con: 3,
-        maxHp: 150,
-      },
-    },
-    {
       templateId: getTpl('i_ember_belt'),
       ownerCharacterId: mordist.id,
       equippedSlot: 'WAIST',
@@ -287,6 +280,36 @@ async function seed() {
         wearAffects: ['INFRAVISION', 'DETECT INVIS'],
       },
     },
+    {
+      templateId: getTpl('i_celestial_helm'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'HEAD',
+      overrides: { bound: true },
+    },
+    {
+      templateId: getTpl('i_celestial_plate'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'BODY',
+      overrides: { bound: true },
+    },
+    {
+      templateId: getTpl('i_celestial_gauntlets'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'HANDS',
+      overrides: { bound: true },
+    },
+    {
+      templateId: getTpl('i_celestial_leggings'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'LEGS',
+      overrides: { bound: true },
+    },
+    {
+      templateId: getTpl('i_celestial_boots'),
+      ownerCharacterId: mordist.id,
+      equippedSlot: 'FEET',
+      overrides: { bound: true },
+    },
     // Stock inventory with extra healing & mana potions for raid testing
     { templateId: getTpl('i_potion_heal'), ownerCharacterId: mordist.id, equippedSlot: null, overrides: { healHp: 500 } },
     { templateId: getTpl('i_potion_heal'), ownerCharacterId: mordist.id, equippedSlot: null, overrides: { healHp: 500 } },
@@ -324,6 +347,7 @@ async function seed() {
     }).returning();
     mobKeyToId.set(m.key, inserted.id);
   }
+
   // 7. Quests & Crafting Recipes
   await db.insert(quests).values([
     { name: 'Wolves at the Gate', giverMobId: mobKeyToId.get('m_ranger')!, minLevel: 1, questType: 'KILL_MOB', targetId: mobKeyToId.get('m_wolf')!, targetCount: 2, introText: 'Timber wolves have been ambushing travelers on the forest trail. Cull two of them for me!', progressText: 'Have you tracked down those timber wolves yet?', completeText: 'Fine work! Take this healing potion and gold for keeping the road safe.', expReward: 120, goldReward: 50, itemRewardId: itemKeyToId.get('i_potion_heal')! },
