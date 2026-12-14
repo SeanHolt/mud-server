@@ -77,6 +77,7 @@ export function createTestPlayer(overrides: Partial<LivePlayer> = {}): LivePlaye
     session,
     mounts: new Map(),
     activeMountKey: null,
+    clan: null,
     ...overrides,
   };
 }

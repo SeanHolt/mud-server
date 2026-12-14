@@ -1,4 +1,4 @@
-import { ClientSession } from '../network/ClientSession.js';
+import { ClientSession } from "../network/ClientSession.js";
 
 export interface PlayerRelic {
   weaponName: string;
@@ -16,7 +16,7 @@ export interface ParagonRanks {
 }
 
 export interface PlayerProfession {
-  profession: 'BLACKSMITHING' | 'ENCHANTING' | 'ALCHEMY' | 'ARTIFICING';
+  profession: "BLACKSMITHING" | "ENCHANTING" | "ALCHEMY" | "ARTIFICING";
   level: number;
   exp: number;
 }
@@ -58,11 +58,17 @@ export interface LiveMob {
   roomId: number;
   targetId?: string;
 }
+export interface PlayerClanInfo {
+  clanId: number;
+  clanName: string;
+  clanTag: string;
+  rank: "LEADER" | "OFFICER" | "MEMBER";
+}
 
 export interface LivePlayer {
   characterId: number;
   accountId: number;
-  role: 'PLAYER' | 'BUILDER' | 'ADMIN';
+  role: "PLAYER" | "BUILDER" | "ADMIN";
   session: ClientSession;
   name: string;
   level: number;
@@ -103,6 +109,7 @@ export interface LivePlayer {
   relic: PlayerRelic | null;
   mounts: Map<string, PlayerMount>;
   activeMountKey: string | null;
+  clan: PlayerClanInfo | null;
 }
 export interface PlayerMount {
   mountKey: string;

@@ -1,0 +1,594 @@
+export interface HelpTopic {
+  usage: string;
+  description: string;
+}
+
+export const COMMAND_HELP: Record<string, HelpTopic> = {
+  // === General & Navigation ===
+  help: {
+    usage: "help [command|spell|skill]",
+    description:
+      "Displays the categorized command directory or detailed syntax and descriptions for any command, spell, or skill.",
+  },
+  look: {
+    usage: "look [target|direction]",
+    description:
+      "Inspects your current room, peers into an adjacent direction, or examines a player, mob, or item.",
+  },
+  north: {
+    usage: "north (n)",
+    description: "Moves your character north into the adjacent room.",
+  },
+  south: {
+    usage: "south (s)",
+    description: "Moves your character south into the adjacent room.",
+  },
+  east: {
+    usage: "east (e)",
+    description: "Moves your character east into the adjacent room.",
+  },
+  west: {
+    usage: "west (w)",
+    description: "Moves your character west into the adjacent room.",
+  },
+  up: {
+    usage: "up (u)",
+    description: "Moves your character upward through a vertical exit.",
+  },
+  down: {
+    usage: "down (d)",
+    description: "Moves your character downward through a vertical exit.",
+  },
+  map: {
+    usage: "map",
+    description:
+      "Renders an ASCII local area map centered on your current room.",
+  },
+  scan: {
+    usage: "scan",
+    description:
+      "Scans adjacent rooms in all directions for creatures and adventurers.",
+  },
+  where: {
+    usage: "where",
+    description: "Lists all players currently exploring your active zone.",
+  },
+  who: {
+    usage: "who",
+    description: "Displays all adventurers currently connected to the realm.",
+  },
+  score: {
+    usage: "score",
+    description:
+      "Displays your character sheet, attributes, combat stats, Remort lineage, and active mount.",
+  },
+  rest: {
+    usage: "rest",
+    description:
+      "Sits down to rest, doubling HP, Mana, and Stamina regeneration.",
+  },
+  stand: {
+    usage: "stand",
+    description: "Stands back up from resting so you can move and fight.",
+  },
+  recall: {
+    usage: "recall (rec)",
+    description:
+      "Teleports you safely back to Town Square (#1) for half your remaining stamina.",
+  },
+  missed: {
+    usage: "missed (replay)",
+    description:
+      "Displays and clears any chat or world messages buffered while you were in an OLC editor.",
+  },
+  time: {
+    usage: "time",
+    description: "Displays the current in-game hour and day/night phase.",
+  },
+  weather: {
+    usage: "weather",
+    description: "Checks the current outdoor weather conditions.",
+  },
+  config: {
+    usage: "config [option]",
+    description:
+      "Views or toggles auto-preferences (autogold, autoloot, autosac, autoexit, autoassist, brief, color).",
+  },
+  prompt: {
+    usage: "prompt [template|preset]",
+    description:
+      "Customizes your status prompt using tokens (%h, %H, %m, %M, %v, %V, %x, %X, %g, %l, %r, %t).",
+  },
+  alias: {
+    usage: "alias <name> <commands>",
+    description:
+      "Creates a custom command macro supporting semicolon chains and $1/$* arguments.",
+  },
+  unalias: {
+    usage: "unalias <name>",
+    description: "Deletes one of your saved command aliases.",
+  },
+  quit: {
+    usage: "quit",
+    description:
+      "Saves your character and cleanly disconnects from the server.",
+  },
+  // === Combat, Skills, Duels & Progression ===
+  kill: {
+    usage: "kill <mobKeyword>",
+    description:
+      "Initiates melee combat against a creature in your current room.",
+  },
+  flee: {
+    usage: "flee (escape)",
+    description:
+      "Attempts to escape from active combat through a random open exit.",
+  },
+  wimpy: {
+    usage: "wimpy <hpThreshold>",
+    description:
+      "Sets an HP threshold at which your character automatically attempts to flee.",
+  },
+  skills: {
+    usage: "skills",
+    description:
+      "Lists all physical combat skills unlocked for your class and legacy Remorts.",
+  },
+  spells: {
+    usage: "spells",
+    description:
+      "Lists all magical spells unlocked for your class and legacy Remorts.",
+  },
+  cast: {
+    usage: "cast '<spellName>' [target]",
+    description:
+      "Casts a magical spell using Mana against a target or yourself.",
+  },
+  affects: {
+    usage: "affects (aff)",
+    description:
+      "Lists all active buffs, debuffs, and remaining durations on your character.",
+  },
+  train: {
+    usage: "train <str|dex|con|int|wis|hp|mana>",
+    description:
+      "Spends Training sessions at a Guildmaster or Town Square (#1) to raise permanent stats.",
+  },
+  practice: {
+    usage: "practice [skillOrSpell]",
+    description:
+      "Spends Practice sessions at a Guildmaster to raise ability proficiency up to 100%.",
+  },
+  talents: {
+    usage: "talents",
+    description:
+      "Inspects the 3 Endgame Talent Constellations (Bulwark, Executioner, Astral) and spent points.",
+  },
+  invest: {
+    usage: "invest <nodeKey>",
+    description:
+      "Spends 1 Endgame Talent Point to unlock or rank up a constellation node.",
+  },
+  respec: {
+    usage: "respec",
+    description: "Resets all allocated Endgame Talent Points for 2,500 gold.",
+  },
+  paragon: {
+    usage: "paragon [might|arcana|fortune]",
+    description:
+      "Spends 2,500 overflow Ascension XP at Level 50 for infinite incremental Paragon Ranks.",
+  },
+  evolve: {
+    usage: "evolve [skillOrSpell]",
+    description:
+      "Spends 5,000 Ascension XP at Level 50 to evolve a 100%-mastered ability into its Apex form.",
+  },
+  remort: {
+    usage: "remort <newClass> <skill1> [skill2]",
+    description:
+      "Ascends a Level 50 character back to Level 1 with permanent stat bonuses and up to 2 retained abilities.",
+  },
+  duel: {
+    usage: "duel <player> [stakeGold] | accept | decline | forfeit | top",
+    description:
+      "Challenges another player to a safe, zero-loss PvP duel with optional gold stakes.",
+  },
+  arena: {
+    usage: "arena",
+    description:
+      "Displays the active duel in your room and the live spectator betting pool.",
+  },
+  wager: {
+    usage: "wager <fighterName> <gold>",
+    description:
+      "Places a spectator parimutuel gold bet on an active arena duel in your room.",
+  },
+
+  // === Items, Economy, Crafting & Relics ===
+  inventory: {
+    usage: "inventory (inv, i)",
+    description:
+      "Lists all items currently carried in your pack (automatically stacking identical items).",
+  },
+  equipment: {
+    usage: "equipment (eq)",
+    description:
+      "Displays all 16 equipment wear slots and currently equipped gear.",
+  },
+  get: {
+    usage: "get <item|all> [container]",
+    description:
+      "Picks up items from the room floor or retrieves items from an open container.",
+  },
+  drop: {
+    usage: "drop <item|all>",
+    description: "Drops unbound items from your inventory onto the room floor.",
+  },
+  give: {
+    usage: "give <item> <player> | give <amount> gold <player>",
+    description:
+      "Transfers unbound items or gold coins to another player in the same room.",
+  },
+  wear: {
+    usage: "wear <item|all>",
+    description:
+      "Equips weapons, armor, shields, jewelry, or light sources from your inventory.",
+  },
+  remove: {
+    usage: "remove <itemKeyword>",
+    description: "Unequips an item and returns it to your inventory.",
+  },
+  identify: {
+    usage: "identify (id, lore) <item>",
+    description:
+      "Reveals full stats, dice averages, procs, wear affects, and Equipment Set tiers for an item.",
+  },
+  examine: {
+    usage: "examine (exam) <item|container>",
+    description:
+      "Inspects an item closely or lists the contents inside a container or corpse.",
+  },
+  put: {
+    usage: "put <item> <container>",
+    description: "Places an unbound item from your inventory into a container.",
+  },
+  loot: {
+    usage: "loot",
+    description: "Loots all gold and items from slain corpses in the room.",
+  },
+  open: {
+    usage: "open <direction|container>",
+    description: "Opens a closed door or container.",
+  },
+  close: {
+    usage: "close <direction|container>",
+    description: "Closes an open door or container.",
+  },
+  lock: {
+    usage: "lock <direction>",
+    description:
+      "Locks a closed door if you hold its matching key on your keyring.",
+  },
+  unlock: {
+    usage: "unlock <direction>",
+    description:
+      "Unlocks a locked door if you hold its matching key on your keyring.",
+  },
+  keyring: {
+    usage: "keyring (keys) [all]",
+    description:
+      "Displays all permanent keys stored on your character keyring.",
+  },
+  list: {
+    usage: "list",
+    description:
+      "Lists items available for purchase from a shopkeeper in your room.",
+  },
+  buy: {
+    usage: "buy <itemKeyword>",
+    description: "Purchases an item from a local shopkeeper.",
+  },
+  sell: {
+    usage: "sell <itemKeyword>",
+    description:
+      "Sells an unbound item in your inventory to a local shopkeeper.",
+  },
+  value: {
+    usage: "value (appraise) <itemKeyword>",
+    description: "Checks how much gold a shopkeeper will pay for an item.",
+  },
+  quaff: {
+    usage: "quaff <potionKeyword>",
+    description:
+      "Drinks a consumable potion from your inventory to restore HP or Mana.",
+  },
+  balance: {
+    usage: "balance (bal)",
+    description:
+      "Checks your personal bank account gold balance at a Bank or Town Square.",
+  },
+  deposit: {
+    usage: "deposit <amount|all>",
+    description: "Deposits gold from your purse into your safe bank account.",
+  },
+  withdraw: {
+    usage: "withdraw <amount|all>",
+    description: "Withdraws gold from your bank account into your purse.",
+  },
+  consign: {
+    usage: "consign <itemKeyword> <price>",
+    description:
+      "Lists an unbound item on the global Consignment Bazaar for other players to buy.",
+  },
+  market: {
+    usage: "market <list|buy|cancel> [id]",
+    description:
+      "Browses, purchases from, or cancels listings on the global Consignment Bazaar.",
+  },
+  collect: {
+    usage: "collect",
+    description:
+      "Collects gold earned from your sold Consignment Bazaar listings.",
+  },
+  sets: {
+    usage: "sets",
+    description: "Lists all named Equipment Sets registered in the realm.",
+  },
+  setinfo: {
+    usage: "setinfo <setName>",
+    description:
+      "Displays the tier bonuses and piece counts for a specific Equipment Set.",
+  },
+  guild: {
+    usage: "guild [join|buy|leave]",
+    description:
+      "Joins 1 of the 4 Crafting Guilds, views known recipes, or buys master vendor recipes.",
+  },
+  materials: {
+    usage: "materials (mats)",
+    description:
+      "Displays all stackable crafting reagents stored in your material pouch.",
+  },
+  trademat: {
+    usage: "trademat <materialKey> <qty> <player>",
+    description:
+      "Hands stackable crafting materials directly to another player in your room.",
+  },
+  salvage: {
+    usage: "salvage (disenchant) <item>",
+    description:
+      "Breaks down an unbound weapon or armor piece into crafting materials and Profession XP.",
+  },
+  learn: {
+    usage: "learn <schematic>",
+    description:
+      "Studies a rare Boss-Dropped Schematic scroll in your pack to permanently learn its recipe.",
+  },
+  enhance: {
+    usage: "enhance (temper) <recipeKey> <item>",
+    description:
+      "Applies a known Crafting Guild upgrade onto an item (up to +3) or brews mythic elixirs.",
+  },
+  workorder: {
+    usage: "workorder <list|recipes|post|fulfill|claim|cancel>",
+    description:
+      "Posts escrowed equipment upgrade commissions or fulfills open orders for gold and Profession XP.",
+  },
+  soulforge: {
+    usage: "soulforge <weapon> [Custom Name]",
+    description:
+      "Binds an unbound weapon at Town Square (#1) or a Forge into a Level 1-10 Living Relic.",
+  },
+  relic: {
+    usage: "relic [status|invest|rename|reclaim]",
+    description:
+      "Views your Soul-Forged Relic tier/XP, awakens weapon perks, or renames your living weapon.",
+  },
+  stable: {
+    usage: "stable [list|buy|travel]",
+    description:
+      "Purchases permanent mounts or fast-travels between open-world zones via the Royal Stables.",
+  },
+  mount: {
+    usage: "mount [key|name|rename]",
+    description:
+      "Summons your mount outdoors (halving stamina cost and expanding carry capacity) or renames it.",
+  },
+  dismount: {
+    usage: "dismount",
+    description: "Dismounts from your active steed.",
+  },
+
+  // === Dungeons, Rifts, Quests & Social ===
+  dungeon: {
+    usage: "dungeon (raid) <list|start|status|leave>",
+    description:
+      "Lists builder-crafted Instanced Dungeons & Raids, launches party instances, or exits active runs.",
+  },
+  rift: {
+    usage: "rift <start|status|boon|descend|leave|top>",
+    description:
+      "Enters procedural Endless Rifts, selects temporary Rift Boons, and climbs the leaderboard.",
+  },
+  talk: {
+    usage: "talk <npcKeyword>",
+    description:
+      "Speaks with an NPC to trigger greetings, scripts, or available quests.",
+  },
+  quests: {
+    usage: "quests",
+    description: "Displays your active quest log and objective progress.",
+  },
+  bestiary: {
+    usage: "bestiary",
+    description:
+      "Displays all monsters you have defeated, kill counts, and mastery damage tiers.",
+  },
+  study: {
+    usage: "study <mobKeyword>",
+    description:
+      "Inspects a monster’s known elemental weaknesses and resistances unlocked via Bestiary mastery.",
+  },
+  follow: {
+    usage: "follow (fol) <player|self>",
+    description:
+      "Follows another player as your party leader, or stops following.",
+  },
+  group: {
+    usage: "group (party)",
+    description:
+      "Displays your active party members, HP/Mana bars, and shared XP status.",
+  },
+  gtell: {
+    usage: "gtell (gt, ;) <message>",
+    description: "Sends a private chat message to all members of your party.",
+  },
+  clan: {
+    usage:
+      "clan <info|list|create|invite|accept|kick|leave|hall|leavehall|forge|shop|buy>",
+    description:
+      "Manages your Clan, enters your private Clan Hall, designs level-budgeted Clan Gear, and buys from the Clan Armory.",
+  },
+  ctell: {
+    usage: "ctell (cc) <message>",
+    description:
+      "Broadcasts a private message to all online members of your Clan.",
+  },
+  mentor: {
+    usage: "mentor <player>",
+    description: "Forms a Veteran Mentor / Apprentice bond granting bonus XP.",
+  },
+  graduate: {
+    usage: "graduate",
+    description:
+      "Completes an active mentorship bond once the apprentice reaches graduation level.",
+  },
+  tell: {
+    usage: "tell <player> <message>",
+    description: "Sends a direct private whisper to an online player.",
+  },
+  reply: {
+    usage: "reply <message>",
+    description: "Replies directly to the last player who sent you a tell.",
+  },
+  ooc: {
+    usage: "ooc (gossip) <message>",
+    description: "Broadcasts an out-of-character message to everyone online.",
+  },
+  note: {
+    usage: "note (board) <list|read|write|delete>",
+    description: "Reads or posts public messages on the realm bulletin board.",
+  },
+  mail: {
+    usage: "mail <list|read|send|delete>",
+    description:
+      "Sends or reads persistent offline mail messages between characters.",
+  },
+  buyhouse: {
+    usage: "buyhouse",
+    description: "Purchases a player-owned house in a room flagged FOR_SALE.",
+  },
+  chest: {
+    usage: "chest [put|get] <item>",
+    description:
+      "Accesses your persistent private storage chest inside your house.",
+  },
+
+  // === OLC & Staff Administration ===
+  redit: {
+    usage: "redit [create]",
+    description:
+      "Opens the OasisOLC numbered menu editor for your current room (or creates a new room).",
+  },
+  medit: {
+    usage: "medit <mobTemplateId|create>",
+    description:
+      "Opens the OasisOLC numbered menu editor for a mob template (stats, loot, shop, boss abilities).",
+  },
+  oedit: {
+    usage: "oedit <itemTemplateId|create>",
+    description:
+      "Opens the OasisOLC numbered menu editor for an item template.",
+  },
+  zedit: {
+    usage: "zedit [zoneId|create]",
+    description:
+      "Opens the OasisOLC numbered menu editor for zone metadata and reset intervals.",
+  },
+  qedit: {
+    usage: "qedit <questId|create>",
+    description: "Opens the OasisOLC numbered menu editor for quests.",
+  },
+  cedit: {
+    usage: "cedit <recipeId|create>",
+    description:
+      "Opens the OasisOLC numbered menu editor for station crafting recipes.",
+  },
+  sedit: {
+    usage: "sedit <scriptId|create>",
+    description:
+      "Opens the OasisOLC numbered menu editor for sandboxed QuickJS triggers.",
+  },
+  setedit: {
+    usage: "setedit <setId|create>",
+    description:
+      "Opens the OasisOLC numbered menu editor for named Equipment Sets.",
+  },
+  dedit: {
+    usage: "dedit <dungeonId|create>",
+    description:
+      "Opens the OasisOLC numbered menu editor for Instanced Dungeons & Raids.",
+  },
+  pedit: {
+    usage: "pedit <playerName>",
+    description:
+      "Opens the Admin live player editor to modify class, level, gold, trains, practices, or stats.",
+  },
+  rlist: {
+    usage: "rlist [zoneId]",
+    description:
+      "Lists all room templates (optionally filtered by Zone ID) with automatic pagination.",
+  },
+  mlist: {
+    usage: "mlist [zoneId]",
+    description:
+      "Lists all mob templates (optionally filtered by Zone ID) with automatic pagination.",
+  },
+  olist: {
+    usage: "olist [zoneId]",
+    description:
+      "Lists all item templates (optionally filtered by Zone ID) with automatic pagination.",
+  },
+  stat: {
+    usage: "stat <mob|item|player>",
+    description:
+      "Inspects full internal template IDs, dice, properties, and flags of a target.",
+  },
+  mset: {
+    usage: "mset <mobKeyword> <field> <value>",
+    description:
+      "Modifies a live mob instance in your room (level, hp, maxHp, dice, exp, gold, short, long).",
+  },
+  oset: {
+    usage: "oset <itemKeyword> <field> <value>",
+    description:
+      "Modifies a live item in your inventory (short, long, keywords, type, slot, prop <key> <val>).",
+  },
+  goto: {
+    usage: "goto <roomId|playerName>",
+    description: "Teleports staff directly to a room ID or online player.",
+  },
+  purge: {
+    usage: "purge [keyword]",
+    description:
+      "Removes all mobs and floor items in your room, or removes the first matching target.",
+  },
+  godmode: {
+    usage: "godmode",
+    description: "Toggles staff combat immortality on or off.",
+  },
+  feature: {
+    usage: "feature [key] [on|off]",
+    description: "Views or toggles runtime server feature kill-switches.",
+  },
+};

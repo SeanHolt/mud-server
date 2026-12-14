@@ -16,14 +16,24 @@ import {
   characterKnownRecipes,
   characterSkillEvolutions,
   characterRelics,
-  characterMounts
+  characterMounts,
+  clanMembers,
+  clans,
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
-import { LiveItem, LivePlayer, PlayerMount, PlayerProfession, PlayerRelic } from "../world/Entities.js";
+import {
+  LiveItem,
+  LivePlayer,
+  PlayerClanInfo,
+  PlayerMount,
+  PlayerProfession,
+  PlayerRelic,
+} from "../world/Entities.js";
 import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
 import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
 import { PlayerRace, RACES } from "../world/Races.js";
+import { ClanManager } from "../world/ClanManager.js";
 
 type AccountRow = typeof accounts.$inferSelect;
 type CharacterRow = typeof characters.$inferSelect;
@@ -34,7 +44,7 @@ export class CharacterSelectState implements ConnectionState {
   constructor(
     private router: SessionRouter,
     private account: AccountRow,
-  ) { }
+  ) {}
 
   public async enter(session: ClientSession): Promise<void> {
     this.chars = await db
@@ -134,9 +144,12 @@ export class CharacterSelectState implements ConnectionState {
       .from(characterMentorships)
       .where(eq(characterMentorships.mentorCharacterId, charRow.id));
 
-    const mentorId = asApprentice?.status === 'ACTIVE' ? asApprentice.mentorCharacterId : null;
+    const mentorId =
+      asApprentice?.status === "ACTIVE" ? asApprentice.mentorCharacterId : null;
     const apprenticeIds = new Set<number>(
-      asMentorRows.filter((r) => r.status === 'ACTIVE').map((r) => r.apprenticeCharacterId)
+      asMentorRows
+        .filter((r) => r.status === "ACTIVE")
+        .map((r) => r.apprenticeCharacterId),
     );
 
     const talentRows = await db
@@ -173,10 +186,10 @@ export class CharacterSelectState implements ConnectionState {
 
     const profession: PlayerProfession | null = profRow
       ? {
-        profession: profRow.profession as PlayerProfession['profession'],
-        level: profRow.level,
-        exp: profRow.exp,
-      }
+          profession: profRow.profession as PlayerProfession["profession"],
+          level: profRow.level,
+          exp: profRow.exp,
+        }
       : null;
 
     const matRows = await db
@@ -200,15 +213,15 @@ export class CharacterSelectState implements ConnectionState {
 
     const relic: PlayerRelic | null = relicRow
       ? {
-        weaponName: relicRow.weaponName,
-        baseTemplateId: relicRow.baseTemplateId,
-        level: relicRow.level,
-        exp: relicRow.exp,
-        perkPoints: relicRow.perkPoints,
-        unlockedPerks: relicRow.unlockedPerks,
-      }
+          weaponName: relicRow.weaponName,
+          baseTemplateId: relicRow.baseTemplateId,
+          level: relicRow.level,
+          exp: relicRow.exp,
+          perkPoints: relicRow.perkPoints,
+          unlockedPerks: relicRow.unlockedPerks,
+        }
       : null;
-          const mountRows = await db
+    const mountRows = await db
       .select()
       .from(characterMounts)
       .where(eq(characterMounts.characterId, charRow.id));
@@ -216,8 +229,31 @@ export class CharacterSelectState implements ConnectionState {
     const mounts = new Map<string, PlayerMount>();
     let activeMountKey: string | null = null;
     for (const m of mountRows) {
-      mounts.set(m.mountKey, { mountKey: m.mountKey, customName: m.customName });
+      mounts.set(m.mountKey, {
+        mountKey: m.mountKey,
+        customName: m.customName,
+      });
       if (m.isMounted) activeMountKey = m.mountKey;
+    }
+    const [memberRow] = await db
+      .select()
+      .from(clanMembers)
+      .where(eq(clanMembers.characterId, charRow.id));
+
+    let clan: PlayerClanInfo | null = null;
+    if (memberRow) {
+      const [clanRow] = await db
+        .select()
+        .from(clans)
+        .where(eq(clans.id, memberRow.clanId));
+      if (clanRow) {
+        clan = {
+          clanId: clanRow.id,
+          clanName: clanRow.name,
+          clanTag: clanRow.tag,
+          rank: memberRow.rank as PlayerClanInfo["rank"],
+        };
+      }
     }
 
     const player: LivePlayer = {
@@ -266,13 +302,15 @@ export class CharacterSelectState implements ConnectionState {
       relic,
       mounts,
       activeMountKey,
+      clan,
     };
-    if (typeof player.flags['pref_color'] === 'boolean') {
-      session.colorEnabled = player.flags['pref_color'];
+    if (typeof player.flags["pref_color"] === "boolean") {
+      session.colorEnabled = player.flags["pref_color"];
     }
     session.characterId = player.characterId;
     session.isQuietMode = false;
     session.missedMessages = [];
+    ClanManager.stripInvalidClanGear(player);
     await notifyUnreadMail(player);
     this.router.setState(session, new PlayingState(player));
     this.router.onEnterWorld(player);
@@ -283,7 +321,7 @@ class CharacterCreateNameState implements ConnectionState {
   constructor(
     private router: SessionRouter,
     private account: AccountRow,
-  ) { }
+  ) {}
 
   public enter(session: ClientSession): void {
     session.send("Enter your new character name (3-16 letters): ");
@@ -330,8 +368,8 @@ class CharacterCreateRaceState implements ConnectionState {
   constructor(
     private router: SessionRouter,
     private account: typeof accounts.$inferSelect,
-    private charName: string
-  ) { }
+    private charName: string,
+  ) {}
 
   public enter(session: ClientSession): void {
     session.sendLine(`\r\n{YChoose a Race for ${this.charName}:{x`);
@@ -339,24 +377,36 @@ class CharacterCreateRaceState implements ConnectionState {
     session.sendLine(`  {C[2]{x Elf      - ${RACES.ELF.description}`);
     session.sendLine(`  {Y[3]{x Dwarf    - ${RACES.DWARF.description}`);
     session.sendLine(`  {M[4]{x Halfling - ${RACES.HALFLING.description}`);
-    session.send('Select race (1-4): ');
+    session.send("Select race (1-4): ");
   }
 
   public handleInput(session: ClientSession, input: string): void {
     const map: Record<string, PlayerRace> = {
-      '1': 'HUMAN', human: 'HUMAN',
-      '2': 'ELF', elf: 'ELF',
-      '3': 'DWARF', dwarf: 'DWARF',
-      '4': 'HALFLING', halfling: 'HALFLING',
+      "1": "HUMAN",
+      human: "HUMAN",
+      "2": "ELF",
+      elf: "ELF",
+      "3": "DWARF",
+      dwarf: "DWARF",
+      "4": "HALFLING",
+      halfling: "HALFLING",
     };
     const chosen = map[input.trim().toLowerCase()];
     if (!chosen) {
-      session.sendLine('{RInvalid race selection.{x');
-      session.send('Select race (1-4): ');
+      session.sendLine("{RInvalid race selection.{x");
+      session.send("Select race (1-4): ");
       return;
     }
 
-    this.router.setState(session, new CharacterCreateClassState(this.router, this.account, this.charName, chosen));
+    this.router.setState(
+      session,
+      new CharacterCreateClassState(
+        this.router,
+        this.account,
+        this.charName,
+        chosen,
+      ),
+    );
   }
 }
 
@@ -365,8 +415,8 @@ class CharacterCreateClassState implements ConnectionState {
     private router: SessionRouter,
     private account: AccountRow,
     private charName: string,
-    private race: PlayerRace = 'HUMAN'
-  ) { }
+    private race: PlayerRace = "HUMAN",
+  ) {}
 
   public enter(session: ClientSession): void {
     session.sendLine("\r\n{YChoose your class:{x");
@@ -421,7 +471,9 @@ class CharacterCreateClassState implements ConnectionState {
       flags: { race: this.race },
     });
 
-    session.sendLine(`{G${this.charName} the ${RACES[this.race].name} ${cfg.label} has been created!{x`);
+    session.sendLine(
+      `{G${this.charName} the ${RACES[this.race].name} ${cfg.label} has been created!{x`,
+    );
     this.router.setState(
       session,
       new CharacterSelectState(this.router, this.account),
@@ -430,15 +482,15 @@ class CharacterCreateClassState implements ConnectionState {
 }
 
 export class PlayingState implements ConnectionState {
-  constructor(public readonly player: LivePlayer) { }
+  constructor(public readonly player: LivePlayer) {}
 
   public enter(session: ClientSession): void {
     session.isQuietMode = false;
-    session.sendLine('{G[Returned to game]{x');
+    session.sendLine("{G[Returned to game]{x");
 
     if (session.missedMessages.length > 0) {
       session.sendLine(
-        `{Y[Buffered] You received ${session.missedMessages.length} message(s) while busy. Type 'missed' to read and clear them.{x`
+        `{Y[Buffered] You received ${session.missedMessages.length} message(s) while busy. Type 'missed' to read and clear them.{x`,
       );
     }
   }
