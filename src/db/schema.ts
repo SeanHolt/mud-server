@@ -384,6 +384,8 @@ export const mobTemplates = pgTable("mob_templates", {
   spawnRoomId: integer("spawn_room_id").references(() => roomTemplates.id, {
     onDelete: "set null",
   }),
+  maxWorld: integer("max_world"),
+  maxRoom: integer("max_room"),
 });
 
 export interface SetTierConfig {
@@ -423,6 +425,11 @@ export const itemTemplates = pgTable("item_templates", {
     .$type<Record<string, unknown>>()
     .default({})
     .notNull(),
+  spawnRoomId: integer("spawn_room_id").references(() => roomTemplates.id, {
+    onDelete: "set null",
+  }),
+  maxWorld: integer("max_world"),
+  maxRoom: integer("max_room"),
 });
 
 // --- PERSISTENT INSTANCES & CUSTOM SCRIPTS ---

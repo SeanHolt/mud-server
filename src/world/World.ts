@@ -106,32 +106,101 @@ export class World {
   }
 
   public resetWorld(): void {
+    // Pre-compute current live mob and floor-item counts across the entire world
+    const worldMobCounts = new Map<number, number>();
+    const worldItemCounts = new Map<number, number>();
+
+    for (const r of this.rooms.values()) {
+      for (const m of r.mobs.values()) {
+        worldMobCounts.set(
+          m.templateId,
+          (worldMobCounts.get(m.templateId) ?? 0) + 1,
+        );
+      }
+      for (const it of r.items) {
+        if (it.templateId > 0) {
+          worldItemCounts.set(
+            it.templateId,
+            (worldItemCounts.get(it.templateId) ?? 0) + 1,
+          );
+        }
+        if (it.contents) {
+          for (const inner of it.contents) {
+            if (inner.templateId > 0) {
+              worldItemCounts.set(
+                inner.templateId,
+                (worldItemCounts.get(inner.templateId) ?? 0) + 1,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    // 1. Spawn mobs subject to maxWorld and maxRoom limits
     for (const proto of this.mobPrototypes.values()) {
       if (!proto.spawnRoomId) continue;
       const room = this.rooms.get(proto.spawnRoomId);
       if (!room) continue;
 
-      const alreadySpawned = Array.from(room.mobs.values()).some(
+      const worldLimit = proto.maxWorld ?? null;
+      const roomLimit = proto.maxRoom ?? 1;
+
+      const curWorldCount = worldMobCounts.get(proto.id) ?? 0;
+      if (worldLimit !== null && curWorldCount >= worldLimit) continue;
+
+      const curRoomCount = Array.from(room.mobs.values()).filter(
         (m) => m.templateId === proto.id,
-      );
-      if (!alreadySpawned) {
-        const mob: LiveMob = {
-          instanceId: randomUUID(),
-          templateId: proto.id,
-          keywords: proto.keywords,
-          shortDesc: proto.shortDesc,
-          longDesc: proto.longDesc,
-          level: proto.level,
-          hp: proto.maxHp,
-          maxHp: proto.maxHp,
-          damageDice: proto.damageDice,
-          expReward: proto.expReward,
-          goldReward: proto.goldReward,
-          aiFlags: proto.aiFlags,
-          roomId: room.id,
-        };
-        room.mobs.set(mob.instanceId, mob);
-      }
+      ).length;
+      if (curRoomCount >= roomLimit) continue;
+
+      const mob: LiveMob = {
+        instanceId: randomUUID(),
+        templateId: proto.id,
+        keywords: proto.keywords,
+        shortDesc: proto.shortDesc,
+        longDesc: proto.longDesc,
+        level: proto.level,
+        hp: proto.maxHp,
+        maxHp: proto.maxHp,
+        damageDice: proto.damageDice,
+        expReward: proto.expReward,
+        goldReward: proto.goldReward,
+        aiFlags: [...proto.aiFlags],
+        roomId: room.id,
+      };
+      room.mobs.set(mob.instanceId, mob);
+      worldMobCounts.set(proto.id, curWorldCount + 1);
+    }
+
+    // 2. Spawn floor items subject to maxWorld and maxRoom limits
+    for (const proto of this.itemPrototypes.values()) {
+      if (!proto.spawnRoomId) continue;
+      const room = this.rooms.get(proto.spawnRoomId);
+      if (!room) continue;
+
+      const worldLimit = proto.maxWorld ?? null;
+      const roomLimit = proto.maxRoom ?? 1;
+
+      const curWorldCount = worldItemCounts.get(proto.id) ?? 0;
+      if (worldLimit !== null && curWorldCount >= worldLimit) continue;
+
+      const curRoomCount = room.items.filter(
+        (it) => it.templateId === proto.id,
+      ).length;
+      if (curRoomCount >= roomLimit) continue;
+
+      room.items.push({
+        templateId: proto.id,
+        keywords: proto.keywords,
+        shortDesc: proto.shortDesc,
+        longDesc: proto.longDesc,
+        itemType: proto.itemType,
+        wearSlot: proto.wearSlot,
+        setName: proto.setName,
+        properties: { ...proto.properties },
+      });
+      worldItemCounts.set(proto.id, curWorldCount + 1);
     }
   }
 }

@@ -16,8 +16,8 @@
 * `characters`: `id`, `accountId`, `name` (unique), `characterClass` (`WARRIOR` | `MAGE` | `CLERIC` | `ROGUE`), `level`, `exp`, `talentPoints`, `ascensionExp`, `paragonMight`, `paragonArcana`, `paragonFortune`, `trains`, `practices`, `gold`, `bankGold`, `hp`/`maxHp`, `mana`/`maxMana`, `moves`/`maxMoves`, `stats` (`str,dex,con,int,wis`), `mentorId`, `roomId`, `flags` (`Record<string, boolean | number | string | string[]>`), `updatedAt`
 * `zones`: `id`, `name`, `resetIntervalMinutes`, `minLevel`, `maxLevel`
 * `roomTemplates`: `id`, `zoneId`, `title`, `description`, `exits` (JSONB direction -> `{ targetRoomId, doorFlags?, keyItemId? }`), `flags` (`SAFE`, `NO_MOB`, `INDOORS`, `DARK`, `FOR_SALE`, `BANK`, `MARKET`, `FORGE`, `ALCHEMY`, `STABLE`, `INN`, `RECALL`)
-* `mobTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `level`, `maxHp`, `damageDice`, `expReward`, `goldReward`, `aiFlags` (`SENTINEL`, `WANDER`, `AGGRESSIVE`, `ASSIST`, `SHOPKEEPER`, `GUILDMASTER`, `FIRE_BREATH`, `LIFE_DRAIN`, `SUMMON_ADDS`, `ENRAGE_50`, `FROST_NOVA`, `SHOP_<itemId>`, `LOOT_<itemId>_<chance>`, `WEAK_<ELEMENT>`, `RES_<ELEMENT>`), `spawnRoomId`
-* `itemTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `itemType` (`WEAPON` | `ARMOR` | `CONSUMABLE` | `CONTAINER` | `KEY` | `MISC`), `wearSlot`, `setName`, `properties` (JSONB)
+* `mobTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `level`, `maxHp`, `damageDice`, `expReward`, `goldReward`, `aiFlags` (`SENTINEL`, `WANDER`, `AGGRESSIVE`, `ASSIST`, `SHOPKEEPER`, `GUILDMASTER`, `FIRE_BREATH`, `LIFE_DRAIN`, `SUMMON_ADDS`, `ENRAGE_50`, `FROST_NOVA`, `SHOP_<itemId>`, `LOOT_<itemId>_<chance>`, `WEAK_<ELEMENT>`, `RES_<ELEMENT>`), `spawnRoomId`, `maxWorld`, `maxRoom`
+* `itemTemplates`: `id`, `zoneId`, `keywords`, `shortDesc`, `longDesc`, `itemType` (`WEAPON` | `ARMOR` | `CONSUMABLE` | `CONTAINER` | `KEY` | `MISC`), `wearSlot`, `setName`, `properties` (JSONB), `spawnRoomId`, `maxWorld`, `maxRoom`
 * `itemInstances`: `id`, `templateId`, `ownerCharacterId`, `roomId`, `containerInstanceId`, `equippedSlot`, `overrides` (JSONB)
 * `equipmentSets`: `id`, `name` (unique), `displayName`, `tiers` (JSONB array of `{ piecesRequired, ac?, hitroll?, damroll?, str?, dex?, con?, int?, wis?, maxHp?, maxMana?, affects? }`)
 * `quests` & `characterQuests`: `id`, `giverMobTemplateId`, `title`, `description`, `minLevel`, `objectiveType` (`KILL_MOB` | `COLLECT_ITEM`), `targetId`, `targetCount`, `rewardExp`, `rewardGold`, `rewardItemTemplateId`; progress tracked in `characterQuests` (`status`: `ACTIVE` | `COMPLETED`)
@@ -47,7 +47,7 @@
 * `PlayerPersistence.ts`: `savePlayer(player)` — atomically persists character vitals, stats, inventory/equipment, talents, keyring, skills, paragon ranks, evolved skills, professions, materials, known recipes, relics, mounts, and aliases.
 * `seed.ts`, `seedWorldData.ts`, `seedCatalogData.ts`: `npm run db:seed [-- --fresh]` — seeds 4 core zones, 42 rooms, 22 mobs with explicit `LOOT_*` drop tables & Boss Abilities, 27 items (including the 5-piece `CelestialAscendant` endgame set), quests, recipes, plus `admin`/`admin123` (`Aurelius`) and `player`/`player123` (`Roland` + `Mordist`).
 * `seedExpandedWorld.ts`: `npm run db:expand` — generates 18 original, copyright-free zones spanning Levels 1–50 (`55` rooms each = `990` rooms, `180` items, `~880` live mob spawns & Boss encounters) connected via the *Grand Astral Nexus of Realms* north of Town Square (`#1`).
-* `seedHighTierWorld.ts`: `npm run db:expand:endgame` — generates 15 original Level 50–100 & Re-Tier endgame zones (`55` rooms each = `825` rooms, `150` items, `~735` high-tier mob & boss encounters) linked via the *High Astral Sanctum* (`apex1`–`apex15` portals) above the Astral Nexus; `npm run db:reset:all` runs a full schema push + fresh base seed + both world expansions.
+* `seedHighTierWorld.ts` & `seedExpansionQuests.ts`: `npm run db:expand:endgame` generates 15 original Level 50–100 & Re-Tier endgame zones (`825` rooms); `npm run db:expand:quests` auto-generates 2 thematic quests (Cull + Boss Bounty) for every expansion zone Quartermaster from Level 1 to 100; `npm run db:reset:all` runs a full schema push + fresh base seed + all world and quest expansions.
 * `src/importers/DikuRomParser.ts`, `CircleMudParser.ts`, `importCli.ts`: `npm run db:import -- <file>` — imports legacy ROM 2.4 `.are` and CircleMUD `.wld`/`.mob`/`.obj`/`.zon` world files into PostgreSQL.
 
 ### Networking, Utils & Web Interfaces (`src/network/`, `src/utils/`, `public/`)
@@ -92,6 +92,8 @@
 - [x] Cap Web Client `#terminal` scrollback buffer (`MAX_TERMINAL_CHUNKS = 500`) and support `;` semicolon command chaining in `ClientSession.enqueueCommand`
 - [x] Add Immortal Bestowable Timed Boons (`BoonManager.ts`, `BoonCommands.ts`: `bestow <all|player> <boon|all|clear> [minutes]` & `boons`)
 - [x] Add `questfinder` (`qfind`, `findquests`) command to discover available and upcoming quests across all zones with giver NPC and room locations (`src/commands/QuestFinderCommands.ts` & `tests/questFinder.test.ts`)
+- [x] Auto-generate 66 Patrol & Boss Bounty quests across all 33 expansion zones (Levels 1–100) via `src/db/seedExpansionQuests.ts` (`npm run db:expand:quests`)
+- [x] Add `maxWorld` & `maxRoom` spawn limit enforcement for mobs and floor items on zone reset (`src/db/schema.ts`, `src/world/World.ts` `resetWorld()`, & `tests/spawnLimits.test.ts`)
 
 ### Upcoming Feature Ideas
 - [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)

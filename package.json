@@ -14,7 +14,8 @@
     "db:import": "tsx src/db/importArea.ts",
     "db:expand": "tsx src/db/seedExpandedWorld.ts",
     "db:expand:endgame": "tsx src/db/seedHighTierWorld.ts",
-    "db:reset:all": "npm run db:push && npm run db:seed -- --fresh && npm run db:expand && npm run db:expand:endgame",
+    "db:expand:quests": "tsx src/db/seedExpansionQuests.ts",
+    "db:reset:all": "npm run db:push && npm run db:seed -- --fresh && npm run db:expand && npm run db:expand:endgame && npm run db:expand:quests",
     "test": "vitest run",
     "test:watch": "vitest"
   },
