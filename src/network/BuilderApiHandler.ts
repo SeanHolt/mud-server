@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { accounts, zones, roomTemplates, mobTemplates, itemTemplates } from '../db/schema.js';
+import { accounts, zones, roomTemplates, mobTemplates, itemTemplates, roomSpawns } from '../db/schema.js';
 import { Room } from '../world/Room.js';
 import { World } from '../world/World.js';
 
@@ -141,6 +141,7 @@ export class BuilderApiHandler {
     // Create a new mob template (optionally assigned to spawnRoomId)
     if (req.method === 'POST' && url === '/api/builder/mobs') {
       const body = await readJsonBody(req);
+      const targetSpawnRoomId = body.spawnRoomId ? Number(body.spawnRoomId) : null;
       const [created] = await db.insert(mobTemplates).values({
         zoneId: Number(body.zoneId) || 1,
         keywords: String(body.keywords || 'new mob'),
@@ -152,11 +153,21 @@ export class BuilderApiHandler {
         expReward: Math.max(0, Number(body.expReward) || 25),
         goldReward: Math.max(0, Number(body.goldReward) || 5),
         aiFlags: Array.isArray(body.aiFlags) ? (body.aiFlags as string[]) : ['SENTINEL'],
-        spawnRoomId: body.spawnRoomId ? Number(body.spawnRoomId) : null,
       }).returning();
 
       this.world.mobPrototypes.set(created.id, created);
-      if (created.spawnRoomId) this.world.resetWorld();
+      if (targetSpawnRoomId && this.world.rooms.has(targetSpawnRoomId)) {
+        const [spawnRow] = await db.insert(roomSpawns).values({
+          roomId: targetSpawnRoomId,
+          kind: 'MOB',
+          templateId: created.id,
+          maxRoom: 1,
+          maxWorld: null,
+        }).returning();
+        this.world.roomSpawns.set(spawnRow.id, spawnRow);
+        this.world.rebuildSpawnIndex();
+        this.world.resetZone(created.zoneId);
+      }
       sendJson(res, 201, created);
       return true;
     }
@@ -176,8 +187,18 @@ export class BuilderApiHandler {
       }
 
       if (body.setSpawn !== false) {
-        proto.spawnRoomId = roomId;
-        await db.update(mobTemplates).set({ spawnRoomId: roomId }).where(eq(mobTemplates.id, mobId));
+        const [spawnRow] = await db
+          .insert(roomSpawns)
+          .values({
+            roomId,
+            kind: 'MOB',
+            templateId: mobId,
+            maxRoom: 1,
+            maxWorld: null,
+          })
+          .returning();
+        this.world.roomSpawns.set(spawnRow.id, spawnRow);
+        this.world.rebuildSpawnIndex();
       }
 
       const instanceId = randomUUID();
