@@ -376,7 +376,45 @@ export class ItemEditState extends MenuOlcState {
             }
           ),
       },
-
+      {
+        key: '11',
+        label: 'Spawn Room & Limits',
+        valuePreview: () => {
+          const roomStr = this.item.spawnRoomId ? `Room #${this.item.spawnRoomId}` : 'None';
+          const wStr = this.item.maxWorld != null ? `WorldMax ${this.item.maxWorld}` : 'World Unlimited';
+          const rStr = `RoomMax ${this.item.maxRoom ?? 1}`;
+          return `${roomStr} | ${wStr} | ${rStr}`;
+        },
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<roomId|none> [maxWorld|unlimited] [maxRoom]" (e.g. 1 1 1)',
+            (v) => {
+              const [rStr, wStr, rmStr] = v.trim().split(/\s+/);
+              if (!rStr) return;
+              if (rStr.toLowerCase() === 'none') {
+                this.item.spawnRoomId = null;
+                return;
+              }
+              const rId = Number.parseInt(rStr, 10);
+              if (!Number.isNaN(rId) && this.router.world.rooms.has(rId)) {
+                this.item.spawnRoomId = rId;
+              }
+              if (wStr) {
+                if (wStr.toLowerCase() === 'unlimited' || wStr.toLowerCase() === 'none') {
+                  this.item.maxWorld = null;
+                } else {
+                  const wNum = Number.parseInt(wStr, 10);
+                  if (!Number.isNaN(wNum) && wNum >= 1) this.item.maxWorld = wNum;
+                }
+              }
+              if (rmStr) {
+                const rmNum = Number.parseInt(rmStr, 10);
+                if (!Number.isNaN(rmNum) && rmNum >= 1) this.item.maxRoom = rmNum;
+              }
+            }
+          ),
+      },
     ];
   }
 }

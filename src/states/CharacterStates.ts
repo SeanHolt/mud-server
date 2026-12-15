@@ -19,6 +19,7 @@ import {
   characterMounts,
   clanMembers,
   clans,
+  characterSpellbook,
 } from "../db/schema.js";
 import { ClientSession } from "../network/ClientSession.js";
 import { ConnectionState, SessionRouter } from "./ConnectionState.js";
@@ -257,7 +258,15 @@ export class CharacterSelectState implements ConnectionState {
         };
       }
     }
+    const [spellbookRow] = await db
+      .select()
+      .from(characterSpellbook)
+      .where(eq(characterSpellbook.characterId, charRow.id));
 
+    const spellbook = {
+      scribedSpells: new Set<string>(spellbookRow?.scribedSpells ?? []),
+      memorizedSpells: new Set<string>(spellbookRow?.memorizedSpells ?? []),
+    };
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -305,6 +314,7 @@ export class CharacterSelectState implements ConnectionState {
       mounts,
       activeMountKey,
       clan,
+      spellbook,
     };
     if (typeof player.flags["pref_color"] === "boolean") {
       session.colorEnabled = player.flags["pref_color"];
@@ -422,19 +432,18 @@ class CharacterCreateClassState implements ConnectionState {
 
   public enter(session: ClientSession): void {
     session.sendLine("\r\n{YChoose your class:{x");
-    session.sendLine(
-      "  [{GW{x] Warrior  - High HP and brutal melee strikes (Bash, Cleave)",
-    );
-    session.sendLine(
-      "  [{CM{x] Mage     - Devastating arcane spells (Magic Missile, Fireball)",
-    );
-    session.sendLine(
-      "  [{YC{x] Cleric   - Divine healing and radiant smites (Heal, Smite)",
-    );
-    session.sendLine(
-      "  [{MR{x] Rogue    - High dexterity and lethal openers (Backstab)",
-    );
-    session.send("Select class [W/M/C/R]: ");
+    session.sendLine("  [{GW{x] Warrior     - High HP and brutal melee strikes (Bash, Cleave)");
+    session.sendLine("  [{CM{x] Mage        - Devastating spontaneous arcane spells (Magic Missile, Fireball)");
+    session.sendLine("  [{YC{x] Cleric      - Divine healing and radiant smites (Heal, Smite)");
+    session.sendLine("  [{MR{x] Rogue       - High dexterity and lethal openers (Backstab, Eviscerate)");
+    session.sendLine("  [{YP{x] Paladin     - Holy plate crusader with smites, auras & Lay on Hands");
+    session.sendLine("  [{MN{x] Necromancer - Dark life-siphoning caster with bone shields & plagues");
+    session.sendLine("  [{GR{x] Ranger      - Wilderness marksman & dual-blade hunter with nature mending");
+    session.sendLine("  [{CK{x] Monk        - High-evasion martial artist with rapid chi combos & palm strikes");
+    session.sendLine("  [{CZ{x] Wizard      - Master scholar who scribes & memorizes spells into a Spellbook");
+    session.sendLine("  [{YS{x] Shaman      - Totemic storm & spirit caller blending lightning, earth & totems");
+    session.sendLine("  [{GD{x] Druid       - Nature shapeshifter wielding starfire, thorns & rejuvenation");
+    session.send("Select class [W/M/C/R/P/N/Ra/K/Z/S/D or full name]: ");
   }
 
   public async handleInput(
@@ -450,11 +459,25 @@ class CharacterCreateClassState implements ConnectionState {
       cleric: "CLERIC",
       r: "ROGUE",
       rogue: "ROGUE",
+      p: "PALADIN",
+      paladin: "PALADIN",
+      n: "NECROMANCER",
+      necromancer: "NECROMANCER",
+      ra: "RANGER",
+      ranger: "RANGER",
+      k: "MONK",
+      monk: "MONK",
+      z: "WIZARD",
+      wizard: "WIZARD",
+      s: "SHAMAN",
+      shaman: "SHAMAN",
+      d: "DRUID",
+      druid: "DRUID",
     };
     const chosen = map[input.trim().toLowerCase()];
     if (!chosen) {
       session.send(
-        "Invalid choice. Select [W]arrior, [M]age, [C]leric, or [R]ogue: ",
+        "Invalid choice. Enter class name (Warrior, Mage, Cleric, Rogue, Paladin, Necromancer, Ranger, Monk, Wizard, Shaman, Druid): ",
       );
       return;
     }

@@ -69,6 +69,7 @@ import { registerClassicMudCommands } from "./ClassicMudCommands.js";
 import { registerSetCommands } from "./SetCommands.js";
 import { registerBoonCommands } from "./BoonCommands.js";
 import { registerQuestFinderCommands } from "./QuestFinderCommands.js";
+import { registerSpellbookCommands } from "./SpellbookCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -126,6 +127,7 @@ export class CommandRegistry {
     registerSetCommands(this);
     registerBoonCommands(this);
     registerQuestFinderCommands(this);
+    registerSpellbookCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {

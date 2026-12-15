@@ -40,6 +40,8 @@
 * `characterRelics`: `characterId` (PK), `weaponName`, `baseTemplateId`, `level` (`1–10`), `exp`, `perkPoints`, `unlockedPerks`, `createdAt`
 * `characterMounts`: `id`, `characterId`, `mountKey`, `customName`, `isMounted`, `obtainedAt`
 * `clans`, `clanMembers`, `clanEquipmentDesigns`: Player Clans (`LEADER` | `OFFICER` | `MEMBER`), private Clan Halls (`-50000 - clan.id`), and level-budgeted custom Clan Armory blueprints (confiscated automatically upon leave/kick)
+* `characterSpellbook`: `characterId` (PK), `scribedSpells` (JSONB `string[]`), `memorizedSpells` (JSONB `string[]`), `updatedAt`
+
 ## 3. Codebase & Module Architecture
 
 ### Database & World Seeders (`src/db/`)
@@ -94,6 +96,7 @@
 - [x] Add `questfinder` (`qfind`, `findquests`) command to discover available and upcoming quests across all zones with giver NPC and room locations (`src/commands/QuestFinderCommands.ts` & `tests/questFinder.test.ts`)
 - [x] Auto-generate 66 Patrol & Boss Bounty quests across all 33 expansion zones (Levels 1–100) via `src/db/seedExpansionQuests.ts` (`npm run db:expand:quests`)
 - [x] Add `maxWorld` & `maxRoom` spawn limit enforcement for mobs and floor items on zone reset (`src/db/schema.ts`, `src/world/World.ts` `resetWorld()`, & `tests/spawnLimits.test.ts`)
+- [x] Add 7 new playable classes (`PALADIN`, `NECROMANCER`, `RANGER`, `MONK`, `WIZARD`, `SHAMAN`, `DRUID`) with full Level 1–100 abilities (`NewClassAbilities.ts`), 4-distinct-classes-per-Tier `remort`/`retier` cycles, and Wizard Vancian Spellbook memorization (`characterSpellbook`, `SpellbookCommands.ts`: `spellbook`, `scribe`, `memorize`, `forget` + `tests/newClassesAndSpellbook.test.ts`)
 
 ### Upcoming Feature Ideas
 - [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)

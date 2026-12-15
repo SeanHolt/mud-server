@@ -78,6 +78,7 @@ export function createTestPlayer(overrides: Partial<LivePlayer> = {}): LivePlaye
     mounts: new Map(),
     activeMountKey: null,
     clan: null,
+    spellbook: { scribedSpells: new Set(), memorizedSpells: new Set() },
     ...overrides,
   };
 }

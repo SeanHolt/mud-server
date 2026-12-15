@@ -5,7 +5,18 @@ import { ItemStats } from "../world/ItemStats.js";
 import { ElementType } from "../commands/BestiaryCommands.js";
 import { AffectManager } from './Affects.js';
 
-export type CharacterClass = "WARRIOR" | "MAGE" | "CLERIC" | "ROGUE";
+export type CharacterClass =
+  | "WARRIOR"
+  | "MAGE"
+  | "CLERIC"
+  | "ROGUE"
+  | "PALADIN"
+  | "NECROMANCER"
+  | "RANGER"
+  | "MONK"
+  | "WIZARD"
+  | "SHAMAN"
+  | "DRUID";
 
 export const CLASS_CONFIG: Record<
   CharacterClass,
@@ -39,6 +50,48 @@ export const CLASS_CONFIG: Record<
     stats: { str: 13, dex: 17, con: 12, int: 12, wis: 10 },
     baseHp: 95,
     baseMana: 50,
+  },
+  PALADIN: {
+    label: "Paladin",
+    stats: { str: 15, dex: 11, con: 15, int: 10, wis: 14 },
+    baseHp: 115,
+    baseMana: 65,
+  },
+  NECROMANCER: {
+    label: "Necromancer",
+    stats: { str: 9, dex: 12, con: 12, int: 17, wis: 15 },
+    baseHp: 90,
+    baseMana: 105,
+  },
+  RANGER: {
+    label: "Ranger",
+    stats: { str: 14, dex: 16, con: 13, int: 11, wis: 13 },
+    baseHp: 105,
+    baseMana: 60,
+  },
+  MONK: {
+    label: "Monk",
+    stats: { str: 14, dex: 17, con: 14, int: 10, wis: 14 },
+    baseHp: 110,
+    baseMana: 55,
+  },
+  WIZARD: {
+    label: "Wizard",
+    stats: { str: 8, dex: 13, con: 10, int: 18, wis: 16 },
+    baseHp: 80,
+    baseMana: 120,
+  },
+  SHAMAN: {
+    label: "Shaman",
+    stats: { str: 13, dex: 11, con: 14, int: 13, wis: 16 },
+    baseHp: 105,
+    baseMana: 85,
+  },
+  DRUID: {
+    label: "Druid",
+    stats: { str: 11, dex: 13, con: 13, int: 14, wis: 16 },
+    baseHp: 100,
+    baseMana: 90,
   },
 };
 
@@ -524,3 +577,5 @@ export const ABILITIES: Record<string, AbilityDef> = {
 };
 import { HIGH_TIER_ABILITIES } from './HighTierAbilities.js';
 Object.assign(ABILITIES, HIGH_TIER_ABILITIES);
+import { NEW_CLASS_ABILITIES } from './NewClassAbilities.js';
+Object.assign(ABILITIES, NEW_CLASS_ABILITIES);

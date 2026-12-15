@@ -17,6 +17,8 @@ import { ItemStats } from "../world/ItemStats.js";
 import { ArenaManager } from "../combat/ArenaManager.js";
 import { getPlayerTier, getRetainedSkills } from "./RemortCommands.js";
 import { registerHighTierAbilityCommands } from '../combat/HighTierAbilities.js';
+import { registerNewClassAbilityCommands } from '../combat/NewClassAbilities.js';
+import { canWizardCastSpell, isWizardSpellbookEligible } from './SpellbookCommands.js';
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -80,13 +82,27 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     const ability = ABILITIES[abilityKey];
     const isRetained = getRetainedSkills(player).includes(ability?.name ?? "");
 
+    const wizardEligible =
+      player.characterClass === "WIZARD" && isWizardSpellbookEligible(ability);
+
     if (
       !ability ||
       (!ability.classes.includes(player.characterClass as CharacterClass) &&
+        !wizardEligible &&
         !isRetained)
     ) {
       player.session.sendLine(
         "You don't know any spell or skill by that name.",
+      );
+      return;
+    }
+    if (
+      player.characterClass === "WIZARD" &&
+      ability.manaCost > 0 &&
+      !canWizardCastSpell(player, ability.name)
+    ) {
+      player.session.sendLine(
+        `{RYou do not have '${ability.name}' memorized! Use \`scribe ${ability.name}\` and \`memorize ${ability.name}\` first.{x`,
       );
       return;
     }
@@ -462,4 +478,6 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     invokeAbility(p, `gouge ${args}`.trim(), w),
   );
   registerHighTierAbilityCommands(registry, invokeAbility);
+  registerNewClassAbilityCommands(registry, invokeAbility);
+
 }

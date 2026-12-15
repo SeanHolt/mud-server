@@ -64,7 +64,10 @@ export interface PlayerClanInfo {
   clanTag: string;
   rank: "LEADER" | "OFFICER" | "MEMBER";
 }
-
+export interface PlayerSpellbook {
+  scribedSpells: Set<string>;
+  memorizedSpells: Set<string>;
+}
 export interface LivePlayer {
   characterId: number;
   accountId: number;
@@ -110,6 +113,7 @@ export interface LivePlayer {
   mounts: Map<string, PlayerMount>;
   activeMountKey: string | null;
   clan: PlayerClanInfo | null;
+  spellbook: PlayerSpellbook;
 }
 export interface PlayerMount {
   mountKey: string;

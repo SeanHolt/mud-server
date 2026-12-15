@@ -89,6 +89,21 @@ export const characters = pgTable("characters", {
     .notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+export const characterSpellbook = pgTable("character_spellbook", {
+  characterId: integer("character_id")
+    .primaryKey()
+    .references(() => characters.id, { onDelete: "cascade" }),
+  scribedSpells: jsonb("scribed_spells")
+    .$type<string[]>()
+    .default([])
+    .notNull(),
+  memorizedSpells: jsonb("memorized_spells")
+    .$type<string[]>()
+    .default([])
+    .notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export const characterSkills = pgTable(
   "character_skills",
   {

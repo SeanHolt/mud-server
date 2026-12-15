@@ -6,7 +6,20 @@ import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { LivePlayer } from '../world/Entities.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
 
-export const ALL_PLAYABLE_CLASSES: CharacterClass[] = ['WARRIOR', 'MAGE', 'CLERIC', 'ROGUE'];
+export const ALL_PLAYABLE_CLASSES: CharacterClass[] = [
+  'WARRIOR',
+  'MAGE',
+  'CLERIC',
+  'ROGUE',
+  'PALADIN',
+  'NECROMANCER',
+  'RANGER',
+  'MONK',
+  'WIZARD',
+  'SHAMAN',
+  'DRUID',
+];
+export const CLASSES_PER_TIER = 4;
 
 export function getPlayerTier(player: LivePlayer): number {
   return typeof player.flags['prestigeTier'] === 'number' ? player.flags['prestigeTier'] : 0;
@@ -74,7 +87,10 @@ export function registerRemortCommands(registry: CommandRegistry): void {
     const completedInCycle = getCompletedClassesInCycle(player);
     const currentClass = player.characterClass as CharacterClass;
     const allCompletedWithCurrent = Array.from(new Set([...completedInCycle, currentClass]));
-    const remainingClasses = ALL_PLAYABLE_CLASSES.filter((c) => !allCompletedWithCurrent.includes(c));
+    const readyToRetier = allCompletedWithCurrent.length >= CLASSES_PER_TIER;
+    const remainingClasses = readyToRetier
+      ? []
+      : ALL_PLAYABLE_CLASSES.filter((c) => !allCompletedWithCurrent.includes(c));
 
     if (!sub || sub === 'status' || sub === 'info') {
       player.session.sendLine('\r\n{M=== Prestige Tier & Remort Cycle Status ==={x');
@@ -222,15 +238,15 @@ export function registerRemortCommands(registry: CommandRegistry): void {
     const completedInCycle = getCompletedClassesInCycle(player);
     const currentClass = player.characterClass as CharacterClass;
     const allCompletedWithCurrent = Array.from(new Set([...completedInCycle, currentClass]));
-    const remainingClasses = ALL_PLAYABLE_CLASSES.filter((c) => !allCompletedWithCurrent.includes(c));
+    const classesNeeded = Math.max(0, CLASSES_PER_TIER - allCompletedWithCurrent.length);
 
     if (player.level < MAX_PLAYER_LEVEL) {
       player.session.sendLine(`{RYou must reach Level ${MAX_PLAYER_LEVEL} before you can Re-Tier (Current: Level ${player.level}).{x`);
       return;
     }
-    if (remainingClasses.length > 0) {
+    if (classesNeeded > 0) {
       player.session.sendLine(
-        `{RYou must complete all 4 classes in your current Tier before Re-Tiering! Remaining: ${remainingClasses.join(', ')}.{x`
+        `{RYou must complete ${CLASSES_PER_TIER} distinct classes in your current Tier before Re-Tiering (${allCompletedWithCurrent.length}/${CLASSES_PER_TIER} completed).{x`
       );
       return;
     }
