@@ -2,6 +2,7 @@ import { ansiToHtml } from './ansi.js';
 import { handleGmcpPacket, renderConstellation } from './hud.js';
 import { initSpellbookModal } from './modals.js';
 import { initChatAndAudio, processIncomingOutputForChat } from './chat.js';
+import { initClanModal } from './clanModal.js';
 
 const terminal = document.getElementById('terminal');
 const input = document.getElementById('cmd-input');
@@ -10,11 +11,25 @@ const history = [];
 let historyIdx = -1;
 let ws;
 
+const MAX_TERMINAL_CHUNKS = 500;
+let scrollScheduled = false;
+
 function appendOutput(text) {
   const span = document.createElement('span');
   span.innerHTML = ansiToHtml(text);
   terminal.appendChild(span);
-  terminal.scrollTop = terminal.scrollHeight;
+
+  while (terminal.childNodes.length > MAX_TERMINAL_CHUNKS) {
+    terminal.removeChild(terminal.firstChild);
+  }
+
+  if (!scrollScheduled) {
+    scrollScheduled = true;
+    requestAnimationFrame(() => {
+      terminal.scrollTop = terminal.scrollHeight;
+      scrollScheduled = false;
+    });
+  }
 }
 
 function sendCommand(cmd) {
@@ -107,5 +122,6 @@ input.addEventListener('keydown', (e) => {
 
 document.getElementById('reconnect-btn').addEventListener('click', connect);
 initSpellbookModal(sendCommand);
+initClanModal(sendCommand);
 initChatAndAudio();
 connect();

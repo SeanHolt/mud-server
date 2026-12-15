@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTestMob, createTestPlayer } from './helpers/testFixtures.js';
-import { CombatManager, getExpForNextLevel } from '../src/combat/CombatManager.js';
+import { CombatManager, getExpForNextLevel, MAX_PLAYER_LEVEL } from '../src/combat/CombatManager.js';
 import { ItemStats } from '../src/world/ItemStats.js';
 import { AscensionManager } from '../src/combat/AscensionSinks.js';
 import { TalentManager } from '../src/combat/Talents.js';
@@ -9,7 +9,7 @@ describe('Combat & Stat Aggregation', () => {
   it('computes quadratic XP curve per level', () => {
     expect(getExpForNextLevel(1)).toBe(100);
     expect(getExpForNextLevel(10)).toBe(7750);
-    expect(getExpForNextLevel(50)).toBe(0);
+    expect(getExpForNextLevel(MAX_PLAYER_LEVEL)).toBe(0)
   });
 
   it('aggregates equipment stats and Paragon bonuses into ItemStats', () => {
@@ -55,9 +55,9 @@ describe('Combat & Stat Aggregation', () => {
     expect(AscensionManager.isSkillEvolved(mage, 'fireball')).toBe(true);
     expect(AscensionManager.getEvolutionDef('fireball')?.apexTitle).toBe('Hellfire Nova');
   });
-    it('continues accumulating ascensionExp at Level 50 after all 25 Talent Points are earned', () => {
+  it('continues accumulating ascensionExp at MAX_PLAYER_LEVEL after all 25 Talent Points are earned', () => {
     const maxedHero = createTestPlayer({
-      level: 50,
+      level: MAX_PLAYER_LEVEL,
       talentPoints: 25,
       ascensionExp: 400,
     });

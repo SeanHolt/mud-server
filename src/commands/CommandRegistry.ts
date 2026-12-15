@@ -64,6 +64,11 @@ import { getEffectiveMoveCost } from "../world/MountCatalog.js";
 import { COMMAND_HELP } from "./CommandHelpCatalog.js";
 import { ABILITIES } from "../combat/Skills.js";
 import { registerClanCommands } from "./ClanCommands.js";
+import { sprintf } from "../utils/sprintf.js";
+import { registerClassicMudCommands } from "./ClassicMudCommands.js";
+import { registerSetCommands } from "./SetCommands.js";
+import { exit } from "node:process";
+import { registerBoonCommands } from "./BoonCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -117,6 +122,9 @@ export class CommandRegistry {
     registerTrainPracticeCommands(this);
     registerAdminCommands(this);
     registerClanCommands(this);
+    registerClassicMudCommands(this);
+    registerSetCommands(this);
+    registerBoonCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {
@@ -193,6 +201,10 @@ export class CommandRegistry {
     } = {},
   ): void {
     const primary = name.toLowerCase();
+    if (this.commands.has(primary)) {
+        console.error("Command already exists... " + primary)
+        return;
+    }
     this.commands.set(primary, handler);
     for (const alias of aliases) {
       this.commands.set(alias.toLowerCase(), handler);
@@ -231,6 +243,11 @@ export class CommandRegistry {
 
     const handler = this.commands.get(verb);
     if (!handler) {
+      const currentRoom = world.rooms.get(player.roomId);
+      if (currentRoom && !args && verb in currentRoom.exits) {
+        this.handleMove(player, verb, world);
+        return;
+      }
       player.session.sendLine("Huh? Type 'help' for a list of commands.");
       return;
     }
@@ -694,7 +711,9 @@ export class CommandRegistry {
           for (let i = 0; i < primaryNames.length; i += cmdCols) {
             const row = primaryNames
               .slice(i, i + cmdCols)
-              .map((name) => `{W${name.padEnd(cmdColWidth)}{x`)
+              .map((name) =>
+                sprintf(`%-${cmdColWidth}.${cmdColWidth - 1}s`, `{W${name}{x`),
+              )
               .join("");
             lines.push(`    ${row.trimEnd()}`);
           }
@@ -704,13 +723,12 @@ export class CommandRegistry {
             for (let i = 0; i < aliasPairs.length; i += aliasCols) {
               const row = aliasPairs
                 .slice(i, i + aliasCols)
-                .map(({ alias, target }) => {
-                  const plain = `${alias} (${target})`;
-                  const pad = " ".repeat(
-                    Math.max(1, aliasColWidth - plain.length),
-                  );
-                  return `{c${alias}{x {D(${target}){x${pad}`;
-                })
+                .map(({ alias, target }) =>
+                  sprintf(
+                    `%-${aliasColWidth}.${aliasColWidth - 1}s`,
+                    `{c${alias}{x {D(${target}){x`,
+                  ),
+                )
                 .join("");
               lines.push(`    ${row.trimEnd()}`);
             }
@@ -925,7 +943,7 @@ export class CommandRegistry {
           .get(player.roomId)
           ?.broadcast(`${player.name} stands up.`, player.characterId);
       },
-      ["wake"],
+      [],
     );
   }
 

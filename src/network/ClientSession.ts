@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import { AnsiFormatter } from "./AnsiFormatter.js";
+import { sprintf } from "../utils/sprintf.js";
 
 export type ProtocolType = "TELNET" | "WEBSOCKET";
 
@@ -32,24 +33,28 @@ export class ClientSession extends EventEmitter {
     this.transport = transport;
   }
   public sendGmcp(pkg: string, data: unknown): void {
-    if (this.protocol === 'TELNET' && this.gmcpEnabled && this.transport.writeRaw) {
-      const payload = Buffer.from(`${pkg} ${JSON.stringify(data)}`, 'utf8');
+    if (
+      this.protocol === "TELNET" &&
+      this.gmcpEnabled &&
+      this.transport.writeRaw
+    ) {
+      const payload = Buffer.from(`${pkg} ${JSON.stringify(data)}`, "utf8");
       const packet = Buffer.concat([
         Buffer.from([0xff, 0xfa, 0xc9]), // IAC SB GMCP (201)
         payload,
-        Buffer.from([0xff, 0xf0]),       // IAC SE
+        Buffer.from([0xff, 0xf0]), // IAC SE
       ]);
       this.transport.writeRaw(packet);
-    } else if (this.protocol === 'WEBSOCKET') {
+    } else if (this.protocol === "WEBSOCKET") {
       // Optional: WebSocket clients can also receive structured GMCP frames if desired
-      this.emit('gmcpOut', { pkg, data });
+      this.emit("gmcpOut", { pkg, data });
     }
   }
 
   public send(text: string, bypassQuiet = false): void {
     const formatted = AnsiFormatter.format(text, this.colorEnabled);
     if (this.isQuietMode && !bypassQuiet) {
-      const cleaned = formatted.replace(/^\r?\n+/, '').trimEnd();
+      const cleaned = formatted.replace(/^\r?\n+/, "").trimEnd();
       if (cleaned) {
         this.missedMessages.push(cleaned);
         if (this.missedMessages.length > 100) this.missedMessages.shift();
@@ -59,8 +64,29 @@ export class ClientSession extends EventEmitter {
     this.transport.write(formatted);
   }
 
-  public sendLine(text = '', bypassQuiet = false): void {
-    this.send(`${text}\r\n`, bypassQuiet);
+  public sendf(template: string, ...args: unknown[]): void {
+    this.send(sprintf(template, ...args), false);
+  }
+
+  public sendLine(
+    text = "",
+    bypassQuietOrArg?: boolean | unknown,
+    ...restArgs: unknown[]
+  ): void {
+    if (typeof bypassQuietOrArg === "boolean" && restArgs.length === 0) {
+      this.send(`${text}\r\n`, bypassQuietOrArg);
+      return;
+    }
+    if (bypassQuietOrArg !== undefined) {
+      const formatted = sprintf(text, bypassQuietOrArg, ...restArgs);
+      this.send(`${formatted}\r\n`, false);
+      return;
+    }
+    this.send(`${text}\r\n`, false);
+  }
+
+  public sendLinef(template: string, ...args: unknown[]): void {
+    this.send(`${sprintf(template, ...args)}\r\n`, false);
   }
 
   public readAndClearMissed(): string[] {
@@ -85,7 +111,7 @@ export class ClientSession extends EventEmitter {
     }
     this.sendLine(
       `{C[More — ${this.pagedQueue.length} line(s) remaining | Press Enter for next page, 'q' to quit]{x`,
-      bypassQuiet
+      bypassQuiet,
     );
   }
 
@@ -97,7 +123,7 @@ export class ClientSession extends EventEmitter {
     if (this.pagedQueue.length === 0) return false;
 
     const cmd = rawInput.trim().toLowerCase();
-    if (cmd === 'q' || cmd === 'quit' || cmd === 'stop') {
+    if (cmd === "q" || cmd === "quit" || cmd === "stop") {
       const skipped = this.pagedQueue.length;
       this.pagedQueue = [];
       this.sendLine(`{Y[Pager stopped — ${skipped} line(s) skipped]{x`);
@@ -112,7 +138,7 @@ export class ClientSession extends EventEmitter {
 
     if (this.pagedQueue.length > 0) {
       this.sendLine(
-        `{C[More — ${this.pagedQueue.length} line(s) remaining | Press Enter for next page, 'q' to quit]{x`
+        `{C[More — ${this.pagedQueue.length} line(s) remaining | Press Enter for next page, 'q' to quit]{x`,
       );
     }
     return true;
@@ -120,9 +146,35 @@ export class ClientSession extends EventEmitter {
 
   public enqueueCommand(rawLine: string): void {
     const trimmed = rawLine.trim();
-    if (trimmed.length > 0 || this.hasPendingPage()) {
-      this.commandQueue.push(trimmed);
+    if (trimmed.length === 0) {
+      if (this.hasPendingPage()) {
+        this.commandQueue.push("");
+      }
+      return;
     }
+
+    // Do not split semicolons inside free-text chat, emotes, alias definitions, or OLC/quiet mode
+    const lower = trimmed.toLowerCase();
+    const isFreeTextOrAlias =
+      this.isQuietMode ||
+      lower.startsWith("'") ||
+      lower.startsWith(":") ||
+      /^(say|ooc|gossip|tell|reply|gtell|gt|ctell|cc|shout|yell|emote|pose|alias|note|mail|clan\s+motd)\b/.test(
+        lower,
+      );
+
+    if (!isFreeTextOrAlias && trimmed.includes(";")) {
+      const parts = trimmed
+        .split(";")
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0);
+      for (const part of parts) {
+        this.commandQueue.push(part);
+      }
+      return;
+    }
+
+    this.commandQueue.push(trimmed);
   }
 
   public disconnect(): void {

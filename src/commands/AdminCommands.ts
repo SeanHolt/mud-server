@@ -8,8 +8,12 @@ import { LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { CommandRegistry } from "./CommandRegistry.js";
 import { AuditLogger } from "../db/AuditLogger.js";
-import { FEATURE_CATALOG, FeatureFlags, FeatureKey } from "../engine/FeatureFlags.js";
-import { AffectManager } from '../combat/Affects.js';
+import {
+  FEATURE_CATALOG,
+  FeatureFlags,
+  FeatureKey,
+} from "../engine/FeatureFlags.js";
+import { AffectManager } from "../combat/Affects.js";
 
 function isAdmin(player: LivePlayer): boolean {
   if (player.role === "ADMIN") return true;
@@ -34,37 +38,56 @@ function findOnlinePlayer(world: World, query: string): LivePlayer | undefined {
 
 export function registerAdminCommands(registry: CommandRegistry): void {
   // --- 1. ROLE & ACCOUNT MODERATION ---
-  registry.register('audit', async (player, args) => {
-    if (!isStaff(player)) return;
-    const limit = Math.min(50, Math.max(5, Number.parseInt(args.trim(), 10) || 15));
-    const rows = await AuditLogger.getRecent(limit);
-
-    player.session.sendLine(`\r\n{Y=== Recent Audit Trail (Last ${rows.length}) ==={x`);
-    for (const r of rows) {
-      const revTag = r.revertedAt
-        ? '{D[REVERTED]{x'
-        : r.beforeSnapshot
-          ? '{G[REVERTIBLE]{x'
-          : '{D[LOG]{x';
-      const time = r.createdAt.toISOString().slice(11, 19);
-      player.session.sendLine(
-        `  [{W#${String(r.id).padStart(3)}{x] ${time} ${revTag} {C${r.actorName.padEnd(10)}{x} ${r.summary}`
+  registry.register(
+    "audit",
+    async (player, args) => {
+      if (!isStaff(player)) return;
+      const limit = Math.min(
+        50,
+        Math.max(5, Number.parseInt(args.trim(), 10) || 15),
       );
-    }
-    player.session.sendLine('\r\nAdmins can roll back any [REVERTIBLE] entry with: `revert <auditId>`');
-  }, ['auditlog'], { category: 'OLC / Admin', builderOnly: true });
+      const rows = await AuditLogger.getRecent(limit);
 
-  registry.register('revert', async (player, args, world) => {
-    if (!isAdmin(player)) return;
-    const auditId = Number.parseInt(args.trim(), 10);
-    if (Number.isNaN(auditId)) {
-      player.session.sendLine('Usage: revert <auditId>');
-      return;
-    }
+      player.session.sendLine(
+        `\r\n{Y=== Recent Audit Trail (Last ${rows.length}) ==={x`,
+      );
+      for (const r of rows) {
+        const revTag = r.revertedAt
+          ? "{D[REVERTED]{x"
+          : r.beforeSnapshot
+            ? "{G[REVERTIBLE]{x"
+            : "{D[LOG]{x";
+        const time = r.createdAt.toISOString().slice(11, 19);
+        player.session.sendLine(
+          `  [{W#${String(r.id).padStart(3)}{x] ${time} ${revTag} {C${r.actorName.padEnd(10)}{x} ${r.summary}`,
+        );
+      }
+      player.session.sendLine(
+        "\r\nAdmins can roll back any [REVERTIBLE] entry with: `revert <auditId>`",
+      );
+    },
+    ["auditlog"],
+    { category: "OLC / Admin", builderOnly: true },
+  );
 
-    const res = await AuditLogger.revert(auditId, player.name, world);
-    player.session.sendLine(res.ok ? `{G${res.message}{x` : `{R${res.message}{x`);
-  }, ['rollback'], { category: 'OLC / Admin', builderOnly: true });
+  registry.register(
+    "revert",
+    async (player, args, world) => {
+      if (!isAdmin(player)) return;
+      const auditId = Number.parseInt(args.trim(), 10);
+      if (Number.isNaN(auditId)) {
+        player.session.sendLine("Usage: revert <auditId>");
+        return;
+      }
+
+      const res = await AuditLogger.revert(auditId, player.name, world);
+      player.session.sendLine(
+        res.ok ? `{G${res.message}{x` : `{R${res.message}{x`,
+      );
+    },
+    ["rollback"],
+    { category: "OLC / Admin", builderOnly: true },
+  );
 
   registry.register(
     "setrole",
@@ -89,9 +112,9 @@ export function registerAdminCommands(registry: CommandRegistry): void {
       const [acc] = accountId
         ? await db.select().from(accounts).where(eq(accounts.id, accountId))
         : await db
-          .select()
-          .from(accounts)
-          .where(eq(accounts.username, targetArg.toLowerCase()));
+            .select()
+            .from(accounts)
+            .where(eq(accounts.username, targetArg.toLowerCase()));
 
       if (!acc) {
         player.session.sendLine(
@@ -129,13 +152,13 @@ export function registerAdminCommands(registry: CommandRegistry): void {
       const online = findOnlinePlayer(world, targetArg);
       const [acc] = online
         ? await db
-          .select()
-          .from(accounts)
-          .where(eq(accounts.id, online.accountId))
+            .select()
+            .from(accounts)
+            .where(eq(accounts.id, online.accountId))
         : await db
-          .select()
-          .from(accounts)
-          .where(eq(accounts.username, targetArg.toLowerCase()));
+            .select()
+            .from(accounts)
+            .where(eq(accounts.username, targetArg.toLowerCase()));
 
       if (!acc)
         return player.session.sendLine(
@@ -268,8 +291,8 @@ export function registerAdminCommands(registry: CommandRegistry): void {
         targetArg === "all"
           ? Array.from(world.players.values())
           : [findOnlinePlayer(world, targetArg)].filter((p): p is LivePlayer =>
-            Boolean(p),
-          );
+              Boolean(p),
+            );
 
       if (targets.length === 0)
         return player.session.sendLine("Player not found online.");
@@ -340,62 +363,90 @@ export function registerAdminCommands(registry: CommandRegistry): void {
     { category: "OLC / Admin", builderOnly: true },
   );
 
-  registry.register('purge', (player, args, world) => {
-    if (!isStaff(player)) return;
-    const room = world.rooms.get(player.roomId);
-    if (!room) return;
+  registry.register(
+    "purge",
+    (player, args, world) => {
+      if (!isStaff(player)) return;
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
 
-    const kw = args.trim().toLowerCase();
+      const kw = args.trim().toLowerCase();
 
-    // 1. Targeted purge: `purge <keyword>` removes the first matching mob or floor item
-    if (kw) {
-      const targetMob = Array.from(room.mobs.values()).find((m) =>
-        m.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
-      );
+      // 1. Targeted purge: `purge <keyword>` removes the first matching mob or floor item
+      if (kw) {
+        const targetMob = Array.from(room.mobs.values()).find((m) =>
+          m.keywords
+            .toLowerCase()
+            .split(/\s+/)
+            .some((k) => k.startsWith(kw)),
+        );
 
-      if (targetMob) {
-        for (const p of room.players.values()) {
-          if (p.targetId === targetMob.instanceId) p.targetId = undefined;
+        if (targetMob) {
+          for (const p of room.players.values()) {
+            if (p.targetId === targetMob.instanceId) p.targetId = undefined;
+          }
+          AffectManager.clearMobAffects(targetMob.instanceId);
+          room.mobs.delete(targetMob.instanceId);
+          player.session.sendLine(
+            `{YYou disintegrate ${targetMob.shortDesc} into nothingness.{x`,
+          );
+          room.broadcast(
+            `${player.name} gestures sharply, and ${targetMob.shortDesc} vanishes in a puff of smoke!`,
+            player.characterId,
+          );
+          return;
         }
-        AffectManager.clearMobAffects(targetMob.instanceId);
-        room.mobs.delete(targetMob.instanceId);
-        player.session.sendLine(`{YYou disintegrate ${targetMob.shortDesc} into nothingness.{x`);
-        room.broadcast(`${player.name} gestures sharply, and ${targetMob.shortDesc} vanishes in a puff of smoke!`, player.characterId);
+
+        const itemIdx = room.items.findIndex((i) =>
+          i.keywords
+            .toLowerCase()
+            .split(/\s+/)
+            .some((k) => k.startsWith(kw)),
+        );
+
+        if (itemIdx !== -1) {
+          const [removedItem] = room.items.splice(itemIdx, 1);
+          player.session.sendLine(
+            `{YYou disintegrate ${removedItem.shortDesc} into nothingness.{x`,
+          );
+          room.broadcast(
+            `${player.name} gestures sharply, and ${removedItem.shortDesc} vanishes in a puff of smoke!`,
+            player.characterId,
+          );
+          return;
+        }
+
+        player.session.sendLine(
+          `No mob or floor item matching '${args.trim()}' found in this room.`,
+        );
         return;
       }
 
-      const itemIdx = room.items.findIndex((i) =>
-        i.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
+      // 2. Room-wide purge: `purge` with no arguments removes all mobs and floor items
+      const mobCount = room.mobs.size;
+      const itemCount = room.items.length;
+
+      for (const mob of room.mobs.values()) {
+        AffectManager.clearMobAffects(mob.instanceId);
+      }
+      for (const p of room.players.values()) {
+        p.targetId = undefined;
+      }
+
+      room.mobs.clear();
+      room.items.length = 0;
+
+      player.session.sendLine(
+        `{YPurged ${mobCount} mob(s) and ${itemCount} item(s) from the room.{x`,
       );
-
-      if (itemIdx !== -1) {
-        const [removedItem] = room.items.splice(itemIdx, 1);
-        player.session.sendLine(`{YYou disintegrate ${removedItem.shortDesc} into nothingness.{x`);
-        room.broadcast(`${player.name} gestures sharply, and ${removedItem.shortDesc} vanishes in a puff of smoke!`, player.characterId);
-        return;
-      }
-
-      player.session.sendLine(`No mob or floor item matching '${args.trim()}' found in this room.`);
-      return;
-    }
-
-    // 2. Room-wide purge: `purge` with no arguments removes all mobs and floor items
-    const mobCount = room.mobs.size;
-    const itemCount = room.items.length;
-
-    for (const mob of room.mobs.values()) {
-      AffectManager.clearMobAffects(mob.instanceId);
-    }
-    for (const p of room.players.values()) {
-      p.targetId = undefined;
-    }
-
-    room.mobs.clear();
-    room.items.length = 0;
-
-    player.session.sendLine(`{YPurged ${mobCount} mob(s) and ${itemCount} item(s) from the room.{x`);
-    room.broadcast(`${player.name} waves a hand, purging all creatures and objects from the area!`, player.characterId);
-  }, [], { category: 'OLC / Admin', builderOnly: true });
+      room.broadcast(
+        `${player.name} waves a hand, purging all creatures and objects from the area!`,
+        player.characterId,
+      );
+    },
+    [],
+    { category: "OLC / Admin", builderOnly: true },
+  );
   registry.register(
     "peace",
     (player, _args, world) => {
@@ -512,14 +563,19 @@ export function registerAdminCommands(registry: CommandRegistry): void {
     { category: "OLC / Admin", builderOnly: true },
   );
 
-  registry.register('announce', (player, args, world) => {
-    if (!isAdmin(player)) return;
-    if (!args) return player.session.sendLine('Announce what?');
+  registry.register(
+    "announce",
+    (player, args, world) => {
+      if (!isAdmin(player)) return;
+      if (!args) return player.session.sendLine("Announce what?");
 
-    for (const p of world.players.values()) {
-      p.session.sendLine(`\r\n{Y[ANNOUNCEMENT] ${args}{x`, true);
-    }
-  }, ['echoall'], { category: 'OLC / Admin', builderOnly: true });
+      for (const p of world.players.values()) {
+        p.session.sendLine(`\r\n{Y[ANNOUNCEMENT] ${args}{x`, true);
+      }
+    },
+    ["echoall"],
+    { category: "OLC / Admin", builderOnly: true },
+  );
   registry.register(
     "reloadworld",
     async (player, _args, world) => {
@@ -532,58 +588,87 @@ export function registerAdminCommands(registry: CommandRegistry): void {
     [],
     { category: "OLC / Admin", builderOnly: true },
   );
-  registry.register('godmode', (player) => {
-    if (!isStaff(player)) return;
-    const currentlyImmortal = player.flags['godmode'] !== false;
-    const nextState = !currentlyImmortal;
-    player.flags['godmode'] = nextState;
+  registry.register(
+    "godmode",
+    (player) => {
+      if (!isStaff(player)) return;
+      const currentlyImmortal = player.flags["godmode"] !== false;
+      const nextState = !currentlyImmortal;
+      player.flags["godmode"] = nextState;
 
-    player.session.sendLine(
-      nextState
-        ? '{G[Godmode] Immortality ENABLED — you cannot be slain.{x'
-        : '{Y[Godmode] Immortality DISABLED — you can now take fatal damage for testing.{x'
-    );
-  }, ['immortal', 'nohassle'], { category: 'OLC / Admin', builderOnly: true });
+      player.session.sendLine(
+        nextState
+          ? "{G[Godmode] Immortality ENABLED — you cannot be slain.{x"
+          : "{Y[Godmode] Immortality DISABLED — you can now take fatal damage for testing.{x",
+      );
+    },
+    ["immortal", "nohassle"],
+    { category: "OLC / Admin", builderOnly: true },
+  );
 
-  registry.register('feature', async (player, args) => {
-    if (!isAdmin(player)) return;
-    const [keyArg, stateArg] = args.trim().split(/\s+/);
+  registry.register(
+    "feature",
+    async (player, args) => {
+      if (!isAdmin(player)) return;
+      const [keyArg, stateArg] = args.trim().split(/\s+/);
 
-    if (!keyArg) {
-      player.session.sendLine('\r\n{Y=== Server Feature Flags (Emergency Kill-Switches) ==={x');
-      for (const f of FeatureFlags.getAll()) {
-        const badge = f.envForcedOff
-          ? '{R[ENV OFF]{x'
-          : f.enabled
-            ? '{G[ON ]{x'
-            : '{R[OFF]{x';
-        player.session.sendLine(`  ${badge} {W${f.key.padEnd(15)}{x - ${f.description}`);
+      if (!keyArg) {
+        player.session.sendLine(
+          "\r\n{Y=== Server Feature Flags (Emergency Kill-Switches) ==={x",
+        );
+        for (const f of FeatureFlags.getAll()) {
+          const badge = f.envForcedOff
+            ? "{R[ENV OFF]{x"
+            : f.enabled
+              ? "{G[ON ]{x"
+              : "{R[OFF]{x";
+          player.session.sendLine(
+            `  ${badge} {W${f.key.padEnd(15)}{x - ${f.description}`,
+          );
+        }
+        player.session.sendLine(
+          "\r\nUsage: `feature <KEY> <on|off>` (or set `DISABLE_<KEY>=true` in .env)",
+        );
+        return;
       }
-      player.session.sendLine('\r\nUsage: `feature <KEY> <on|off>` (or set `DISABLE_<KEY>=true` in .env)');
-      return;
+
+      const key = keyArg.toUpperCase() as FeatureKey;
+      if (!(key in FEATURE_CATALOG)) {
+        player.session.sendLine(
+          `{RUnknown feature '${keyArg}'. Type 'feature' to list all keys.{x`,
+        );
+        return;
+      }
+
+      const mode = stateArg?.toLowerCase();
+      const nextState =
+        mode === "on" || mode === "true" || mode === "1"
+          ? true
+          : mode === "off" || mode === "false" || mode === "0"
+            ? false
+            : !FeatureFlags.isEnabled(key);
+
+      await FeatureFlags.setEnabled(key, nextState, player.name);
+      player.session.sendLine(
+        nextState
+          ? `{G[Feature] ${key} is now ENABLED.{x`
+          : `{R[Feature] ${key} is now DISABLED (Emergency Kill-Switch Active).{x`,
+      );
+    },
+    ["features", "killswitch"],
+    { category: "OLC / Admin", builderOnly: true },
+  );
+  const saveAllAndClosePool = async (
+    world: import("../world/World.js").World,
+    banner: string,
+  ) => {
+    for (const p of world.players.values()) {
+      p.session.sendLine(banner);
+      await PlayerPersistence.savePlayer(p);
+      p.session.disconnect();
     }
-
-    const key = keyArg.toUpperCase() as FeatureKey;
-    if (!(key in FEATURE_CATALOG)) {
-      player.session.sendLine(`{RUnknown feature '${keyArg}'. Type 'feature' to list all keys.{x`);
-      return;
-    }
-
-    const mode = stateArg?.toLowerCase();
-    const nextState =
-      mode === 'on' || mode === 'true' || mode === '1'
-        ? true
-        : mode === 'off' || mode === 'false' || mode === '0'
-          ? false
-          : !FeatureFlags.isEnabled(key);
-
-    await FeatureFlags.setEnabled(key, nextState, player.name);
-    player.session.sendLine(
-      nextState
-        ? `{G[Feature] ${key} is now ENABLED.{x`
-        : `{R[Feature] ${key} is now DISABLED (Emergency Kill-Switch Active).{x`
-    );
-  }, ['features', 'killswitch'], { category: 'OLC / Admin', builderOnly: true });
+    await pool.end();
+  };
 
   registry.register(
     "shutdown",
@@ -593,15 +678,37 @@ export function registerAdminCommands(registry: CommandRegistry): void {
         "{RSaving all players and shutting down the server...{x",
       );
 
-      for (const p of world.players.values()) {
-        p.session.sendLine(
-          "\r\n{R[SERVER] The realm is shutting down for maintenance. Your progress has been saved.{x",
-        );
-        await PlayerPersistence.savePlayer(p);
-        p.session.disconnect();
-      }
+      await saveAllAndClosePool(
+        world,
+        "\r\n{R[SERVER] The realm is shutting down for maintenance. Your progress has been saved.{x",
+      );
 
-      await pool.end();
+      // If launched under a watcher (e.g. `npm run dev:watch`), signal parent watcher to exit too
+      if (process.ppid && process.ppid > 1) {
+        try {
+          process.kill(process.ppid, "SIGINT");
+        } catch {
+          // Ignore if parent process is a shell/terminal that ignores SIGINT
+        }
+      }
+      process.exit(0);
+    },
+    [],
+    { category: "OLC / Admin", builderOnly: true },
+  );
+
+  registry.register(
+    "reboot",
+    async (player, _args, world) => {
+      if (!isAdmin(player)) return;
+      player.session.sendLine(
+        "{YSaving all players and rebooting the server...{x",
+      );
+
+      await saveAllAndClosePool(
+        world,
+        "\r\n{Y[SERVER] The realm is rebooting! Reconnect in a few seconds. Your progress has been saved.{x",
+      );
       process.exit(0);
     },
     [],

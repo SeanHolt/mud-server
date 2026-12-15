@@ -8,13 +8,10 @@ import { DungeonManager } from '../world/DungeonManager.js';
 import { RiftManager } from '../world/RiftGenerator.js';
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
+import { isAtServiceHub } from '../world/PlayerUtils.js';
 
 function isAtStable(player: LivePlayer, world: World): boolean {
-  const room = world.rooms.get(player.roomId);
-  if (!room) return false;
-  if (room.id === 1 || room.flags.includes('SAFE') || room.flags.includes('INN') || room.flags.includes('STABLE')) {
-    return true;
-  }
+  if (isAtServiceHub(player, world, ['SAFE', 'INN', 'STABLE'])) return true;
   player.session.sendLine('You must visit the Royal Stables at Town Square (#1) or a Safe Sanctuary.');
   return false;
 }

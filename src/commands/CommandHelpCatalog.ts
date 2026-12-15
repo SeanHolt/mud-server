@@ -113,6 +113,45 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     description:
       "Saves your character and cleanly disconnects from the server.",
   },
+  consider: {
+    usage: "consider (con) <mobKeyword>",
+    description:
+      "Evaluates a creature’s level and boss aura against your own before engaging in combat.",
+  },
+  exits: {
+    usage: "exits",
+    description:
+      "Lists all obvious exits from your current room, including door status and destination room names.",
+  },
+  compare: {
+    usage: "compare <item1> [item2]",
+    description:
+      "Compares two weapons or armor pieces side-by-side for damage averages, AC, and hit/dam bonuses.",
+  },
+  emote: {
+    usage: "emote (:, pose) <action>",
+    description:
+      "Broadcasts a custom roleplay emote to everyone in your current room.",
+  },
+  shout: {
+    usage: "shout (yell) <message>",
+    description:
+      "Broadcasts a shout to all adventurers currently inside your active zone.",
+  },
+  sleep: {
+    usage: "sleep",
+    description:
+      "Lies down to sleep for accelerated HP, Mana, and Stamina recovery.",
+  },
+  wake: {
+    usage: "wake",
+    description: "Wakes up from sleeping or resting and stands back up.",
+  },
+  areas: {
+    usage: "areas (zones)",
+    description:
+      "Displays all open-world zones in the realm sorted by recommended level range.",
+  },
   // === Combat, Skills, Duels & Progression ===
   kill: {
     usage: "kill <mobKeyword>",
@@ -187,6 +226,11 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     usage: "remort <newClass> <skill1> [skill2]",
     description:
       "Ascends a Level 50 character back to Level 1 with permanent stat bonuses and up to 2 retained abilities.",
+  },
+  retier: {
+    usage: "retier <startingClass> [finalSkill1] [finalSkill2]",
+    description:
+      "Advances a max-level character who has completed all 4 classes to the next Prestige Tier, permanently locking in all saved skills/spells, boosting base stats, and lowering equipment/spell level requirements by 5 levels per Tier.",
   },
   duel: {
     usage: "duel <player> [stakeGold] | accept | decline | forfeit | top",
@@ -495,6 +539,16 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
   },
 
   // === OLC & Staff Administration ===
+  boons: {
+    usage: "boons (blessings)",
+    description:
+      "Lists all active Realm-Wide and Personal Divine Boons blessing your character and their remaining timers.",
+  },
+  bestow: {
+    usage: "bestow <all|playerName> <boon|all|clear> [minutes]",
+    description:
+      "Immortal command to grant timed realm-wide or personal blessings (double_exp, double_gold, double_quest, double_damage, double_health, double_mana, double_loot, swiftness).",
+  },
   redit: {
     usage: "redit [create]",
     description:

@@ -3,10 +3,11 @@ import { createTestMob, createTestPlayer } from './helpers/testFixtures.js';
 import { TalentManager } from '../src/combat/Talents.js';
 import { AffectManager } from '../src/combat/Affects.js';
 import { getProficiencyMultiplier, getSkillProficiency } from '../src/commands/TrainPracticeCommands.js';
+import { MAX_PLAYER_LEVEL } from '../src/combat/CombatManager.js';
 
 describe('Talents, Timed Affects & Skill Proficiency', () => {
     it('awards Ascension XP milestones and aggregates allocated talent bonuses', () => {
-        const hero = createTestPlayer({ level: 50, talentPoints: 0, ascensionExp: 0 });
+        const hero = createTestPlayer({ level: MAX_PLAYER_LEVEL, talentPoints: 0, ascensionExp: 0 });
 
         TalentManager.awardMaxLevelExp(hero, 2500);
         expect(hero.talentPoints).toBe(2);

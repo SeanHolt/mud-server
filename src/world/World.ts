@@ -14,6 +14,7 @@ import {
 } from "../db/schema.js";
 import { Room } from "./Room.js";
 import { LiveMob, LivePlayer } from "./Entities.js";
+import { syncEquipmentSetsFromWorld } from "./EquipmentSets.js";
 
 export type MobTemplate = typeof mobTemplates.$inferSelect;
 export type ItemTemplate = typeof itemTemplates.$inferSelect;
@@ -32,7 +33,10 @@ export class World {
   public players: Map<number, LivePlayer> = new Map();
   public quests: Map<number, QuestRecord> = new Map();
   public recipes: Map<number, RecipeRecord> = new Map();
-  public equipmentSets: Map<string, { id: number; name: string; displayName: string; tiers: SetTierConfig[] }> = new Map();
+  public equipmentSets: Map<
+    string,
+    { id: number; name: string; displayName: string; tiers: SetTierConfig[] }
+  > = new Map();
   public dungeonPrototypes: Map<number, DungeonTemplate> = new Map();
 
   public async loadFromDatabase(): Promise<void> {
@@ -71,8 +75,10 @@ export class World {
       this.zones.set(z.id, z);
     }
     for (const eqsets of allSets) {
-      this.equipmentSets.set(eqsets.name, eqsets)
+      this.equipmentSets.set(eqsets.name.trim().toLowerCase(), eqsets);
     }
+    syncEquipmentSetsFromWorld(this);
+
     for (const d of allDungeons) {
       this.dungeonPrototypes.set(d.id, d);
     }

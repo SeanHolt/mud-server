@@ -1,0 +1,239 @@
+import { LiveItem, LiveMob, LivePlayer } from "../world/Entities.js";
+import { World } from "../world/World.js";
+import { grantMaterial } from "../commands/ProfessionCommands.js";
+import { GUILD_RECIPES } from "../world/ProfessionCatalog.js";
+import { Room } from "../world/Room.js";
+import { getPlayerPref } from "../commands/ConfigCommands.js";
+import { addKeyToKeyring } from "../commands/KeyringCommands.js";
+import { AscensionManager } from "./AscensionSinks.js";
+import { BoonManager } from "../world/BoonManager.js";
+
+export class LootGenerator {
+  public static createAndProcessCorpse(
+    killer: LivePlayer,
+    mob: LiveMob,
+    room: Room,
+    corpseContents: LiveItem[],
+  ): void {
+    // Strip keys the killer already holds on their permanent keyring
+    for (let i = corpseContents.length - 1; i >= 0; i--) {
+      const drop = corpseContents[i];
+      if (drop.itemType === "KEY" && killer.keyring.has(drop.templateId)) {
+        corpseContents.splice(i, 1);
+      }
+    }
+
+    const goldFindMult =
+      1 + AscensionManager.getParagonBonuses(killer).goldFindPct / 100;
+    const divineGoldMult = BoonManager.hasBoon(killer, "DOUBLE_GOLD") ? 2 : 1;
+    const finalMobGold = Math.round(
+      mob.goldReward * goldFindMult * divineGoldMult,
+    );
+
+    const corpse: LiveItem = {
+      templateId: 0,
+      keywords: `corpse ${mob.keywords}`,
+      shortDesc: `the corpse of ${mob.shortDesc}`,
+      longDesc: `The slain corpse of ${mob.shortDesc} lies here.`,
+      itemType: "CONTAINER",
+      wearSlot: null,
+      gold: finalMobGold,
+      contents: corpseContents,
+      properties: {
+        capacity: 20,
+        expiresAt: Date.now() + 3 * 60 * 1000,
+        mobLevel: mob.level,
+        mobMaxHp: mob.maxHp,
+        mobDamageDice: mob.damageDice,
+        mobAiFlags: [...mob.aiFlags],
+      },
+    };
+    room.items.push(corpse);
+
+    if (getPlayerPref(killer, "autogold") && (corpse.gold ?? 0) > 0) {
+      const coins = corpse.gold!;
+      corpse.gold = 0;
+      killer.gold += coins;
+      killer.session.sendLine(
+        `{YYou loot ${coins} gold coins from ${corpse.shortDesc}.{x`,
+      );
+    }
+
+    if (
+      getPlayerPref(killer, "autoloot") &&
+      corpse.contents &&
+      corpse.contents.length > 0
+    ) {
+      while (corpse.contents.length > 0) {
+        const item = corpse.contents.shift()!;
+        if (!addKeyToKeyring(killer, item)) {
+          killer.inventory.push(item);
+          killer.session.sendLine(
+            `{GYou loot ${item.shortDesc} from ${corpse.shortDesc}.{x`,
+          );
+        }
+      }
+    }
+
+    if (getPlayerPref(killer, "autosac")) {
+      const hasGoldLeft = (corpse.gold ?? 0) > 0;
+      const hasItemsLeft = (corpse.contents?.length ?? 0) > 0;
+      if (!hasGoldLeft && !hasItemsLeft) {
+        const idx = room.items.indexOf(corpse);
+        if (idx !== -1) room.items.splice(idx, 1);
+        killer.gold += 1;
+        killer.session.sendLine(
+          `{YYou sacrifice ${corpse.shortDesc} to the gods for 1 gold coin.{x`,
+        );
+      }
+    }
+  }
+
+  public static rollKillMaterials(
+    killer: LivePlayer,
+    mob: LiveMob,
+    isBossMob: boolean,
+  ): void {
+    if (Math.random() < 0.45) {
+      const matPool =
+        mob.level >= 20
+          ? ["wyrm_scale", "astral_shard", "shadow_ichor", "starlight_ruby"]
+          : mob.level >= 10
+            ? ["iron_ingot", "arcane_dust", "shadow_ichor", "rough_gem"]
+            : ["iron_ingot", "arcane_dust", "wild_herb", "rough_gem"];
+      const chosenMat = matPool[Math.floor(Math.random() * matPool.length)];
+      const lootMult = BoonManager.hasBoon(killer, "DOUBLE_LOOT") ? 2 : 1;
+      grantMaterial(killer, chosenMat, (mob.level >= 18 ? 2 : 1) * lootMult);
+    }
+
+    if (isBossMob && Math.random() < 0.35) {
+      grantMaterial(killer, "void_core", 1);
+    }
+  }
+
+  public static rollMobCorpseLoot(
+    mob: LiveMob,
+    world: World,
+    isBossMob: boolean,
+  ): LiveItem[] {
+    const corpseContents: LiveItem[] = [];
+    const lootRules = mob.aiFlags.filter((f) => f.startsWith("LOOT_"));
+    const scaledTag = mob.aiFlags.find((f) => f.startsWith("SCALED_LVL_"));
+    const scaledLvl = scaledTag
+      ? Number.parseInt(scaledTag.replace("SCALED_LVL_", ""), 10)
+      : 0;
+
+    for (const rule of lootRules) {
+      const [, idStr, chanceStr] = rule.split("_");
+      const itemId = Number.parseInt(idStr ?? "", 10);
+      const chance = Number.parseInt(chanceStr ?? "0", 10);
+      const proto = world.itemPrototypes.get(itemId);
+      if (!proto) continue;
+
+      if (Math.random() * 100 < chance) {
+        const baseItemLvl =
+          typeof proto.properties.minLevel === "number"
+            ? proto.properties.minLevel
+            : 1;
+        const props: Record<string, unknown> = { ...proto.properties };
+        let shortDesc = proto.shortDesc;
+
+        if (
+          scaledLvl > baseItemLvl &&
+          (proto.itemType === "WEAPON" || proto.itemType === "ARMOR")
+        ) {
+          shortDesc = this.applyAscendedItemScaling(
+            props,
+            proto.shortDesc,
+            baseItemLvl,
+            scaledLvl,
+          );
+        }
+
+        corpseContents.push({
+          templateId: proto.id,
+          keywords: proto.keywords,
+          shortDesc,
+          longDesc: proto.longDesc,
+          itemType: proto.itemType as LiveItem["itemType"],
+          wearSlot: proto.wearSlot,
+          setName: proto.setName,
+          properties: props,
+        });
+      }
+    }
+
+    if (isBossMob && Math.random() < 0.2) {
+      const bossRecipes = Object.values(GUILD_RECIPES).filter(
+        (r) => r.source === "BOSS_DROP",
+      );
+      const baseProto =
+        Array.from(world.itemPrototypes.values()).find(
+          (it) => it.itemType === "MISC",
+        ) ?? Array.from(world.itemPrototypes.values())[0];
+
+      if (bossRecipes.length > 0 && baseProto) {
+        const dropRecipe =
+          bossRecipes[Math.floor(Math.random() * bossRecipes.length)];
+        corpseContents.push({
+          templateId: baseProto.id,
+          keywords: `schematic scroll ${dropRecipe.key} recipe`,
+          shortDesc: `{M[${dropRecipe.name}]{x`,
+          longDesc: `A rare masterwork schematic scroll. Type 'learn schematic' to study it.`,
+          itemType: "MISC",
+          wearSlot: null,
+          properties: {
+            recipeKey: dropRecipe.key,
+            value: 500,
+          },
+        });
+      }
+    }
+
+    return corpseContents;
+  }
+
+  private static applyAscendedItemScaling(
+    props: Record<string, unknown>,
+    baseShortDesc: string,
+    baseItemLvl: number,
+    scaledLvl: number,
+  ): string {
+    const itemRatio = scaledLvl / Math.max(1, baseItemLvl);
+    const statMult = Math.min(3.5, 1 + (itemRatio - 1) * 0.65);
+
+    for (const key of [
+      "ac",
+      "hitroll",
+      "damroll",
+      "str",
+      "dex",
+      "con",
+      "int",
+      "wis",
+      "maxHp",
+      "maxMana",
+      "value",
+    ]) {
+      if (typeof props[key] === "number" && (props[key] as number) > 0) {
+        props[key] = Math.max(1, Math.round((props[key] as number) * statMult));
+      }
+    }
+
+    if (typeof props.damageDice === "string") {
+      const dm = /^(\d+)d(\d+)([+-]\d+)?$/i.exec(props.damageDice.trim());
+      if (dm) {
+        const c = Number(dm[1]);
+        const s = Number(dm[2]);
+        const b = Number(dm[3] ?? 0);
+        const lvlDiff = scaledLvl - baseItemLvl;
+        const newC = Math.min(10, c + Math.floor(lvlDiff / 8));
+        const newB = Math.round(b * statMult + lvlDiff * 0.4);
+        props.damageDice = `${newC}d${s}${newB >= 0 ? `+${newB}` : newB}`;
+      }
+    }
+
+    props.minLevel = scaledLvl;
+    return `${baseShortDesc} {C[Ascended Lvl ${scaledLvl}]{x`;
+  }
+}

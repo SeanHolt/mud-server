@@ -1,7 +1,6 @@
 import { CombatManager } from "./CombatManager.js";
 import { LiveMob, LivePlayer } from "../world/Entities.js";
 import { Room } from "../world/Room.js";
-import { World } from "../world/World.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { ElementType } from "../commands/BestiaryCommands.js";
 import { AffectManager } from './Affects.js';
@@ -107,30 +106,6 @@ export const ABILITIES: Record<string, AbilityDef> = {
     },
   },
 
-  bash: {
-    name: "bash",
-    classes: ["WARRIOR"],
-    minLevel: 1,
-    manaCost: 5,
-    waitTicks: 8,
-    targetType: "OFFENSIVE",
-    description: "Slam into an enemy for heavy physical damage.",
-    execute(player, target, room) {
-      const mob = target as LiveMob;
-      const dmg = Math.max(
-        3,
-        Math.floor(player.stats.str * 0.85) + CombatManager.rollDice("1d4"),
-      );
-      mob.hp -= dmg;
-      player.session.sendLine(
-        `{YYou slam into ${mob.shortDesc} with a heavy bash for ${dmg} damage!{x`,
-      );
-      room.broadcast(
-        `${player.name} slams into ${mob.shortDesc}!`,
-        player.characterId,
-      );
-    },
-  },
   cleave: {
     name: "cleave",
     classes: ["WARRIOR"],
@@ -307,61 +282,6 @@ export const ABILITIES: Record<string, AbilityDef> = {
       );
     },
   },
-  whirlwind: {
-    name: "whirlwind",
-    classes: ["WARRIOR"],
-    minLevel: 14,
-    manaCost: 22,
-    waitTicks: 10,
-    targetType: "ROOM_AOE",
-    description:
-      "Unleash a spinning vortex of steel that strikes every enemy in the room twice.",
-    execute(player, _target, room) {
-      const effStr = ItemStats.getEffectiveStat(player, "str");
-      const dmg = Math.max(
-        6,
-        Math.floor(effStr * 0.9) + CombatManager.rollDice("2d6"),
-      );
-      player.session.sendLine(`{RYou become a blur of whirling steel!{x`);
-      room.broadcast(
-        `${player.name} spins into a deadly whirlwind of steel!`,
-        player.characterId,
-      );
-      for (const mob of room.mobs.values()) {
-        mob.hp -= dmg;
-        if (!mob.targetId) mob.targetId = String(player.characterId);
-        player.session.sendLine(
-          `{YYour whirlwind slices ${mob.shortDesc} for ${dmg} damage!{x`,
-        );
-      }
-    },
-  },
-  execute: {
-    name: "execute",
-    classes: ["WARRIOR"],
-    minLevel: 25,
-    manaCost: 28,
-    waitTicks: 12,
-    targetType: "OFFENSIVE",
-    description:
-      "Deliver a massive finishing blow (deals double damage if target is below 30% HP).",
-    execute(player, target, room) {
-      const mob = target as LiveMob;
-      const effStr = ItemStats.getEffectiveStat(player, "str");
-      const isLowHp = mob.hp <= mob.maxHp * 0.3;
-      const base = CombatManager.rollDice("3d8") + effStr;
-      const dmg = isLowHp ? base * 2 : base;
-      mob.hp -= dmg;
-      player.session.sendLine(
-        `{RYou bring your weapon down in a brutal execution strike for ${dmg} damage!{x`,
-      );
-      room.broadcast(
-        `${player.name} delivers a devastating execution blow to ${mob.shortDesc}!`,
-        player.characterId,
-      );
-    },
-  },
-
   // --- ADDITIONAL MAGE SPELLS ---
   'frost nova': {
     name: 'frost nova',
@@ -553,59 +473,6 @@ export const ABILITIES: Record<string, AbilityDef> = {
       );
     },
   },
-  envenom: {
-    name: "envenom",
-    classes: ["ROGUE"],
-    minLevel: 11,
-    manaCost: 18,
-    waitTicks: 6,
-    targetType: "OFFENSIVE",
-    description: "Slash with a venom-coated blade for immediate toxic damage.",
-    execute(player, target, room) {
-      const mob = target as LiveMob;
-      AffectManager.applyToMob(mob, {
-        type: 'POISON',
-        label: 'Deadly Venom',
-        isDebuff: true,
-        durationSeconds: 16,
-        tickDamage: 6 + Math.floor(player.level * 1.5),
-      });
-      const effDex = ItemStats.getEffectiveStat(player, "dex");
-      const dmg = CombatManager.rollDice("4d6") + effDex;
-      mob.hp -= dmg;
-      player.session.sendLine(
-        `{GYour poisoned blade sinks into ${mob.shortDesc} for ${dmg} toxic damage!{x`,
-      );
-      room.broadcast(
-        `${player.name} strikes ${mob.shortDesc} with a dripping poisoned blade!`,
-        player.characterId,
-      );
-    },
-  },
-  assassinate: {
-    name: "assassinate",
-    classes: ["ROGUE"],
-    minLevel: 24,
-    manaCost: 30,
-    waitTicks: 10,
-    targetType: "OFFENSIVE",
-    description:
-      "Attempt a lethal strike from the shadows (massive damage out of combat).",
-    execute(player, target, room) {
-      const mob = target as LiveMob;
-      const effDex = ItemStats.getEffectiveStat(player, "dex");
-      const mult = player.targetId ? 1.5 : 3.5;
-      const dmg = Math.floor((CombatManager.rollDice("3d8") + effDex) * mult);
-      mob.hp -= dmg;
-      player.session.sendLine(
-        `{RYou emerge from the shadows and plunge your weapon into ${mob.shortDesc}'s vitals for ${dmg} damage!{x`,
-      );
-      room.broadcast(
-        `{R${player.name} strikes ${mob.shortDesc} with lethal precision!{x`,
-        player.characterId,
-      );
-    },
-  },
   // --- PASSIVE COMBAT DEFENSES ---
   dodge: {
     name: 'dodge',
@@ -655,3 +522,5 @@ export const ABILITIES: Record<string, AbilityDef> = {
     },
   },
 };
+import { HIGH_TIER_ABILITIES } from './HighTierAbilities.js';
+Object.assign(ABILITIES, HIGH_TIER_ABILITIES);

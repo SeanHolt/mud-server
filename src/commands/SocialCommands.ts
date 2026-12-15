@@ -173,14 +173,6 @@ export function registerSocialCommands(registry: CommandRegistry): void {
     );
   }, [], { category: 'Social' });
 
-  registry.register('emote', (player, args, world) => {
-    if (!args) return player.session.sendLine('Emote what?');
-    const room = world.rooms.get(player.roomId);
-    if (!room) return;
-
-    player.session.sendLine(`{W${player.name} ${args}{x`);
-    room.broadcast(`{W${player.name} ${args}{x`, player.characterId);
-  }, ['me', ':'], { category: 'Social' });
   const SOCIALS: Record<string, {
     selfNoTarget: string;
     roomNoTarget: string;

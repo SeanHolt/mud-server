@@ -4,15 +4,19 @@ import { CommandRegistry } from "./CommandRegistry.js";
 import { LiveMob, LivePlayer } from "../world/Entities.js";
 import { World } from "../world/World.js";
 import { BestiaryTracker } from "./BestiaryCommands.js";
-import { getRetainedSkills } from "./RemortCommands.js";
 import { GroupManager } from "./GroupCommands.js";
-import { RiftManager } from '../world/RiftGenerator.js';
-import { TalentManager } from '../combat/Talents.js';
-import { getProficiencyMultiplier, tryImproveSkillPassive } from './TrainPracticeCommands.js';
-import { AscensionManager } from '../combat/AscensionSinks.js';
-import { AffectManager } from '../combat/Affects.js';
+import { RiftManager } from "../world/RiftGenerator.js";
+import { TalentManager } from "../combat/Talents.js";
+import {
+  getProficiencyMultiplier,
+  tryImproveSkillPassive,
+} from "./TrainPracticeCommands.js";
+import { AscensionManager } from "../combat/AscensionSinks.js";
+import { AffectManager } from "../combat/Affects.js";
 import { ItemStats } from "../world/ItemStats.js";
-import { ArenaManager } from '../combat/ArenaManager.js';
+import { ArenaManager } from "../combat/ArenaManager.js";
+import { getPlayerTier, getRetainedSkills } from "./RemortCommands.js";
+import { registerHighTierAbilityCommands } from '../combat/HighTierAbilities.js';
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
@@ -21,13 +25,18 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       const pClass = player.characterClass as CharacterClass;
       const retained = new Set(getRetainedSkills(player));
       const classAbilities = Object.values(ABILITIES).filter(
-        (a) => a.classes.includes(player.characterClass as CharacterClass) || retained.has(a.name)
-      ); player.session.sendLine(`\r\n{Y=== ${pClass} Abilities ==={x`);
+        (a) =>
+          a.classes.includes(player.characterClass as CharacterClass) ||
+          retained.has(a.name),
+      );
+      player.session.sendLine(`\r\n{Y=== ${pClass} Abilities ==={x`);
+      const tier = getPlayerTier(player);
       for (const ability of Object.values(classAbilities)) {
+        const reqLvl = retained.has(ability.name)
+          ? 1
+          : Math.max(1, ability.minLevel - tier * 5);
         const status =
-          player.level >= ability.minLevel
-            ? `{GReady{x`
-            : `{RLvl ${ability.minLevel}{x`;
+          player.level >= reqLvl ? `{GReady{x` : `{RLvl ${reqLvl}{x`;
         player.session.sendLine(
           `  {C${ability.name.padEnd(15)}{x [${status}] (${ability.manaCost} mana) - ${ability.description}`,
         );
@@ -39,12 +48,12 @@ export function registerSkillCommands(registry: CommandRegistry): void {
   const invokeAbility = (player: LivePlayer, rawArgs: string, world: World) => {
     const trimmed = rawArgs.trim();
     if (!trimmed) {
-      player.session.sendLine('Cast or use which ability?');
+      player.session.sendLine("Cast or use which ability?");
       return;
     }
 
-    let abilityKey = '';
-    let targetArg = '';
+    let abilityKey = "";
+    let targetArg = "";
 
     const quoteMatch = /^['"]([^'"]+)['"]\s*(.*)$/.exec(trimmed);
     if (quoteMatch) {
@@ -60,33 +69,56 @@ export function registerSkillCommands(registry: CommandRegistry): void {
         abilityKey = matchedName;
         targetArg = trimmed.slice(matchedName.length).trim();
       } else {
-        const spaceIdx = trimmed.indexOf(' ');
-        abilityKey = (spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)).toLowerCase();
-        targetArg = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx + 1).trim();
+        const spaceIdx = trimmed.indexOf(" ");
+        abilityKey = (
+          spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)
+        ).toLowerCase();
+        targetArg = spaceIdx === -1 ? "" : trimmed.slice(spaceIdx + 1).trim();
       }
     }
 
     const ability = ABILITIES[abilityKey];
-    const isRetained = getRetainedSkills(player).includes(ability?.name ?? '');
+    const isRetained = getRetainedSkills(player).includes(ability?.name ?? "");
 
-    if (!ability || (!ability.classes.includes(player.characterClass as CharacterClass) && !isRetained)) {
-      player.session.sendLine("You don't know any spell or skill by that name.");
+    if (
+      !ability ||
+      (!ability.classes.includes(player.characterClass as CharacterClass) &&
+        !isRetained)
+    ) {
+      player.session.sendLine(
+        "You don't know any spell or skill by that name.",
+      );
       return;
     }
     if (ability.passive) {
-      player.session.sendLine('That is a passive combat skill and triggers automatically.');
+      player.session.sendLine(
+        "That is a passive combat skill and triggers automatically.",
+      );
       return;
     }
-    if (!isRetained && player.level < ability.minLevel) {
-      player.session.sendLine(`You must reach level ${ability.minLevel} to use ${ability.name}.`);
+    const tier = getPlayerTier(player);
+    const effectiveAbilityMinLevel = Math.max(1, ability.minLevel - tier * 5);
+    if (!isRetained && player.level < effectiveAbilityMinLevel) {
+      player.session.sendLine(
+        `You must reach level ${effectiveAbilityMinLevel} to use ${ability.name}.`,
+      );
       return;
     }
 
-    const manaMult = ability.manaCost > 0 && RiftManager.hasBoon(player.characterId, 'arcane_echo') ? 0.75 : 1.0;
-    const effectiveManaCost = ability.manaCost > 0 ? Math.max(1, Math.floor(ability.manaCost * manaMult)) : 0;
+    const manaMult =
+      ability.manaCost > 0 &&
+      RiftManager.hasBoon(player.characterId, "arcane_echo")
+        ? 0.75
+        : 1.0;
+    const effectiveManaCost =
+      ability.manaCost > 0
+        ? Math.max(1, Math.floor(ability.manaCost * manaMult))
+        : 0;
 
     if (player.mana < effectiveManaCost) {
-      player.session.sendLine(`You don't have enough mana (requires ${effectiveManaCost}).`);
+      player.session.sendLine(
+        `You don't have enough mana (requires ${effectiveManaCost}).`,
+      );
       return;
     }
 
@@ -95,25 +127,26 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
     const profMult = getProficiencyMultiplier(player, ability.name);
 
-    if (ability.targetType === 'SELF_OR_ALLY') {
+    if (ability.targetType === "SELF_OR_ALLY") {
       let targetPlayer: LivePlayer | undefined = player;
 
       if (targetArg) {
         const kw = targetArg.toLowerCase();
         targetPlayer = Array.from(room.players.values()).find((p) =>
-          p.name.toLowerCase().startsWith(kw)
+          p.name.toLowerCase().startsWith(kw),
         );
         if (!targetPlayer) {
           player.session.sendLine("They aren't here.");
           return;
         }
       } else if (player.targetId) {
-        const partyHere = GroupManager.getPartyMembers(player.characterId, world).filter(
-          (m) => m.roomId === room.id
-        );
+        const partyHere = GroupManager.getPartyMembers(
+          player.characterId,
+          world,
+        ).filter((m) => m.roomId === room.id);
         if (partyHere.length > 1) {
           targetPlayer = partyHere.reduce((lowest, m) =>
-            m.hp / m.maxHp < lowest.hp / lowest.maxHp ? m : lowest
+            m.hp / m.maxHp < lowest.hp / lowest.maxHp ? m : lowest,
           );
         }
       }
@@ -125,24 +158,37 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       tryImproveSkillPassive(player, ability.name);
 
       const healedRaw = Math.max(0, targetPlayer.hp - targetHpBefore);
-      if (healedRaw > 0 && AscensionManager.isSkillEvolved(player, ability.name)) {
+      if (
+        healedRaw > 0 &&
+        AscensionManager.isSkillEvolved(player, ability.name)
+      ) {
         const evo = AscensionManager.getEvolutionDef(ability.name);
         if (evo) {
-          const bonusHeal = Math.max(1, Math.floor(healedRaw * (evo.damageOrHealMult - 1)));
-          targetPlayer.hp = Math.min(ItemStats.getEffectiveMaxHp(targetPlayer), targetPlayer.hp + bonusHeal);
-          player.session.sendLine(`{M[Apex: ${evo.apexTitle}] Restores an extra +${bonusHeal} HP!{x`);
+          const bonusHeal = Math.max(
+            1,
+            Math.floor(healedRaw * (evo.damageOrHealMult - 1)),
+          );
+          targetPlayer.hp = Math.min(
+            ItemStats.getEffectiveMaxHp(targetPlayer),
+            targetPlayer.hp + bonusHeal,
+          );
+          player.session.sendLine(
+            `{M[Apex: ${evo.apexTitle}] Restores an extra +${bonusHeal} HP!{x`,
+          );
         }
       }
       return;
     }
 
-    if (ability.targetType === 'ROOM_AOE') {
-      if (room.flags.includes('SAFE')) {
-        player.session.sendLine('{YThis is a safe sanctuary. Violence is forbidden here.{x');
+    if (ability.targetType === "ROOM_AOE") {
+      if (room.flags.includes("SAFE")) {
+        player.session.sendLine(
+          "{YThis is a safe sanctuary. Violence is forbidden here.{x",
+        );
         return;
       }
       if (room.mobs.size === 0) {
-        player.session.sendLine('There are no enemies here to strike.');
+        player.session.sendLine("There are no enemies here to strike.");
         return;
       }
 
@@ -155,7 +201,8 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       tryImproveSkillPassive(player, ability.name);
 
       const tBonuses = TalentManager.getBonuses(player);
-      const spellPowerMult = ability.manaCost > 0 ? 1 + tBonuses.spellPowerPct / 100 : 1.0;
+      const spellPowerMult =
+        ability.manaCost > 0 ? 1 + tBonuses.spellPowerPct / 100 : 1.0;
       const boons = RiftManager.getPlayerBoons(player.characterId);
 
       for (const mob of targets) {
@@ -163,11 +210,15 @@ export function registerSkillCommands(registry: CommandRegistry): void {
         const rawDealt = Math.max(0, before - mob.hp);
 
         if (rawDealt > 0) {
-          const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
+          const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(
+            player,
+            mob.templateId,
+          );
           let elemMult = 1.0;
           if (ability.element) {
             if (mob.aiFlags.includes(`WEAK_${ability.element}`)) elemMult = 1.5;
-            else if (mob.aiFlags.includes(`RES_${ability.element}`)) elemMult = 0.5;
+            else if (mob.aiFlags.includes(`RES_${ability.element}`))
+              elemMult = 0.5;
           }
 
           let boonMult = 1.0;
@@ -176,12 +227,22 @@ export function registerSkillCommands(registry: CommandRegistry): void {
             if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
           }
 
-          const isCrit = tBonuses.critChancePct > 0 && Math.random() * 100 < tBonuses.critChancePct;
+          const isCrit =
+            tBonuses.critChancePct > 0 &&
+            Math.random() * 100 < tBonuses.critChancePct;
           const critMult = isCrit ? 2.0 : 1.0;
 
           const finalDealt = Math.max(
             1,
-            Math.floor(rawDealt * profMult * masteryMult * elemMult * boonMult * spellPowerMult * critMult)
+            Math.floor(
+              rawDealt *
+                profMult *
+                masteryMult *
+                elemMult *
+                boonMult *
+                spellPowerMult *
+                critMult,
+            ),
           );
           mob.hp = before - finalDealt;
         }
@@ -196,8 +257,10 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       return;
     }
 
-    if (room.flags.includes('SAFE')) {
-      player.session.sendLine('{YThis is a safe sanctuary. Violence is forbidden here.{x');
+    if (room.flags.includes("SAFE")) {
+      player.session.sendLine(
+        "{YThis is a safe sanctuary. Violence is forbidden here.{x",
+      );
       return;
     }
 
@@ -205,7 +268,10 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     if (targetArg) {
       const kw = targetArg.toLowerCase();
       mob = Array.from(room.mobs.values()).find((m) =>
-        m.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
+        m.keywords
+          .toLowerCase()
+          .split(/\s+/)
+          .some((k) => k.startsWith(kw)),
       );
     } else if (player.targetId) {
       mob = room.mobs.get(player.targetId);
@@ -214,7 +280,11 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     // Check if the player is targeting their active PvP Duel opponent
     if (!mob && player.pvpTargetId) {
       const duelOpp = room.players.get(player.pvpTargetId);
-      if (duelOpp && (!targetArg || duelOpp.name.toLowerCase().startsWith(targetArg.toLowerCase()))) {
+      if (
+        duelOpp &&
+        (!targetArg ||
+          duelOpp.name.toLowerCase().startsWith(targetArg.toLowerCase()))
+      ) {
         player.mana -= effectiveManaCost;
         player.waitTicks = ability.waitTicks;
 
@@ -226,8 +296,12 @@ export function registerSkillCommands(registry: CommandRegistry): void {
         if (rawPvpDmg > 0) {
           const pvpDmg = Math.max(1, Math.floor(rawPvpDmg * profMult * 0.65));
           duelOpp.hp = Math.max(0, oppHpBefore - pvpDmg);
-          player.session.sendLine(`{Y[Duel] Your ${ability.name} hits ${duelOpp.name} for ${pvpDmg} damage! (${duelOpp.hp}/${ItemStats.getEffectiveMaxHp(duelOpp)} HP){x`);
-          duelOpp.session.sendLine(`{R[Duel] ${player.name}'s ${ability.name} hits you for ${pvpDmg} damage! (${duelOpp.hp}/${ItemStats.getEffectiveMaxHp(duelOpp)} HP){x`);
+          player.session.sendLine(
+            `{Y[Duel] Your ${ability.name} hits ${duelOpp.name} for ${pvpDmg} damage! (${duelOpp.hp}/${ItemStats.getEffectiveMaxHp(duelOpp)} HP){x`,
+          );
+          duelOpp.session.sendLine(
+            `{R[Duel] ${player.name}'s ${ability.name} hits you for ${pvpDmg} damage! (${duelOpp.hp}/${ItemStats.getEffectiveMaxHp(duelOpp)} HP){x`,
+          );
         }
 
         if (duelOpp.hp <= 0) {
@@ -238,7 +312,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     }
 
     if (!mob) {
-      player.session.sendLine('Use that on whom?');
+      player.session.sendLine("Use that on whom?");
       return;
     }
 
@@ -251,16 +325,23 @@ export function registerSkillCommands(registry: CommandRegistry): void {
 
     const rawDealt = Math.max(0, hpBefore - mob.hp);
     if (rawDealt > 0) {
-      const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
+      const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(
+        player,
+        mob.templateId,
+      );
       let elemMult = 1.0;
 
       if (ability.element) {
         if (mob.aiFlags.includes(`WEAK_${ability.element}`)) {
           elemMult = 1.5;
-          player.session.sendLine(`{Y[Exploited ${ability.element} Weakness!]{x`);
+          player.session.sendLine(
+            `{Y[Exploited ${ability.element} Weakness!]{x`,
+          );
         } else if (mob.aiFlags.includes(`RES_${ability.element}`)) {
           elemMult = 0.5;
-          player.session.sendLine(`{C[${mob.shortDesc} resists ${ability.element}!]{x`);
+          player.session.sendLine(
+            `{C[${mob.shortDesc} resists ${ability.element}!]{x`,
+          );
         }
       }
 
@@ -274,56 +355,85 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       const tBonuses = TalentManager.getBonuses(player);
       const pBonuses = AscensionManager.getParagonBonuses(player);
       const isEvolved = AscensionManager.isSkillEvolved(player, ability.name);
-      const evoDef = isEvolved ? AscensionManager.getEvolutionDef(ability.name) : undefined;
+      const evoDef = isEvolved
+        ? AscensionManager.getEvolutionDef(ability.name)
+        : undefined;
 
       const evoMult = evoDef ? evoDef.damageOrHealMult : 1.0;
       const spellPowerMult =
-        ability.manaCost > 0 ? 1 + (tBonuses.spellPowerPct + pBonuses.spellPowerPct) / 100 : 1.0;
-      const isSpellCrit = tBonuses.critChancePct > 0 && Math.random() * 100 < tBonuses.critChancePct;
+        ability.manaCost > 0
+          ? 1 + (tBonuses.spellPowerPct + pBonuses.spellPowerPct) / 100
+          : 1.0;
+      const isSpellCrit =
+        tBonuses.critChancePct > 0 &&
+        Math.random() * 100 < tBonuses.critChancePct;
       const critMult = isSpellCrit ? 2.0 : 1.0;
 
       const finalDealt = Math.max(
         1,
-        Math.floor(rawDealt * profMult * masteryMult * elemMult * boonMult * spellPowerMult * evoMult * critMult)
+        Math.floor(
+          rawDealt *
+            profMult *
+            masteryMult *
+            elemMult *
+            boonMult *
+            spellPowerMult *
+            evoMult *
+            critMult,
+        ),
       );
       mob.hp = hpBefore - finalDealt;
 
       if (evoDef) {
-        player.session.sendLine(`{M[Apex: ${evoDef.apexTitle}] (${finalDealt} total damage){x`);
-        if (evoDef.bonusEffect === 'STUN_1_ROUND') {
+        player.session.sendLine(
+          `{M[Apex: ${evoDef.apexTitle}] (${finalDealt} total damage){x`,
+        );
+        if (evoDef.bonusEffect === "STUN_1_ROUND") {
           AffectManager.applyToMob(mob, {
-            type: 'STUN',
+            type: "STUN",
             label: evoDef.apexTitle,
             isDebuff: true,
             durationSeconds: 3,
           });
-        } else if (evoDef.bonusEffect === 'BURN_DOT' || evoDef.bonusEffect === 'BLEED_DOT') {
+        } else if (
+          evoDef.bonusEffect === "BURN_DOT" ||
+          evoDef.bonusEffect === "BLEED_DOT"
+        ) {
           AffectManager.applyToMob(mob, {
-            type: 'POISON',
+            type: "POISON",
             label: evoDef.apexTitle,
             isDebuff: true,
             durationSeconds: 6,
             tickDamage: Math.max(4, Math.floor(finalDealt * 0.2)),
           });
-        } else if (evoDef.bonusEffect === 'VAMPIRIC_25') {
+        } else if (evoDef.bonusEffect === "VAMPIRIC_25") {
           const healAmt = Math.max(1, Math.floor(finalDealt * 0.25));
-          player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + healAmt);
-          player.session.sendLine(`{G[${evoDef.apexTitle}] You siphon ${healAmt} HP!{x`);
-        } else if (evoDef.bonusEffect === 'SPLASH_50') {
+          player.hp = Math.min(
+            ItemStats.getEffectiveMaxHp(player),
+            player.hp + healAmt,
+          );
+          player.session.sendLine(
+            `{G[${evoDef.apexTitle}] You siphon ${healAmt} HP!{x`,
+          );
+        } else if (evoDef.bonusEffect === "SPLASH_50") {
           const splashDmg = Math.max(1, Math.floor(finalDealt * 0.5));
           for (const otherMob of Array.from(room.mobs.values())) {
-            if (otherMob.instanceId === mob.instanceId || otherMob.hp <= 0) continue;
+            if (otherMob.instanceId === mob.instanceId || otherMob.hp <= 0)
+              continue;
             otherMob.hp -= splashDmg;
-            player.session.sendLine(`{C[${evoDef.apexTitle}] Arcs to ${otherMob.shortDesc} for ${splashDmg} splash damage!{x`);
+            player.session.sendLine(
+              `{C[${evoDef.apexTitle}] Arcs to ${otherMob.shortDesc} for ${splashDmg} splash damage!{x`,
+            );
             if (otherMob.hp <= 0) {
               CombatManager.handleMobDeath(player, otherMob, room, world);
             }
           }
         }
       } else if (isSpellCrit) {
-        player.session.sendLine(`{Y*** CRITICAL SPELL SURGE! (${finalDealt} total damage) ***{x`);
+        player.session.sendLine(
+          `{Y*** CRITICAL SPELL SURGE! (${finalDealt} total damage) ***{x`,
+        );
       }
-
     }
 
     if (mob.hp <= 0) {
@@ -334,12 +444,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     }
   };
 
-
-
   registry.register("cast", invokeAbility, ["c", "skill"]);
-  registry.register("bash", (p, args, w) =>
-    invokeAbility(p, `bash ${args}`.trim(), w),
-  );
   registry.register(
     "backstab",
     (p, args, w) => invokeAbility(p, `backstab ${args}`.trim(), w),
@@ -353,23 +458,8 @@ export function registerSkillCommands(registry: CommandRegistry): void {
     (p, args, w) => invokeAbility(p, `shieldslam ${args}`.trim(), w),
     ["slam"],
   );
-  registry.register(
-    "whirlwind",
-    (p, args, w) => invokeAbility(p, `whirlwind ${args}`.trim(), w),
-    ["ww"],
-  );
-  registry.register(
-    "execute",
-    (p, args, w) => invokeAbility(p, `execute ${args}`.trim(), w),
-    ["exec"],
-  );
   registry.register("gouge", (p, args, w) =>
     invokeAbility(p, `gouge ${args}`.trim(), w),
   );
-  registry.register("envenom", (p, args, w) =>
-    invokeAbility(p, `envenom ${args}`.trim(), w),
-  );
-  registry.register("assassinate", (p, args, w) =>
-    invokeAbility(p, `assassinate ${args}`.trim(), w),
-  );
+  registerHighTierAbilityCommands(registry, invokeAbility);
 }

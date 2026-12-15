@@ -8,11 +8,10 @@ import {
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
+import { findInventoryItem, isAtServiceHub } from '../world/PlayerUtils.js';
 
 function isAtSoulforge(player: LivePlayer, world: World): boolean {
-  const room = world.rooms.get(player.roomId);
-  if (!room) return false;
-  if (room.id === 1 || room.flags.includes('FORGE') || room.flags.includes('SAFE')) return true;
+  if (isAtServiceHub(player, world, ['FORGE', 'SAFE'])) return true;
   player.session.sendLine('You must visit the Grand Soulforge at Town Square (#1) or a Forge to perform Relic rituals.');
   return false;
 }
@@ -40,9 +39,7 @@ export function registerRelicCommands(registry: CommandRegistry): void {
     }
 
     const kw = parts[0].toLowerCase();
-    const weapon = player.inventory.find(
-      (i) => i.itemType === 'WEAPON' && i.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
-    );
+    const weapon = findInventoryItem(player, kw, "WEAPON");
 
     if (!weapon) {
       player.session.sendLine("You aren't carrying any weapon in your inventory matching that name (unequip it first if wielded).");

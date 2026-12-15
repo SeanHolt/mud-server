@@ -108,8 +108,10 @@ export class CharacterSelectState implements ConnectionState {
         longDesc: template.longDesc,
         itemType: template.itemType,
         wearSlot: template.wearSlot,
+        setName: template.setName,
         properties: { ...template.properties, ...instance.overrides },
       };
+
       if (instance.equippedSlot) {
         equipment[instance.equippedSlot] = liveItem;
       } else {

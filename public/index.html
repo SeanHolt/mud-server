@@ -1,156 +1,213 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Realm of TypeScript — Web Client</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
 
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Realm of TypeScript — Web Client</title>
-  <link rel="stylesheet" href="/styles.css" />
-</head>
+  <body>
+    <header>
+      <div>
+        <strong>REALM OF TYPESCRIPT</strong>
+        <span id="char-banner"></span>
+      </div>
+      <div class="header-controls">
+        <a href="/builder.html" target="_blank" class="nav-link"
+          >World Builder</a
+        >
+        <a href="/admin.html" target="_blank" class="nav-link">Admin</a>
+        <button type="button" id="sound-toggle-btn">Sound: ON</button>
+        <span id="status-badge">Disconnected</span>
+        <button id="reconnect-btn" type="button">Reconnect</button>
+      </div>
+    </header>
 
-<body>
-  <header>
-    <div>
-      <strong>REALM OF TYPESCRIPT</strong>
-      <span id="char-banner"></span>
-    </div>
-    <div class="header-controls">
-      <a href="/builder.html" target="_blank" class="nav-link">World Builder</a>
-      <a href="/admin.html" target="_blank" class="nav-link">Admin</a>
-      <button type="button" id="sound-toggle-btn">Sound: ON</button>
-      <span id="status-badge">Disconnected</span>
-      <button id="reconnect-btn" type="button">Reconnect</button>
-    </div>
-  </header>
-
-  <div id="workspace">
-    <div id="main-col">
-      <div id="chat-dock">
-        <div id="chat-tabs">
-          <button type="button" data-chat="all" class="active-chat">All Chat <span id="badge-all"></span></button>
-          <button type="button" data-chat="group">Group <span id="badge-group"></span></button>
-          <button type="button" data-chat="tell">Tells <span id="badge-tell"></span></button>
-          <button type="button" data-chat="public">Gossip / OOC <span id="badge-public"></span></button>
-          <span id="chat-dock-actions">
-            <button type="button" id="toggle-chat-dock-btn">Minimize</button>
-          </span>
+    <div id="workspace">
+      <div id="main-col">
+        <div id="chat-dock">
+          <div id="chat-tabs">
+            <button type="button" data-chat="all" class="active-chat">
+              All Chat <span id="badge-all"></span>
+            </button>
+            <button type="button" data-chat="group">
+              Group <span id="badge-group"></span>
+            </button>
+            <button type="button" data-chat="tell">
+              Tells <span id="badge-tell"></span>
+            </button>
+            <button type="button" data-chat="public">
+              Gossip / OOC <span id="badge-public"></span>
+            </button>
+            <span id="chat-dock-actions">
+              <button type="button" id="toggle-chat-dock-btn">Minimize</button>
+            </span>
+          </div>
+          <div id="chat-feed"></div>
         </div>
-        <div id="chat-feed"></div>
-      </div>
 
-      <div id="terminal"></div>
+        <div id="terminal"></div>
 
-      <div id="hotbar">
-        <button type="button" data-cmd="look">Look</button>
-        <button type="button" data-cmd="score">Score</button>
-        <button type="button" data-cmd="inventory">Inv</button>
-        <button type="button" data-cmd="equipment">Equip</button>
-        <button type="button" data-cmd="skills">Skills</button>
-        <button type="button" data-cmd="quests">Quests</button>
-        <button type="button" data-cmd="bestiary">Bestiary</button>
-        <button type="button" data-cmd="keyring">Keyring</button>
-        <button type="button" id="open-talents-btn" class="accent-purple">Talents <span id="tp-badge"></span></button>
-        <button type="button" id="open-spellbook-btn">Spellbook &amp; Macros</button>
-        <button type="button" data-cmd="rest">Rest</button>
-        <button type="button" data-cmd="stand">Stand</button>
-        <button type="button" data-cmd="flee" class="accent-red">Flee</button>
-        <button type="button" data-cmd="recall" class="accent-blue">Recall</button>
-      </div>
+        <div id="hotbar">
+          <button type="button" data-cmd="look">Look</button>
+          <button type="button" data-cmd="score">Score</button>
+          <button type="button" data-cmd="inventory">Inv</button>
+          <button type="button" data-cmd="equipment">Equip</button>
+          <button type="button" data-cmd="skills">Skills</button>
+          <button type="button" data-cmd="quests">Quests</button>
+          <button type="button" data-cmd="bestiary">Bestiary</button>
+          <button type="button" data-cmd="keyring">Keyring</button>
+          <button type="button" id="open-talents-btn" class="accent-purple">
+            Talents <span id="tp-badge"></span>
+          </button>
+          <button type="button" id="open-spellbook-btn">
+            Spellbook &amp; Macros
+          </button>
+          <button type="button" id="open-clan-btn">Clan Armory</button>
+          <button type="button" data-cmd="rest">Rest</button>
+          <button type="button" data-cmd="stand">Stand</button>
+          <button type="button" data-cmd="flee" class="accent-red">Flee</button>
+          <button type="button" data-cmd="recall" class="accent-blue">
+            Recall
+          </button>
+        </div>
 
-      <div id="hud-bottom">
-        <div class="vital">
-          <div class="vital-label"><span>HP</span><span id="hp-text">--/--</span></div>
-          <div class="bar-bg">
-            <div id="hp-fill" class="bar-fill"></div>
+        <div id="hud-bottom">
+          <div class="vital">
+            <div class="vital-label">
+              <span>HP</span><span id="hp-text">--/--</span>
+            </div>
+            <div class="bar-bg">
+              <div id="hp-fill" class="bar-fill"></div>
+            </div>
+          </div>
+          <div class="vital">
+            <div class="vital-label">
+              <span>MANA</span><span id="mana-text">--/--</span>
+            </div>
+            <div class="bar-bg">
+              <div id="mana-fill" class="bar-fill"></div>
+            </div>
+          </div>
+          <div class="vital">
+            <div class="vital-label">
+              <span>MOVES</span><span id="mv-text">--/--</span>
+            </div>
+            <div class="bar-bg">
+              <div id="mv-fill" class="bar-fill"></div>
+            </div>
+          </div>
+          <div class="dir-pad">
+            <button type="button" data-cmd="north">N</button>
+            <button type="button" data-cmd="south">S</button>
+            <button type="button" data-cmd="east">E</button>
+            <button type="button" data-cmd="west">W</button>
+            <button type="button" data-cmd="up">U</button>
+            <button type="button" data-cmd="down">D</button>
           </div>
         </div>
-        <div class="vital">
-          <div class="vital-label"><span>MANA</span><span id="mana-text">--/--</span></div>
+
+        <form id="input-row">
+          <input
+            id="cmd-input"
+            type="text"
+            placeholder="Enter command..."
+            autocomplete="off"
+            autofocus
+          />
+          <button type="submit">Send</button>
+        </form>
+      </div>
+
+      <aside id="side-hud">
+        <div class="hud-card">
+          <div class="hud-title">
+            <span id="zone-label">Zone Map</span
+            ><span id="room-id-label">#--</span>
+          </div>
+          <svg id="minimap-svg" viewBox="-140 -105 280 210"></svg>
+          <div id="room-name-label">--</div>
+        </div>
+
+        <div class="hud-card" id="target-card">
+          <div class="hud-title target-header">
+            <span>Combat Target</span><span id="target-lvl"></span>
+          </div>
+          <div id="target-name">--</div>
+          <div class="vital-label">
+            <span>Enemy HP</span><span id="target-hp-text">--/--</span>
+          </div>
           <div class="bar-bg">
-            <div id="mana-fill" class="bar-fill"></div>
+            <div id="target-fill" class="bar-fill"></div>
           </div>
         </div>
-        <div class="vital">
-          <div class="vital-label"><span>MOVES</span><span id="mv-text">--/--</span></div>
-          <div class="bar-bg">
-            <div id="mv-fill" class="bar-fill"></div>
+
+        <div class="hud-card">
+          <div class="hud-title">
+            <span>Creatures &amp; NPCs</span><span id="mob-count">0</span>
           </div>
+          <div id="room-mobs"><span class="empty-hint">None</span></div>
         </div>
-        <div class="dir-pad">
-          <button type="button" data-cmd="north">N</button>
-          <button type="button" data-cmd="south">S</button>
-          <button type="button" data-cmd="east">E</button>
-          <button type="button" data-cmd="west">W</button>
-          <button type="button" data-cmd="up">U</button>
-          <button type="button" data-cmd="down">D</button>
-        </div>
-      </div>
 
-      <form id="input-row">
-        <input id="cmd-input" type="text" placeholder="Enter command..." autocomplete="off" autofocus />
-        <button type="submit">Send</button>
-      </form>
+        <div class="hud-card">
+          <div class="hud-title">
+            <span>Items &amp; Adventurers</span><span id="item-count">0</span>
+          </div>
+          <div id="room-items"><span class="empty-hint">None</span></div>
+        </div>
+      </aside>
     </div>
 
-    <aside id="side-hud">
-      <div class="hud-card">
-        <div class="hud-title"><span id="zone-label">Zone Map</span><span id="room-id-label">#--</span></div>
-        <svg id="minimap-svg" viewBox="-140 -105 280 210"></svg>
-        <div id="room-name-label">--</div>
-      </div>
-
-      <div class="hud-card" id="target-card">
-        <div class="hud-title target-header"><span>Combat Target</span><span id="target-lvl"></span></div>
-        <div id="target-name">--</div>
-        <div class="vital-label"><span>Enemy HP</span><span id="target-hp-text">--/--</span></div>
-        <div class="bar-bg">
-          <div id="target-fill" class="bar-fill"></div>
+    <div id="talent-modal" class="modal-backdrop">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <strong>Endgame Talent Constellations</strong>
+          <span id="modal-tp-text">Unspent Points: 0</span>
+          <button type="button" id="close-talents-btn">Close</button>
+        </div>
+        <svg id="constellation-svg" viewBox="0 0 640 340"></svg>
+        <div id="talent-hover-desc">
+          Click any unlocked star node to invest 1 Talent Point.
         </div>
       </div>
-
-      <div class="hud-card">
-        <div class="hud-title"><span>Creatures &amp; NPCs</span><span id="mob-count">0</span></div>
-        <div id="room-mobs"><span class="empty-hint">None</span></div>
-      </div>
-
-      <div class="hud-card">
-        <div class="hud-title"><span>Items &amp; Adventurers</span><span id="item-count">0</span></div>
-        <div id="room-items"><span class="empty-hint">None</span></div>
-      </div>
-  </div>
-
-  </div>
-  </aside>
-
-  </div>
-
-  <div id="talent-modal" class="modal-backdrop">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <strong>Endgame Talent Constellations</strong>
-        <span id="modal-tp-text">Unspent Points: 0</span>
-        <button type="button" id="close-talents-btn">Close</button>
-      </div>
-      <svg id="constellation-svg" viewBox="0 0 640 340"></svg>
-      <div id="talent-hover-desc">Click any unlocked star node to invest 1 Talent Point.</div>
     </div>
-  </div>
-  <div id="spellbook-modal">
-    <div id="spellbook-panel">
-      <div id="spellbook-header">
-        <strong>Spellbook, Skills &amp; Macro Manager</strong>
-        <span id="spellbook-prac-text">Practices: 0</span>
-        <button type="button" id="close-spellbook-btn">Close</button>
+    <div id="spellbook-modal">
+      <div id="spellbook-panel">
+        <div id="spellbook-header">
+          <strong>Spellbook, Skills &amp; Macro Manager</strong>
+          <span id="spellbook-prac-text">Practices: 0</span>
+          <button type="button" id="close-spellbook-btn">Close</button>
+        </div>
+        <div id="spellbook-tabs">
+          <button type="button" id="tab-abilities-btn" data-tab="abilities">
+            Abilities &amp; Spells
+          </button>
+          <button type="button" id="tab-aliases-btn" data-tab="aliases">
+            Command Macros (Aliases)
+          </button>
+        </div>
+        <div id="spellbook-body"></div>
       </div>
-      <div id="spellbook-tabs">
-        <button type="button" id="tab-abilities-btn" data-tab="abilities">Abilities &amp; Spells</button>
-        <button type="button" id="tab-aliases-btn" data-tab="aliases">Command Macros (Aliases)</button>
-      </div>
-      <div id="spellbook-body"></div>
     </div>
-  </div>
-  <script src="/config.js"></script>
-  <script type="module" src="/js/app.js"></script>
-</body>
+    <div id="clan-modal">
+      <div id="clan-panel">
+        <div id="clan-header">
+          <strong id="clan-modal-title">Clan Armory &amp; Quartermaster</strong>
+          <span id="clan-rank-badge">Not in a Clan</span>
+          <button type="button" id="close-clan-btn">Close</button>
+        </div>
+        <div id="clan-tabs">
+          <button type="button" id="tab-clan-shop-btn">Armory Shop</button>
+          <button type="button" id="tab-clan-forge-btn">
+            Custom Gear Forge
+          </button>
+        </div>
+        <div id="clan-body"></div>
+      </div>
+    </div>
 
+    <script src="/config.js"></script>
+    <script type="module" src="/js/app.js"></script>
+  </body>
 </html>

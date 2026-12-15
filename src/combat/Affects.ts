@@ -13,7 +13,8 @@ export type AffectType =
   | 'POISON'
   | 'STUN'
   | 'BLINDNESS'
-  | 'CHILLED';
+  | 'CHILLED'
+  | 'CURSE';
 
 export interface ActiveAffect {
   type: AffectType;

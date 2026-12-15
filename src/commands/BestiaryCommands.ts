@@ -130,5 +130,5 @@ export function registerBestiaryCommands(registry: CommandRegistry): void {
     } else {
       player.session.sendLine(`  {DDefeat 5 of this creature (or play a Mage/Cleric) to discern elemental weaknesses.{x`);
     }
-  }, ['consider', 'con'], { category: 'Combat' });
+  }, [], { category: 'Combat' });
 }
