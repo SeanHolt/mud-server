@@ -15,34 +15,42 @@ import { AscensionManager } from "../combat/AscensionSinks.js";
 import { AffectManager } from "../combat/Affects.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { ArenaManager } from "../combat/ArenaManager.js";
-import { getPlayerTier, getRetainedSkills } from "./RemortCommands.js";
-import { registerHighTierAbilityCommands } from '../combat/HighTierAbilities.js';
-import { registerNewClassAbilityCommands } from '../combat/NewClassAbilities.js';
-import { canWizardCastSpell, isWizardSpellbookEligible } from './SpellbookCommands.js';
+import {
+  getCompletedClassesInCycle,
+  getPlayerTier,
+  getRetainedSkills,
+} from "./RemortCommands.js";
+import { registerHighTierAbilityCommands } from "../combat/HighTierAbilities.js";
+import { registerNewClassAbilityCommands } from "../combat/NewClassAbilities.js";
+import { canWizardCastSpell, isWizardSpellbookEligible } from "./SpellbookCommands.js";
+import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
 
 export function registerSkillCommands(registry: CommandRegistry): void {
   registry.register(
     "skills",
     (player) => {
-      const pClass = player.characterClass as CharacterClass;
+            const pClass = player.characterClass as CharacterClass;
+      const completedCycle = new Set<CharacterClass>(getCompletedClassesInCycle(player));
+      const unlockedClasses = new Set<CharacterClass>([pClass, ...completedCycle]);
       const retained = new Set(getRetainedSkills(player));
       const classAbilities = Object.values(ABILITIES).filter(
-        (a) =>
-          a.classes.includes(player.characterClass as CharacterClass) ||
-          retained.has(a.name),
+        (a) => a.classes.some((c) => unlockedClasses.has(c)) || retained.has(a.name)
       );
-      player.session.sendLine(`\r\n{Y=== ${pClass} Abilities ==={x`);
+      player.session.sendLine(`\r\n{Y=== ${Array.from(unlockedClasses).join(' / ')} Abilities ==={x`);
       const tier = getPlayerTier(player);
       for (const ability of Object.values(classAbilities)) {
-        const reqLvl = retained.has(ability.name)
-          ? 1
-          : Math.max(1, ability.minLevel - tier * 5);
+        const fromPreviousClass = ability.classes.some((c) => completedCycle.has(c));
+        const isApex = ability.minLevel >= MAX_PLAYER_LEVEL;
+        const reqLvl = fromPreviousClass && !isApex ? 1 : Math.max(1, ability.minLevel - tier * 5);
         const status =
-          player.level >= reqLvl ? `{GReady{x` : `{RLvl ${reqLvl}{x`;
+          player.level >= reqLvl
+            ? `{GReady{x`
+            : `{RLvl ${reqLvl}{x`;
         player.session.sendLine(
           `  {C${ability.name.padEnd(15)}{x [${status}] (${ability.manaCost} mana) - ${ability.description}`,
         );
       }
+
     },
     ["spells"],
   );
@@ -79,18 +87,22 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       }
     }
 
-    const ability = ABILITIES[abilityKey];
+        const ability = ABILITIES[abilityKey];
+    const completedCycle = new Set<CharacterClass>(getCompletedClassesInCycle(player));
+    const unlockedClasses = new Set<CharacterClass>([
+      player.characterClass as CharacterClass,
+      ...completedCycle,
+    ]);
     const isRetained = getRetainedSkills(player).includes(ability?.name ?? "");
-
+    const hasUnlockedClass = Boolean(
+      ability && ability.classes.some((c) => unlockedClasses.has(c)),
+    );
     const wizardEligible =
-      player.characterClass === "WIZARD" && isWizardSpellbookEligible(ability);
+      Boolean(ability) &&
+      unlockedClasses.has("WIZARD") &&
+      isWizardSpellbookEligible(ability);
 
-    if (
-      !ability ||
-      (!ability.classes.includes(player.characterClass as CharacterClass) &&
-        !wizardEligible &&
-        !isRetained)
-    ) {
+    if (!ability || (!hasUnlockedClass && !wizardEligible && !isRetained)) {
       player.session.sendLine(
         "You don't know any spell or skill by that name.",
       );
@@ -113,13 +125,17 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       return;
     }
     const tier = getPlayerTier(player);
-    const effectiveAbilityMinLevel = Math.max(1, ability.minLevel - tier * 5);
-    if (!isRetained && player.level < effectiveAbilityMinLevel) {
+    const fromPreviousClass = ability.classes.some((c) => completedCycle.has(c));
+    const isApex = ability.minLevel >= MAX_PLAYER_LEVEL;
+    const effectiveAbilityMinLevel =
+      fromPreviousClass && !isApex ? 1 : Math.max(1, ability.minLevel - tier * 5);
+    if (player.level < effectiveAbilityMinLevel) {
       player.session.sendLine(
         `You must reach level ${effectiveAbilityMinLevel} to use ${ability.name}.`,
       );
       return;
     }
+
 
     const manaMult =
       ability.manaCost > 0 &&
@@ -479,5 +495,4 @@ export function registerSkillCommands(registry: CommandRegistry): void {
   );
   registerHighTierAbilityCommands(registry, invokeAbility);
   registerNewClassAbilityCommands(registry, invokeAbility);
-
 }

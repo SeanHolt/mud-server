@@ -83,48 +83,49 @@ export function registerRemortCommands(registry: CommandRegistry): void {
 
     const tier = getPlayerTier(player);
     const remortCount = getRemortCount(player);
-    const retained = getRetainedSkills(player);
     const completedInCycle = getCompletedClassesInCycle(player);
     const currentClass = player.characterClass as CharacterClass;
     const allCompletedWithCurrent = Array.from(new Set([...completedInCycle, currentClass]));
-    const readyToRetier = allCompletedWithCurrent.length >= CLASSES_PER_TIER;
-    const remainingClasses = readyToRetier
-      ? []
-      : ALL_PLAYABLE_CLASSES.filter((c) => !allCompletedWithCurrent.includes(c));
+    const canRetierNow = allCompletedWithCurrent.length >= CLASSES_PER_TIER;
+    const remainingClasses = ALL_PLAYABLE_CLASSES.filter((c) => !allCompletedWithCurrent.includes(c));
 
     if (!sub || sub === 'status' || sub === 'info') {
       player.session.sendLine('\r\n{M=== Prestige Tier & Remort Cycle Status ==={x');
       player.session.sendLine(`  Prestige Tier       : {YTier ${tier}{x (Equipment & Spell Req Reduction: {G-${tier * 5} Levels{x)`);
-      player.session.sendLine(`  Cycle Remort Step   : {C${completedInCycle.length}/3{x (Total Remorts: ${remortCount})`);
+      player.session.sendLine(
+        `  Cycle Classes Done  : {C${allCompletedWithCurrent.length}/${ALL_PLAYABLE_CLASSES.length}{x (Min ${CLASSES_PER_TIER} to Re-Tier | Total Remorts: ${remortCount})`
+      );
       player.session.sendLine(`  Completed in Cycle  : {C${allCompletedWithCurrent.join(' -> ')}{x`);
       player.session.sendLine(
-        `  Remaining in Cycle  : {W${remainingClasses.length > 0 ? remainingClasses.join(', ') : 'NONE — Ready to RETIER!'}{x`
+        `  Remaining Classes   : {W${remainingClasses.length > 0 ? remainingClasses.join(', ') : 'ALL CLASSES MASTERED!'}{x`
       );
-      player.session.sendLine(`  Retained Skills     : {G${retained.length > 0 ? retained.join(', ') : 'None'}{x`);
 
       if (player.level < MAX_PLAYER_LEVEL) {
         player.session.sendLine(`\r\n{YReach Level ${MAX_PLAYER_LEVEL} to unlock your next Remort or Re-Tier ascension.{x`);
         return;
       }
 
-      if (remainingClasses.length === 0) {
-        player.session.sendLine('\r\n{Y*** ALL 4 CLASSES COMPLETED IN THIS TIER! You are eligible to RETIER! ***{x');
-        player.session.sendLine(`  Re-Tiering advances you to {YTier ${tier + 1}{x, permanently locks in ALL ${retained.length} saved skills/spells,`);
-        player.session.sendLine(`  grants +2 permanent base stats, +150 HP/Mana, and lowers gear/spell level reqs by -${(tier + 1) * 5} levels!`);
-        player.session.sendLine('\r\nUsage: `retier <startingClass> [finalSkill1] [finalSkill2]`');
-        return;
+      if (canRetierNow) {
+        player.session.sendLine(
+          `\r\n{Y*** You have completed ${allCompletedWithCurrent.length}/${ALL_PLAYABLE_CLASSES.length} classes and are eligible to RETIER! ***{x`
+        );
+        player.session.sendLine(
+          `  Re-Tiering advances you to {YTier ${tier + 1}{x (+2 permanent base stats per Tier, +150 HP/Mana, -${(tier + 1) * 5} level reqs).`
+        );
+        if (remainingClasses.length > 0) {
+          player.session.sendLine(
+            `  {CNote:{x You can still continue remorting into the remaining ${remainingClasses.length} class(es) in this Tier first, or run \`retier <startingClass> confirm\`.`
+          );
+        } else {
+          player.session.sendLine('  Usage: `retier <startingClass>`');
+        }
       }
 
-      const classAbilities = Object.values(ABILITIES)
-        .filter((a) => a.classes.includes(currentClass) && !a.passive)
-        .map((a) => a.name);
-
-      player.session.sendLine(`\r\n{YYou have reached Level ${MAX_PLAYER_LEVEL} and are eligible to Remort!{x`);
-      player.session.sendLine('  Ascending resets your level to 1, grants +2 permanent stats, +50 HP, +35 Mana, +2 Talent Points,');
-      player.session.sendLine('  and lets you keep up to 2 active skills/spells from your current class (cannot repeat a class in this Tier).');
-      player.session.sendLine(`  {CAvailable Next Classes:{x ${remainingClasses.join(', ')}`);
-      player.session.sendLine(`  {CCurrent Class Abilities:{x ${classAbilities.join(', ')}`);
-      player.session.sendLine('\r\nUsage: `remort <newClass> <skill1> [skill2]`');
+      if (remainingClasses.length > 0) {
+        player.session.sendLine(`\r\n{YYou can Remort into another unplayed class in this Tier:{x`);
+        player.session.sendLine(`  {CAvailable Next Classes:{x ${remainingClasses.join(', ')}`);
+        player.session.sendLine('  Usage: `remort <newClass>`');
+      }
       return;
     }
 
@@ -138,67 +139,48 @@ export function registerRemortCommands(registry: CommandRegistry): void {
     }
 
     if (remainingClasses.length === 0) {
-      player.session.sendLine('{YYou have already completed all 4 classes in this Tier! Use `retier <startingClass> [skill1] [skill2]` to advance to the next Tier!{x');
+      player.session.sendLine('{YYou have completed ALL classes in this Tier! Use `retier <startingClass>` to advance to the next Tier!{x');
       return;
     }
 
     const nextClass = sub.toUpperCase() as CharacterClass;
     if (!ALL_PLAYABLE_CLASSES.includes(nextClass)) {
-      player.session.sendLine('Valid classes: `warrior`, `mage`, `cleric`, `rogue`.');
+      player.session.sendLine(`Valid classes: ${ALL_PLAYABLE_CLASSES.map((c) => c.toLowerCase()).join(', ')}.`);
       return;
     }
     if (!remainingClasses.includes(nextClass)) {
       player.session.sendLine(
-        `{RYou have already played ${nextClass} in your current Tier cycle! Remaining classes: ${remainingClasses.join(', ')}.{x`
+        `{RYou have already played ${nextClass} in your current Tier cycle! Choose a different class.{x`
       );
       return;
     }
 
-    const remainder = args.trim().slice(parts[0].length).trim();
-    const chosenSkills: string[] = [];
-    const tokenRegex = /'([^']+)'|"([^"]+)"|(\S+)/g;
-    let m: RegExpExecArray | null;
-    while ((m = tokenRegex.exec(remainder)) !== null) {
-      const rawSkill = (m[1] ?? m[2] ?? m[3]).toLowerCase();
-      if (!chosenSkills.includes(rawSkill)) chosenSkills.push(rawSkill);
-    }
-
-    if (chosenSkills.length === 0 || chosenSkills.length > 2) {
-      player.session.sendLine("Specify 1 or 2 active abilities from your current class to retain (e.g. `remort mage heal 'holy word'`).");
-      return;
-    }
-
-    for (const sk of chosenSkills) {
-      const def = ABILITIES[sk];
-      if (!def || def.passive || !def.classes.includes(currentClass)) {
-        player.session.sendLine(`{R'${sk}' is not a valid active ability of your current class (${currentClass}).{x`);
-        return;
-      }
-    }
-
     const nextRemortTotal = remortCount + 1;
-    const mergedSkills = Array.from(new Set([...retained, ...chosenSkills]));
     const updatedCycleHistory = [...completedInCycle, currentClass];
+    const cycleStatBonus = updatedCycleHistory.length;
+    const tierStatBonus = tier * 2;
+    const totalStatBonus = cycleStatBonus + tierStatBonus;
 
     const cfg = CLASS_CONFIG[nextClass];
     player.characterClass = nextClass;
     player.level = 1;
     player.exp = 0;
 
-    player.stats.str += 2;
-    player.stats.dex += 2;
-    player.stats.con += 2;
-    player.stats.int += 2;
-    player.stats.wis += 2;
+    player.stats = {
+      str: cfg.stats.str + totalStatBonus,
+      dex: cfg.stats.dex + totalStatBonus,
+      con: cfg.stats.con + totalStatBonus,
+      int: cfg.stats.int + totalStatBonus,
+      wis: cfg.stats.wis + totalStatBonus,
+    };
 
-    player.maxHp = cfg.baseHp + nextRemortTotal * 50 + tier * 150;
+    player.maxHp = cfg.baseHp + cycleStatBonus * 50 + tier * 150;
     player.hp = player.maxHp;
-    player.maxMana = cfg.baseMana + nextRemortTotal * 35 + tier * 150;
+    player.maxMana = cfg.baseMana + cycleStatBonus * 35 + tier * 150;
     player.mana = player.maxMana;
     player.moves = player.maxMoves;
 
     player.flags['remortCount'] = nextRemortTotal;
-    player.flags['remortSkills'] = mergedSkills;
     player.flags['remortHistory'] = updatedCycleHistory;
 
     if (TalentManager.getTotalEarnedPoints(player) < MAX_TOTAL_TALENT_POINTS) {
@@ -210,9 +192,9 @@ export function registerRemortCommands(registry: CommandRegistry): void {
 
     await PlayerPersistence.savePlayer(player);
 
-    player.session.sendLine(`\r\n{M*** REMORT COMPLETE! You are now a Tier ${tier} (Cycle ${updatedCycleHistory.length}/3) ${nextClass}! ***{x`);
+    player.session.sendLine(`\r\n{M*** REMORT COMPLETE! You are now a Tier ${tier} (Cycle ${updatedCycleHistory.length}/${CLASSES_PER_TIER - 1}) ${nextClass}! ***{x`);
     player.session.sendLine(`{CCompleted Classes in Cycle:{x ${updatedCycleHistory.join(' -> ')}`);
-    player.session.sendLine(`{GRetained Legacy Skills:{x ${mergedSkills.join(', ')}`);
+    player.session.sendLine('{GAll abilities from your completed cycle classes remain in your spellbook/skill list and unlock as you level up!{x');
 
     for (const other of world.players.values()) {
       if (other.characterId !== player.characterId) {
@@ -257,36 +239,44 @@ export function registerRemortCommands(registry: CommandRegistry): void {
 
     const parts = args.trim().split(/\s+/).filter(Boolean);
     const nextClass = (parts[0] || '').toUpperCase() as CharacterClass;
+    const confirmed = (parts[1] || '').toLowerCase() === 'confirm';
     if (!ALL_PLAYABLE_CLASSES.includes(nextClass)) {
-      player.session.sendLine('Usage: `retier <startingClass> [finalSkill1] [finalSkill2]` (warrior, mage, cleric, or rogue)');
+      player.session.sendLine(`Usage: \`retier <startingClass>\` (${ALL_PLAYABLE_CLASSES.map((c) => c.toLowerCase()).join(', ')})`);
       return;
     }
 
-    const remainder = args.trim().slice(parts[0].length).trim();
-    const finalChosenSkills: string[] = [];
-    const tokenRegex = /'([^']+)'|"([^"]+)"|(\S+)/g;
-    let m: RegExpExecArray | null;
-    while ((m = tokenRegex.exec(remainder)) !== null && finalChosenSkills.length < 2) {
-      const rawSkill = (m[1] ?? m[2] ?? m[3]).toLowerCase();
-      const def = ABILITIES[rawSkill];
-      if (def && !def.passive && def.classes.includes(currentClass) && !finalChosenSkills.includes(rawSkill)) {
-        finalChosenSkills.push(rawSkill);
-      }
+    const unplayedClasses = ALL_PLAYABLE_CLASSES.filter((c) => !allCompletedWithCurrent.includes(c));
+    if (unplayedClasses.length > 0 && !confirmed) {
+      player.session.sendLine(
+        `\r\n{Y[Warning] You have completed ${allCompletedWithCurrent.length}/${ALL_PLAYABLE_CLASSES.length} classes in this Tier.{x`
+      );
+      player.session.sendLine(
+        `  Unplayed classes remaining: {C${unplayedClasses.join(', ')}{x`
+      );
+      player.session.sendLine(
+        `  Re-Tiering now will reset your cycle and forfeit unlocking those classes' abilities in this Tier.`
+      );
+      player.session.sendLine(
+        `  Type \`retier ${nextClass.toLowerCase()} confirm\` to Re-Tier anyway, or \`remort <class>\` to keep mastering classes!`
+      );
+      return;
     }
 
     const nextTier = tier + 1;
-    const allPermanentSkills = Array.from(new Set([...getRetainedSkills(player), ...finalChosenSkills]));
+    const tierStatBonus = nextTier * 2;
     const cfg = CLASS_CONFIG[nextClass];
 
     player.characterClass = nextClass;
     player.level = 1;
     player.exp = 0;
 
-    player.stats.str += 2;
-    player.stats.dex += 2;
-    player.stats.con += 2;
-    player.stats.int += 2;
-    player.stats.wis += 2;
+    player.stats = {
+      str: cfg.stats.str + tierStatBonus,
+      dex: cfg.stats.dex + tierStatBonus,
+      con: cfg.stats.con + tierStatBonus,
+      int: cfg.stats.int + tierStatBonus,
+      wis: cfg.stats.wis + tierStatBonus,
+    };
 
     player.maxHp = cfg.baseHp + nextTier * 150;
     player.hp = player.maxHp;
@@ -297,13 +287,15 @@ export function registerRemortCommands(registry: CommandRegistry): void {
     player.flags['prestigeTier'] = nextTier;
     player.flags['remortHistory'] = [];
     player.flags['remortSkills'] = [];
-    player.flags['permanentRetainedSkills'] = allPermanentSkills;
+    player.flags['permanentRetainedSkills'] = [];
+    player.spellbook.scribedSpells.clear();
+    player.spellbook.memorizedSpells.clear();
 
     await PlayerPersistence.savePlayer(player);
 
     player.session.sendLine(`\r\n{Y*** PRESTIGE RE-TIER COMPLETE! You have ascended to TIER ${nextTier} ${nextClass}! ***{x`);
-    player.session.sendLine(`{GPermanent Bonuses:{x +2 All Base Stats, +150 Base HP/Mana, and -${nextTier * 5} Levels on all Spell & Equipment requirements!`);
-    player.session.sendLine(`{CPermanently Locked Legacy Spells/Skills (${allPermanentSkills.length}):{x ${allPermanentSkills.length > 0 ? allPermanentSkills.join(', ') : 'None'}`);
+    player.session.sendLine(`{GPermanent Tier ${nextTier} Bonuses:{x +${tierStatBonus} All Base Stats, +${nextTier * 150} Base HP/Mana, and -${nextTier * 5} Levels on all Spell & Equipment requirements!`);
+    player.session.sendLine('{CYour cycle classes and spellbook have been reset for your new Prestige Tier journey.{x');
 
     for (const other of world.players.values()) {
       if (other.characterId !== player.characterId) {

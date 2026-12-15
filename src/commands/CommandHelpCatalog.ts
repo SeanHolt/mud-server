@@ -222,16 +222,8 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     description:
       "Spends 5,000 Ascension XP at Level 50 to evolve a 100%-mastered ability into its Apex form.",
   },
-  remort: {
-    usage: "remort <newClass> <skill1> [skill2]",
-    description:
-      "Ascends a Level 50 character back to Level 1 with permanent stat bonuses and up to 2 retained abilities.",
-  },
-  retier: {
-    usage: "retier <startingClass> [finalSkill1] [finalSkill2]",
-    description:
-      "Advances a max-level character who has completed all 4 classes to the next Prestige Tier, permanently locking in all saved skills/spells, boosting base stats, and lowering equipment/spell level requirements by 5 levels per Tier.",
-  },
+  remort: { usage: 'remort <newClass>', description: 'Rebirths a max-level character into a new non-repeating class within the current Prestige Tier, resetting stats to the new class base (+1 per cycle remort, +2 per Tier) while keeping all previous cycle abilities gated by level.' },
+  retier: { usage: 'retier <startingClass>', description: 'Advances a max-level character who has completed 4 distinct classes to the next Prestige Tier, resetting cycle classes/spells while granting permanent +2 all base stats per Tier, +150 HP/Mana, and -5 levels/Tier on spell & equipment requirements.' },
   duel: {
     usage: "duel <player> [stakeGold] | accept | decline | forfeit | top",
     description:
