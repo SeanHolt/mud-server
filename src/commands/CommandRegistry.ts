@@ -67,8 +67,8 @@ import { registerClanCommands } from "./ClanCommands.js";
 import { sprintf } from "../utils/sprintf.js";
 import { registerClassicMudCommands } from "./ClassicMudCommands.js";
 import { registerSetCommands } from "./SetCommands.js";
-import { exit } from "node:process";
 import { registerBoonCommands } from "./BoonCommands.js";
+import { registerQuestFinderCommands } from "./QuestFinderCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -125,6 +125,7 @@ export class CommandRegistry {
     registerClassicMudCommands(this);
     registerSetCommands(this);
     registerBoonCommands(this);
+    registerQuestFinderCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {

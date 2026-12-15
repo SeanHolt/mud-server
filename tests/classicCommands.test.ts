@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
-import { registerClassicMudCommands } from '../src/commands/ClassicMudCommands.js';
 import { Room } from '../src/world/Room.js';
 
 describe('Classic Universal MUD Commands', () => {
@@ -29,7 +28,6 @@ describe('Classic Universal MUD Commands', () => {
     room.mobs.set(dragon.instanceId, dragon);
 
     const registry = new CommandRegistry();
-    registerClassicMudCommands(registry);
     const hero = createTestPlayer({ level: 10 });
     room.players.set(hero.characterId, hero);
 
@@ -47,7 +45,6 @@ describe('Classic Universal MUD Commands', () => {
   it('compares weapons, handles sleep/wake posture, and broadcasts emotes', async () => {
     const { world, room } = createTestWorld();
     const registry = new CommandRegistry();
-    registerClassicMudCommands(registry);
 
     const hero = createTestPlayer({
       name: 'Roland',

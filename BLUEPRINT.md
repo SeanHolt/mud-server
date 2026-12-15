@@ -68,7 +68,8 @@
 ### States & Commands (`src/states/`, `src/commands/`)
 * `LoginStates.ts`, `CharacterStates.ts`, `OlcEntityStates.ts`: Connection state machine (login, character creation with class & race selection, active play, and OasisOLC numbered menu editors `redit`, `medit`, `oedit`, `zedit`, `qedit`, `cedit`, `sedit`, `setedit`, `dedit`, `pedit`).
 * `CommandRegistry.ts` & `CommandHelpCatalog.ts`: Dynamic categorized & paginated `help [command|spell|skill]`, movement, `look`, `scan`, `where`, `who`, `score`, `recall`, `rest`/`stand`, `alias`, `prompt`.
-* Command Modules: `ClassicMudCommands.ts` (`consider`, `exits`, `compare`, `emote`, `shout`, `sleep`/`wake`, `areas`), `InventoryCommands.ts` (`inventory`, `equipment` [16-slot canonical order], `get`, `drop`, `give`, `wear`, `remove`, `identify`), `SetCommands.ts` (`sets`, `setinfo`), `BoonCommands.ts` (`boons`, `bestow`), `ContainerCommands.ts`, `DoorCommands.ts`, `KeyringCommands.ts`, `ShopCommands.ts`, `BankCommands.ts`, `MarketCommands.ts`, `SkillCommands.ts`, `TrainPracticeCommands.ts`, `TalentCommands.ts`, `AscensionCommands.ts`, `RemortCommands.ts` (`remort`, `retier`), `ArenaCommands.ts`, `ProfessionCommands.ts`, `WorkOrderCommands.ts`, `RelicCommands.ts`, `MountCommands.ts`, `ClanCommands.ts`, `DungeonCommands.ts`, `RiftCommands.ts`, `QuestCommands.ts`, `BestiaryCommands.ts`, `GroupCommands.ts`, `MentorCommands.ts`, `SocialCommands.ts`, `BoardMailCommands.ts`, `HouseCommands.ts`, `ConfigCommands.ts`, `OlcCommands.ts`.
+* Command Modules: `ClassicMudCommands.ts` (`consider`, `exits`, `compare`, `emote`, `shout`, `sleep`/`wake`, `areas`), `InventoryCommands.ts` (`inventory`, `equipment` [16-slot canonical order], `get`, `drop`, `give`, `wear`, `remove`, `identify`), `SetCommands.ts` (`sets`, `setinfo`), `BoonCommands.ts` (`boons`, `bestow`), `ContainerCommands.ts`, `DoorCommands.ts`, `KeyringCommands.ts`, `ShopCommands.ts`, `BankCommands.ts`, `MarketCommands.ts`, `SkillCommands.ts`, `TrainPracticeCommands.ts`, `TalentCommands.ts`, `AscensionCommands.ts`, `RemortCommands.ts` (`remort`, `retier`), `ArenaCommands.ts`, `ProfessionCommands.ts`, `WorkOrderCommands.ts`, `RelicCommands.ts`, `MountCommands.ts`, `ClanCommands.ts`, `DungeonCommands.ts`, `RiftCommands.ts`, `QuestCommands.ts`, `QuestFinderCommands.ts` (`questfinder`, `qfind`, `findquests`),
+ `BestiaryCommands.ts`, `GroupCommands.ts`, `MentorCommands.ts`, `SocialCommands.ts`, `BoardMailCommands.ts`, `HouseCommands.ts`, `ConfigCommands.ts`, `OlcCommands.ts`.
 ## 4. Roadmap & Implementation Status
 
 ### Completed Systems
@@ -90,6 +91,7 @@
 - [x] Add Equipment Set inspection commands (`SetCommands.ts`: `sets` & `setinfo <setName>`) and fix `setName` hydration & `syncEquipmentSetsFromWorld` on startup
 - [x] Cap Web Client `#terminal` scrollback buffer (`MAX_TERMINAL_CHUNKS = 500`) and support `;` semicolon command chaining in `ClientSession.enqueueCommand`
 - [x] Add Immortal Bestowable Timed Boons (`BoonManager.ts`, `BoonCommands.ts`: `bestow <all|player> <boon|all|clear> [minutes]` & `boons`)
+- [x] Add `questfinder` (`qfind`, `findquests`) command to discover available and upcoming quests across all zones with giver NPC and room locations (`src/commands/QuestFinderCommands.ts` & `tests/questFinder.test.ts`)
 
 ### Upcoming Feature Ideas
 - [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)
