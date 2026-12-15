@@ -14,6 +14,7 @@ import { ABILITIES, CharacterClass } from "../combat/Skills.js";
 import { getRetainedSkills } from "../commands/RemortCommands.js";
 import { getSkillProficiency } from "../commands/TrainPracticeCommands.js";
 import { ClanManager } from "../world/ClanManager.js";
+import { AdminLogManager } from '../world/AdminLogManager.js';
 
 export class GameEngine {
   private tickCount = 0;
@@ -199,17 +200,29 @@ export class GameEngine {
       }
     }
 
-    // Zone respawn check every 60 seconds (240 ticks @ 250ms)
+    // Zone respawn & atmosphere check every 60 seconds (240 ticks @ 250ms)
     if (this.tickCount % 240 === 0) {
       this.world.resetWorld();
-    }
-    if (this.tickCount % 240 === 0) {
       AtmosphereManager.advanceHour(this.world, (p) => this.sendPrompt(p));
+      AdminLogManager.log(
+        this.world,
+        'SYSTEM',
+        `Zone respawn & world hour tick completed (tick #${this.tickCount}).`,
+      );
     }
+
     // Autosave all connected players every 2 minutes (480 ticks @ 250ms)
     if (this.tickCount % 480 === 0) {
+      const onlineCount = this.world.players.size;
       for (const player of this.world.players.values()) {
         void PlayerPersistence.savePlayer(player);
+      }
+      if (onlineCount > 0) {
+        AdminLogManager.log(
+          this.world,
+          'SYSTEM',
+          `Periodic autosave completed for ${onlineCount} online player(s).`,
+        );
       }
     }
   }

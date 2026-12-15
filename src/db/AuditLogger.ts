@@ -12,7 +12,7 @@ import {
   dungeonTemplates,
 } from './schema.js';
 import { Room } from '../world/Room.js';
-import { World } from '../world/World.js';
+import { ItemTemplate, MobTemplate, World } from '../world/World.js';
 
 export type AuditTargetType =
   | 'ROOM'
@@ -97,7 +97,10 @@ export class AuditLogger {
       });
       world.dungeonPrototypes.set(id, { ...(snap as typeof dungeonTemplates.$inferSelect), id });
     } else if (entry.targetType === 'MOB') {
-      const payload = {
+      const payload: MobTemplate = {
+        id,
+        maxWorld: null,
+        maxRoom: null,
         zoneId: Number(snap.zoneId),
         keywords: String(snap.keywords),
         shortDesc: String(snap.shortDesc),
@@ -110,13 +113,17 @@ export class AuditLogger {
         aiFlags: snap.aiFlags as string[],
         spawnRoomId: snap.spawnRoomId ? Number(snap.spawnRoomId) : null,
       };
-      await db.insert(mobTemplates).values({ id, ...payload }).onConflictDoUpdate({
+      await db.insert(mobTemplates).values({ ...payload }).onConflictDoUpdate({
         target: mobTemplates.id,
         set: payload,
       });
-      world.mobPrototypes.set(id, { id, ...payload });
+      world.mobPrototypes.set(id, { ...payload });
     } else if (entry.targetType === 'ITEM') {
-      const payload = {
+      const payload: ItemTemplate = {
+        id,
+        spawnRoomId: 0,
+        maxWorld: null,
+        maxRoom: null,
         zoneId: Number(snap.zoneId),
         keywords: String(snap.keywords),
         shortDesc: String(snap.shortDesc),
@@ -126,11 +133,11 @@ export class AuditLogger {
         setName: snap.setName ? String(snap.setName) : null,
         properties: snap.properties as Record<string, unknown>,
       };
-      await db.insert(itemTemplates).values({ id, ...payload }).onConflictDoUpdate({
+      await db.insert(itemTemplates).values({ ...payload }).onConflictDoUpdate({
         target: itemTemplates.id,
         set: payload,
       });
-      world.itemPrototypes.set(id, { id, ...payload });
+      world.itemPrototypes.set(id, { ...payload });
     } else if (entry.targetType === 'ZONE') {
       const payload = {
         name: String(snap.name),

@@ -70,6 +70,7 @@ import { registerSetCommands } from "./SetCommands.js";
 import { registerBoonCommands } from "./BoonCommands.js";
 import { registerQuestFinderCommands } from "./QuestFinderCommands.js";
 import { registerSpellbookCommands } from "./SpellbookCommands.js";
+import { registerAdminLogCommands } from "./AdminLogCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -128,6 +129,7 @@ export class CommandRegistry {
     registerBoonCommands(this);
     registerQuestFinderCommands(this);
     registerSpellbookCommands(this);
+    registerAdminLogCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {

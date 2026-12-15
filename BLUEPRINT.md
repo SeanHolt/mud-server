@@ -97,6 +97,8 @@
 - [x] Auto-generate 66 Patrol & Boss Bounty quests across all 33 expansion zones (Levels 1–100) via `src/db/seedExpansionQuests.ts` (`npm run db:expand:quests`)
 - [x] Add `maxWorld` & `maxRoom` spawn limit enforcement for mobs and floor items on zone reset (`src/db/schema.ts`, `src/world/World.ts` `resetWorld()`, & `tests/spawnLimits.test.ts`)
 - [x] Add 7 new playable classes (`PALADIN`, `NECROMANCER`, `RANGER`, `MONK`, `WIZARD`, `SHAMAN`, `DRUID`) with full Level 1–100 abilities (`NewClassAbilities.ts`), 4-distinct-classes-per-Tier `remort`/`retier` cycles, and Wizard Vancian Spellbook memorization (`characterSpellbook`, `SpellbookCommands.ts`: `spellbook`, `scribe`, `memorize`, `forget` + `tests/newClassesAndSpellbook.test.ts`)
+- [x] Add Monk martial-arts combat mechanics (`CombatManager.ts`: unarmed fist `damageDice` scaling up to `11d12+69` at `MAX_PLAYER_LEVEL`, 1–10 attacks per round every 10 levels for fists/staves, and 1-attack / -50% damage stance penalty for non-staff weapons + `tests/monkCombat.test.ts`)
+- [x] Add Immortal Admin Log Channel (`AdminLogManager.ts`, `AdminLogCommands.ts`: `adminlog [on|off|status|tail|filter]` streaming `SYSTEM`, `COMBAT`, `BOSS`, `ECONOMY`, `PROGRESSION`, `SECURITY`, and `AI` tick/world events + `tests/adminLog.test.ts`)
 
 ### Upcoming Feature Ideas
 - [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)

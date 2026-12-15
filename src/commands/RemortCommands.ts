@@ -5,6 +5,7 @@ import { MAX_TOTAL_TALENT_POINTS, TalentManager } from '../combat/Talents.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { LivePlayer } from '../world/Entities.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
+import { AdminLogManager } from '../world/AdminLogManager.js';
 
 export const ALL_PLAYABLE_CLASSES: CharacterClass[] = [
   'WARRIOR',
@@ -191,7 +192,7 @@ export function registerRemortCommands(registry: CommandRegistry): void {
     }
 
     await PlayerPersistence.savePlayer(player);
-
+    AdminLogManager.log(world, 'PROGRESSION', `${player.name} remorted into Tier ${tier} ${nextClass} (Cycle ${updatedCycleHistory.length}/${CLASSES_PER_TIER - 1}).`);
     player.session.sendLine(`\r\n{M*** REMORT COMPLETE! You are now a Tier ${tier} (Cycle ${updatedCycleHistory.length}/${CLASSES_PER_TIER - 1}) ${nextClass}! ***{x`);
     player.session.sendLine(`{CCompleted Classes in Cycle:{x ${updatedCycleHistory.join(' -> ')}`);
     player.session.sendLine('{GAll abilities from your completed cycle classes remain in your spellbook/skill list and unlock as you level up!{x');
@@ -292,6 +293,7 @@ export function registerRemortCommands(registry: CommandRegistry): void {
     player.spellbook.memorizedSpells.clear();
 
     await PlayerPersistence.savePlayer(player);
+    AdminLogManager.log(world, 'PROGRESSION', `${player.name} ascended to PRESTIGE TIER ${nextTier} (${nextClass})!`);
 
     player.session.sendLine(`\r\n{Y*** PRESTIGE RE-TIER COMPLETE! You have ascended to TIER ${nextTier} ${nextClass}! ***{x`);
     player.session.sendLine(`{GPermanent Tier ${nextTier} Bonuses:{x +${tierStatBonus} All Base Stats, +${nextTier * 150} Base HP/Mana, and -${nextTier * 5} Levels on all Spell & Equipment requirements!`);

@@ -4,7 +4,7 @@ import { getPlayerPref } from "../commands/ConfigCommands.js";
 import { GroupManager } from "../commands/GroupCommands.js";
 import { QuestTracker } from "../commands/QuestCommands.js";
 import { ScriptRunner } from "../engine/ScriptRunner.js";
-import { LiveMob, LivePlayer } from "../world/Entities.js";
+import { LiveItem, LiveMob, LivePlayer } from "../world/Entities.js";
 import { ItemStats } from "../world/ItemStats.js";
 import { getPlayerRace } from "../world/Races.js";
 import { Room } from "../world/Room.js";
@@ -24,6 +24,7 @@ import { BossMechanicsManager } from "./BossMechanics.js";
 import { LootGenerator } from "./LootGenerator.js";
 import { teleportPlayerToRoom } from "../world/PlayerUtils.js";
 import { BoonManager } from "../world/BoonManager.js";
+import { AdminLogManager } from "../world/AdminLogManager.js";
 
 import { MAX_PLAYER_LEVEL } from "../world/Constants.js";
 export { MAX_PLAYER_LEVEL };
@@ -129,7 +130,12 @@ export class CombatManager {
       const bonuses = ItemStats.getBonuses(player);
       const talentBonuses = TalentManager.getBonuses(player);
       const weapon = player.equipment["WIELD"];
-      const weaponDice = (weapon?.properties?.damageDice as string) ?? "1d4+0";
+      const isMonk = player.characterClass === "MONK";
+      const validMonkStance = !isMonk || this.isValidMonkWeapon(weapon);
+      const weaponDice =
+        isMonk && !weapon
+          ? this.getMonkUnarmedDice(player.level)
+          : ((weapon?.properties?.damageDice as string) ?? "1d4+0");
       const strBonus = Math.floor(
         (ItemStats.getEffectiveStat(player, "str") - 10) / 2,
       );
@@ -150,7 +156,23 @@ export class CombatManager {
       startRoundOutput(player);
 
       const totalAttacks = this.getAttackCount(player);
-      const attackLabels = ["", "second ", "third ", "fourth ", "fifth "];
+      if (isMonk && !validMonkStance) {
+        player.session.sendLine(
+          "{Y[Monk Stance] Wielding a non-staff weapon disrupts your chi flow (1 attack, -50% damage)!{x",
+        );
+      }
+      const attackLabels = [
+        "",
+        "second ",
+        "third ",
+        "fourth ",
+        "fifth ",
+        "sixth ",
+        "seventh ",
+        "eighth ",
+        "ninth ",
+        "tenth ",
+      ];
 
       for (let swing = 0; swing < totalAttacks; swing++) {
         if (mob.hp <= 0) break;
@@ -183,6 +205,7 @@ export class CombatManager {
           const divineDmgMult = BoonManager.hasBoon(player, "DOUBLE_DAMAGE")
             ? 2
             : 1;
+          const monkStanceMult = isMonk && !validMonkStance ? 0.5 : 1.0;
           const damage = Math.max(
             1,
             Math.floor(
@@ -191,7 +214,8 @@ export class CombatManager {
                 physElemMult *
                 boonMult *
                 critMult *
-                divineDmgMult,
+                divineDmgMult *
+                monkStanceMult,
             ),
           );
 
@@ -502,6 +526,11 @@ export class CombatManager {
         member.session.sendLine(
           `{G*** YOU HAVE REACHED LEVEL ${member.level}! (+1 Train, +3 Practices) ***{x`,
         );
+        AdminLogManager.log(
+          world,
+          "PROGRESSION",
+          `${member.name} (${member.characterClass}) reached Level ${member.level}!`,
+        );
       }
     }
   }
@@ -580,8 +609,34 @@ export class CombatManager {
       "{YYou awaken bruised and exhausted back at Town Square.{x",
     );
   }
+  public static isValidMonkWeapon(weapon: LiveItem | undefined): boolean {
+    if (!weapon) return true; // Unarmed fists
+    const text = `${weapon.keywords} ${weapon.shortDesc}`.toLowerCase();
+    return /\b(staff|staves|quarterstaff|bo)\b/.test(text);
+  }
+
+  public static getMonkUnarmedDice(level: number): string {
+    const clampedLvl = Math.max(1, Math.min(MAX_PLAYER_LEVEL, level));
+    if (clampedLvl < 10) return "1d6+2";
+    const diceCount = 2 + Math.floor(clampedLvl / 11);
+    const diceSides = Math.min(12, 6 + Math.floor(clampedLvl / 14));
+    const flatBonus = 2 + Math.floor(clampedLvl * 0.67);
+    return `${diceCount}d${diceSides}+${flatBonus}`;
+  }
+
   public static getAttackCount(player: LivePlayer): number {
+    if (player.characterClass === "MONK") {
+      const weapon = player.equipment["WIELD"];
+      if (!this.isValidMonkWeapon(weapon)) {
+        return 1; // Non-fist / non-staff weapons severely disrupt Monk martial arts
+      }
+      const isHasted = ItemStats.hasAffect(player, "HASTE");
+      const baseMonkAttacks = 1 + Math.floor(player.level / 10); // 1 at Lvl 1 -> 10 at Lvl 90-100
+      return Math.min(10, baseMonkAttacks + (isHasted ? 1 : 0));
+    }
+
     const isWarrior = player.characterClass === "WARRIOR";
+
     const effDex = ItemStats.getEffectiveStat(player, "dex");
     const effStr = ItemStats.getEffectiveStat(player, "str");
     const effInt = ItemStats.getEffectiveStat(player, "int");
