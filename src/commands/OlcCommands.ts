@@ -686,10 +686,25 @@ export function registerOlcCommands(
 
   registry.register(
     "zreset",
-    (player, _args, world) => {
+    (player, args, world) => {
       if (!isBuilder(player)) return;
+      const arg = args.trim();
+      if (arg) {
+        const zoneId = arg === "." ? world.rooms.get(player.roomId)?.zoneId : Number.parseInt(arg, 10);
+        if (!zoneId) {
+            player.session.sendLine("Zone not found.");
+            return;
+        }
+        if (Number.isNaN(zoneId) || !world.zones.has(zoneId)) {
+          player.session.sendLine("Usage: `zreset [zoneId]` (omit zoneId to refresh all zones)");
+          return;
+        }
+        const count = world.resetZone(zoneId);
+        player.session.sendLine(`{GZone #${zoneId} (${world.zones.get(zoneId)?.name}) refreshed (${count} new spawns).{x`);
+        return;
+      }
       world.resetWorld();
-      player.session.sendLine("{GWorld zone spawns refreshed.{x");
+      player.session.sendLine("{GAll world zone spawns refreshed.{x");
     },
     [],
     { category: "OLC / Admin", builderOnly: true },

@@ -99,6 +99,8 @@
 - [x] Add 7 new playable classes (`PALADIN`, `NECROMANCER`, `RANGER`, `MONK`, `WIZARD`, `SHAMAN`, `DRUID`) with full Level 1–100 abilities (`NewClassAbilities.ts`), 4-distinct-classes-per-Tier `remort`/`retier` cycles, and Wizard Vancian Spellbook memorization (`characterSpellbook`, `SpellbookCommands.ts`: `spellbook`, `scribe`, `memorize`, `forget` + `tests/newClassesAndSpellbook.test.ts`)
 - [x] Add Monk martial-arts combat mechanics (`CombatManager.ts`: unarmed fist `damageDice` scaling up to `11d12+69` at `MAX_PLAYER_LEVEL`, 1–10 attacks per round every 10 levels for fists/staves, and 1-attack / -50% damage stance penalty for non-staff weapons + `tests/monkCombat.test.ts`)
 - [x] Add Immortal Admin Log Channel (`AdminLogManager.ts`, `AdminLogCommands.ts`: `adminlog [on|off|status|tail|filter]` streaming `SYSTEM`, `COMBAT`, `BOSS`, `ECONOMY`, `PROGRESSION`, `SECURITY`, and `AI` tick/world events + `tests/adminLog.test.ts`)
+- [x] Support `get all.<item>` and `drop all.<item>` keyword bulk filters and restrict `wear all` to only equip items into empty equipment slots (`src/commands/InventoryCommands.ts` & `tests/inventoryAllFilters.test.ts`)
+- [x] Replace full-table reset scans with an in-memory Zone-Indexed Spawn Registry (`World.spawnsByZone`, per-zone `resetIntervalMinutes` timers via `resetDueZones()`, `zreset [zoneId]`, and live instance sync on `medit`/`oedit` save via `onMobPrototypeUpdated`/`onItemPrototypeUpdated`)
 
 ### Upcoming Feature Ideas
 - [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)

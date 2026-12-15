@@ -202,13 +202,15 @@ export class GameEngine {
 
     // Zone respawn & atmosphere check every 60 seconds (240 ticks @ 250ms)
     if (this.tickCount % 240 === 0) {
-      this.world.resetWorld();
+      const dueZones = this.world.resetDueZones();
       AtmosphereManager.advanceHour(this.world, (p) => this.sendPrompt(p));
-      AdminLogManager.log(
-        this.world,
-        'SYSTEM',
-        `Zone respawn & world hour tick completed (tick #${this.tickCount}).`,
-      );
+      if (dueZones.length > 0) {
+        AdminLogManager.log(
+          this.world,
+          'SYSTEM',
+          `Reset ${dueZones.length} due zone(s): [${dueZones.join(', ')}] (tick #${this.tickCount}).`,
+        );
+      }
     }
 
     // Autosave all connected players every 2 minutes (480 ticks @ 250ms)

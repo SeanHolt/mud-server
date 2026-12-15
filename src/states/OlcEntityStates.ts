@@ -40,7 +40,7 @@ export class MobEditState extends MenuOlcState {
 
   protected async saveToDatabase(): Promise<void> {
     await db.update(mobTemplates).set(this.mob).where(eq(mobTemplates.id, this.mob.id));
-    this.router.world.mobPrototypes.set(this.mob.id, this.mob);
+    this.router.world.onMobPrototypeUpdated(this.mob);
   }
 
   protected getEntries(): MenuEntry[] {
@@ -238,7 +238,7 @@ export class ItemEditState extends MenuOlcState {
 
   protected async saveToDatabase(): Promise<void> {
     await db.update(itemTemplates).set(this.item).where(eq(itemTemplates.id, this.item.id));
-    this.router.world.itemPrototypes.set(this.item.id, this.item);
+    this.router.world.onItemPrototypeUpdated(this.item);
   }
 
   protected getEntries(): MenuEntry[] {

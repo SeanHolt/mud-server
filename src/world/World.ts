@@ -13,7 +13,7 @@ import {
   dungeonTemplates,
 } from "../db/schema.js";
 import { Room } from "./Room.js";
-import { LiveMob, LivePlayer } from "./Entities.js";
+import { LiveItem, LiveMob, LivePlayer } from "./Entities.js";
 import { syncEquipmentSetsFromWorld } from "./EquipmentSets.js";
 
 export type MobTemplate = typeof mobTemplates.$inferSelect;
@@ -23,6 +23,12 @@ export type ZoneRecord = typeof zones.$inferSelect;
 export type QuestRecord = typeof quests.$inferSelect;
 export type RecipeRecord = typeof recipes.$inferSelect;
 export type DungeonTemplate = typeof dungeonTemplates.$inferSelect;
+
+export interface ZoneSpawnEntry {
+  kind: 'MOB' | 'ITEM';
+  templateId: number;
+  roomId: number;
+}
 
 export class World {
   public rooms: Map<number, Room> = new Map();
@@ -38,6 +44,79 @@ export class World {
     { id: number; name: string; displayName: string; tiers: SetTierConfig[] }
   > = new Map();
   public dungeonPrototypes: Map<number, DungeonTemplate> = new Map();
+  public spawnsByZone: Map<number, ZoneSpawnEntry[]> = new Map();
+  public zoneLastResetAt: Map<number, number> = new Map();
+
+  public rebuildSpawnIndex(): void {
+    this.spawnsByZone.clear();
+    for (const proto of this.mobPrototypes.values()) {
+      if (!proto.spawnRoomId) continue;
+      const room = this.rooms.get(proto.spawnRoomId);
+      if (!room) continue;
+      const list = this.spawnsByZone.get(room.zoneId) ?? [];
+      list.push({ kind: 'MOB', templateId: proto.id, roomId: room.id });
+      this.spawnsByZone.set(room.zoneId, list);
+    }
+    for (const proto of this.itemPrototypes.values()) {
+      if (!proto.spawnRoomId) continue;
+      const room = this.rooms.get(proto.spawnRoomId);
+      if (!room) continue;
+      const list = this.spawnsByZone.get(room.zoneId) ?? [];
+      list.push({ kind: 'ITEM', templateId: proto.id, roomId: room.id });
+      this.spawnsByZone.set(room.zoneId, list);
+    }
+  }
+
+  public onMobPrototypeUpdated(proto: MobTemplate): void {
+    this.mobPrototypes.set(proto.id, proto);
+    this.rebuildSpawnIndex();
+    for (const room of this.rooms.values()) {
+      for (const mob of room.mobs.values()) {
+        if (mob.templateId !== proto.id) continue;
+        const hpRatio = mob.maxHp > 0 ? mob.hp / mob.maxHp : 1;
+        mob.keywords = proto.keywords;
+        mob.shortDesc = proto.shortDesc;
+        mob.longDesc = proto.longDesc;
+        mob.level = proto.level;
+        mob.maxHp = proto.maxHp;
+        mob.hp = Math.max(1, Math.min(proto.maxHp, Math.round(proto.maxHp * hpRatio)));
+        mob.damageDice = proto.damageDice;
+        mob.expReward = proto.expReward;
+        mob.goldReward = proto.goldReward;
+        mob.aiFlags = [...proto.aiFlags];
+      }
+    }
+  }
+
+  public onItemPrototypeUpdated(proto: ItemTemplate): void {
+    this.itemPrototypes.set(proto.id, proto);
+    this.rebuildSpawnIndex();
+    const syncItem = (it: LiveItem) => {
+      if (it.templateId !== proto.id) return;
+      it.keywords = proto.keywords;
+      it.shortDesc = proto.shortDesc;
+      it.longDesc = proto.longDesc;
+      it.itemType = proto.itemType;
+      it.wearSlot = proto.wearSlot;
+      it.setName = proto.setName;
+      it.properties = { ...proto.properties, ...(it.properties.bound ? { bound: true } : {}) };
+    };
+    for (const room of this.rooms.values()) {
+      for (const it of room.items) {
+        syncItem(it);
+        if (it.contents) it.contents.forEach(syncItem);
+      }
+    }
+    for (const player of this.players.values()) {
+      for (const it of player.inventory) {
+        syncItem(it);
+        if (it.contents) it.contents.forEach(syncItem);
+      }
+      for (const it of Object.values(player.equipment)) {
+        if (it) syncItem(it);
+      }
+    }
+  }
 
   public async loadFromDatabase(): Promise<void> {
     this.rooms.clear();
@@ -48,6 +127,8 @@ export class World {
     this.recipes.clear();
     this.equipmentSets.clear();
     this.dungeonPrototypes.clear();
+    this.spawnsByZone.clear();
+    this.zoneLastResetAt.clear();
 
     const [
       allZones,
@@ -99,108 +180,143 @@ export class World {
     for (const r of allRecipes) {
       this.recipes.set(r.id, r);
     }
+    this.rebuildSpawnIndex();
     this.resetWorld();
     console.log(
       `[World] Loaded ${this.rooms.size} rooms, ${this.mobPrototypes.size} mob templates, ${this.itemPrototypes.size} item templates, ${this.equipmentSets.size} equipment sets.`,
     );
   }
 
-  public resetWorld(): void {
-    // Pre-compute current live mob and floor-item counts across the entire world
+  private computeLiveWorldCounts(): {
+    worldMobCounts: Map<number, number>;
+    worldItemCounts: Map<number, number>;
+  } {
     const worldMobCounts = new Map<number, number>();
     const worldItemCounts = new Map<number, number>();
 
     for (const r of this.rooms.values()) {
       for (const m of r.mobs.values()) {
-        worldMobCounts.set(
-          m.templateId,
-          (worldMobCounts.get(m.templateId) ?? 0) + 1,
-        );
+        worldMobCounts.set(m.templateId, (worldMobCounts.get(m.templateId) ?? 0) + 1);
       }
       for (const it of r.items) {
         if (it.templateId > 0) {
-          worldItemCounts.set(
-            it.templateId,
-            (worldItemCounts.get(it.templateId) ?? 0) + 1,
-          );
+          worldItemCounts.set(it.templateId, (worldItemCounts.get(it.templateId) ?? 0) + 1);
         }
         if (it.contents) {
           for (const inner of it.contents) {
             if (inner.templateId > 0) {
-              worldItemCounts.set(
-                inner.templateId,
-                (worldItemCounts.get(inner.templateId) ?? 0) + 1,
-              );
+              worldItemCounts.set(inner.templateId, (worldItemCounts.get(inner.templateId) ?? 0) + 1);
             }
           }
         }
       }
     }
+    return { worldMobCounts, worldItemCounts };
+  }
 
-    // 1. Spawn mobs subject to maxWorld and maxRoom limits
-    for (const proto of this.mobPrototypes.values()) {
-      if (!proto.spawnRoomId) continue;
-      const room = this.rooms.get(proto.spawnRoomId);
+  public resetZone(
+    zoneId: number,
+    sharedCounts?: { worldMobCounts: Map<number, number>; worldItemCounts: Map<number, number> },
+  ): number {
+    if (this.spawnsByZone.size === 0 && (this.mobPrototypes.size > 0 || this.itemPrototypes.size > 0)) {
+      this.rebuildSpawnIndex();
+    }
+    const entries = this.spawnsByZone.get(zoneId) ?? [];
+    const { worldMobCounts, worldItemCounts } = sharedCounts ?? this.computeLiveWorldCounts();
+    let spawnedCount = 0;
+
+    for (const entry of entries) {
+      const room = this.rooms.get(entry.roomId);
       if (!room) continue;
 
-      const worldLimit = proto.maxWorld ?? null;
-      const roomLimit = proto.maxRoom ?? 1;
+      if (entry.kind === 'MOB') {
+        const proto = this.mobPrototypes.get(entry.templateId);
+        if (!proto) continue;
 
-      const curWorldCount = worldMobCounts.get(proto.id) ?? 0;
-      if (worldLimit !== null && curWorldCount >= worldLimit) continue;
+        const worldLimit = proto.maxWorld ?? null;
+        const roomLimit = proto.maxRoom ?? 1;
+        const curWorldCount = worldMobCounts.get(proto.id) ?? 0;
+        if (worldLimit !== null && curWorldCount >= worldLimit) continue;
 
-      const curRoomCount = Array.from(room.mobs.values()).filter(
-        (m) => m.templateId === proto.id,
-      ).length;
-      if (curRoomCount >= roomLimit) continue;
+        const curRoomCount = Array.from(room.mobs.values()).filter((m) => m.templateId === proto.id).length;
+        if (curRoomCount >= roomLimit) continue;
 
-      const mob: LiveMob = {
-        instanceId: randomUUID(),
-        templateId: proto.id,
-        keywords: proto.keywords,
-        shortDesc: proto.shortDesc,
-        longDesc: proto.longDesc,
-        level: proto.level,
-        hp: proto.maxHp,
-        maxHp: proto.maxHp,
-        damageDice: proto.damageDice,
-        expReward: proto.expReward,
-        goldReward: proto.goldReward,
-        aiFlags: [...proto.aiFlags],
-        roomId: room.id,
-      };
-      room.mobs.set(mob.instanceId, mob);
-      worldMobCounts.set(proto.id, curWorldCount + 1);
+        const mob: LiveMob = {
+          instanceId: randomUUID(),
+          templateId: proto.id,
+          keywords: proto.keywords,
+          shortDesc: proto.shortDesc,
+          longDesc: proto.longDesc,
+          level: proto.level,
+          hp: proto.maxHp,
+          maxHp: proto.maxHp,
+          damageDice: proto.damageDice,
+          expReward: proto.expReward,
+          goldReward: proto.goldReward,
+          aiFlags: [...proto.aiFlags],
+          roomId: room.id,
+        };
+        room.mobs.set(mob.instanceId, mob);
+        worldMobCounts.set(proto.id, curWorldCount + 1);
+        spawnedCount++;
+      } else {
+        const proto = this.itemPrototypes.get(entry.templateId);
+        if (!proto) continue;
+
+        const worldLimit = proto.maxWorld ?? null;
+        const roomLimit = proto.maxRoom ?? 1;
+        const curWorldCount = worldItemCounts.get(proto.id) ?? 0;
+        if (worldLimit !== null && curWorldCount >= worldLimit) continue;
+
+        const curRoomCount = room.items.filter((it) => it.templateId === proto.id).length;
+        if (curRoomCount >= roomLimit) continue;
+
+        room.items.push({
+          templateId: proto.id,
+          keywords: proto.keywords,
+          shortDesc: proto.shortDesc,
+          longDesc: proto.longDesc,
+          itemType: proto.itemType,
+          wearSlot: proto.wearSlot,
+          setName: proto.setName,
+          properties: { ...proto.properties },
+        });
+        worldItemCounts.set(proto.id, curWorldCount + 1);
+        spawnedCount++;
+      }
     }
 
-    // 2. Spawn floor items subject to maxWorld and maxRoom limits
-    for (const proto of this.itemPrototypes.values()) {
-      if (!proto.spawnRoomId) continue;
-      const room = this.rooms.get(proto.spawnRoomId);
-      if (!room) continue;
+    this.zoneLastResetAt.set(zoneId, Date.now());
+    return spawnedCount;
+  }
 
-      const worldLimit = proto.maxWorld ?? null;
-      const roomLimit = proto.maxRoom ?? 1;
+  public resetDueZones(): number[] {
+    if (this.spawnsByZone.size === 0 && (this.mobPrototypes.size > 0 || this.itemPrototypes.size > 0)) {
+      this.rebuildSpawnIndex();
+    }
+    const now = Date.now();
+    const sharedCounts = this.computeLiveWorldCounts();
+    const resetZoneIds: number[] = [];
 
-      const curWorldCount = worldItemCounts.get(proto.id) ?? 0;
-      if (worldLimit !== null && curWorldCount >= worldLimit) continue;
+    const allZoneIds = new Set<number>([...this.zones.keys(), ...this.spawnsByZone.keys()]);
+    for (const zoneId of allZoneIds) {
+      const zoneMeta = this.zones.get(zoneId);
+      const intervalMs = Math.max(1, zoneMeta?.resetIntervalMinutes ?? 15) * 60_000;
+      const lastReset = this.zoneLastResetAt.get(zoneId) ?? 0;
+      if (now - lastReset >= intervalMs) {
+        this.resetZone(zoneId, sharedCounts);
+        resetZoneIds.push(zoneId);
+      }
+    }
+    return resetZoneIds;
+  }
 
-      const curRoomCount = room.items.filter(
-        (it) => it.templateId === proto.id,
-      ).length;
-      if (curRoomCount >= roomLimit) continue;
-
-      room.items.push({
-        templateId: proto.id,
-        keywords: proto.keywords,
-        shortDesc: proto.shortDesc,
-        longDesc: proto.longDesc,
-        itemType: proto.itemType,
-        wearSlot: proto.wearSlot,
-        setName: proto.setName,
-        properties: { ...proto.properties },
-      });
-      worldItemCounts.set(proto.id, curWorldCount + 1);
+  public resetWorld(): void {
+    this.rebuildSpawnIndex();
+    const sharedCounts = this.computeLiveWorldCounts();
+    const allZoneIds = new Set<number>([...this.zones.keys(), ...this.spawnsByZone.keys()]);
+    for (const zoneId of allZoneIds) {
+      this.resetZone(zoneId, sharedCounts);
     }
   }
 }

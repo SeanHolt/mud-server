@@ -98,31 +98,48 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       const room = world.rooms.get(player.roomId);
       if (!room) return;
 
-      if (args.trim().toLowerCase() === "all") {
-        const takeable = room.items.filter((i) => i.templateId !== 0); // skip corpses
+      const trimmedGet = args.trim().toLowerCase();
+      if (trimmedGet === "all" || trimmedGet.startsWith("all.")) {
+        const subFilter = trimmedGet.startsWith("all.") ? trimmedGet.slice(4).trim() : "";
+        const takeable = room.items.filter((i) => {
+          if (i.templateId === 0) return false; // skip corpses
+          if (!subFilter) return true;
+          return matchItem([i], subFilter) !== undefined;
+        });
+
         if (takeable.length === 0) {
-          player.session.sendLine("There is nothing here you can pick up.");
-          return;
-        }
-        const maxItems = 25 + player.stats.str + getBonusMountCapacity(player);
-        if (player.inventory.length >= maxItems) {
           player.session.sendLine(
-            `{YYou cannot carry any more items (Limit: ${maxItems} — ride a mount or drop/store gear).{x`,
+            subFilter
+              ? `There is nothing matching '${subFilter}' here to pick up.`
+              : "There is nothing here you can pick up.",
           );
           return;
         }
 
+        const maxItems = 25 + player.stats.str + getBonusMountCapacity(player);
+        let pickedCount = 0;
+
         for (const item of takeable) {
+          if (player.inventory.length >= maxItems) {
+            player.session.sendLine(
+              `{YYou cannot carry any more items (Limit: ${maxItems} — ride a mount or drop/store gear).{x`,
+            );
+            break;
+          }
           room.items = room.items.filter((i) => i !== item);
           if (!addKeyToKeyring(player, item)) {
             player.inventory.push(item);
             player.session.sendLine(`You pick up ${item.shortDesc}.`);
           }
+          pickedCount++;
         }
-        room.broadcast(
-          `${player.name} gathers up the items on the ground.`,
-          player.characterId,
-        );
+
+        if (pickedCount > 0) {
+          room.broadcast(
+            `${player.name} gathers up ${subFilter ? `${subFilter} items` : "the items"} on the ground.`,
+            player.characterId,
+          );
+        }
         return;
       }
 
@@ -314,19 +331,37 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       const room = world.rooms.get(player.roomId);
       if (!room) return;
 
-      if (args.trim().toLowerCase() === "all") {
-        const droppable = player.inventory.filter((i) => !i.properties.bound);
-        if (droppable.length === 0) {
-          player.session.sendLine("You have no unbound items to drop.");
+      const trimmedDrop = args.trim().toLowerCase();
+      if (trimmedDrop === "all" || trimmedDrop.startsWith("all.")) {
+        const subFilter = trimmedDrop.startsWith("all.") ? trimmedDrop.slice(4).trim() : "";
+        const matching = subFilter
+          ? player.inventory.filter((i) => matchItem([i], subFilter) !== undefined)
+          : player.inventory;
+
+        if (matching.length === 0) {
+          player.session.sendLine(
+            subFilter ? `You aren't carrying any '${subFilter}'.` : "You aren't carrying anything.",
+          );
           return;
         }
+
+        const droppable = matching.filter((i) => !i.properties.bound);
+        if (droppable.length === 0) {
+          player.session.sendLine(
+            subFilter
+              ? `All '${subFilter}' items you carry are soulbound and cannot be dropped.`
+              : "You have no unbound items to drop.",
+          );
+          return;
+        }
+
         for (const item of droppable) {
           player.inventory = player.inventory.filter((i) => i !== item);
           room.items.push(item);
           player.session.sendLine(`You drop ${item.shortDesc}.`);
         }
         room.broadcast(
-          `${player.name} drops their unbound items.`,
+          `${player.name} drops ${subFilter ? `their ${subFilter} items` : "their unbound items"}.`,
           player.characterId,
         );
         return;
@@ -363,76 +398,67 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return;
       }
 
-      const equipSingle = (item: LiveItem) => {
-        if (!item.wearSlot) return;
-        let targetSlot = item.wearSlot;
-        if (targetSlot === "FINGER") {
-          targetSlot = !player.equipment["FINGER_L"]
-            ? "FINGER_L"
-            : !player.equipment["FINGER_R"]
-              ? "FINGER_R"
-              : "FINGER_L";
-        } else if (targetSlot === "WRIST") {
-          targetSlot = !player.equipment["WRIST_L"]
-            ? "WRIST_L"
-            : !player.equipment["WRIST_R"]
-              ? "WRIST_R"
-              : "WRIST_L";
-        }
+          const equipSingle = (item: LiveItem, onlyEmptySlot = false): boolean => {
+      if (!item.wearSlot) return false;
+      let targetSlot = item.wearSlot;
+      if (targetSlot === 'FINGER') {
+        targetSlot = !player.equipment['FINGER_L'] ? 'FINGER_L' : (!player.equipment['FINGER_R'] ? 'FINGER_R' : 'FINGER_L');
+      } else if (targetSlot === 'WRIST') {
+        targetSlot = !player.equipment['WRIST_L'] ? 'WRIST_L' : (!player.equipment['WRIST_R'] ? 'WRIST_R' : 'WRIST_L');
+      }
 
-        const tier = getPlayerTier(player);
-        const rawMinLevel =
-          typeof item.properties.minLevel === "number"
-            ? item.properties.minLevel
-            : 1;
-        const effectiveMinLevel = Math.max(1, rawMinLevel - tier * 5);
-        if (player.level < effectiveMinLevel && player.role === "PLAYER") {
-          const tierNote =
-            tier > 0 ? ` (Tier ${tier} reduced from Lvl ${rawMinLevel})` : "";
-          player.session.sendLine(
-            `{RYou must be at least Level ${effectiveMinLevel}${tierNote} to wield or wear ${item.shortDesc}.{x`,
-          );
-          return;
-        }
+      const existing = player.equipment[targetSlot];
+      if (onlyEmptySlot && existing) {
+        return false;
+      }
 
-        const existing = player.equipment[targetSlot];
-        if (existing) {
-          delete player.equipment[targetSlot];
-          player.inventory.push(existing);
-          ItemStats.removeWearEffects(player, existing);
+      const tier = getPlayerTier(player);
+      const rawMinLevel = typeof item.properties.minLevel === 'number' ? item.properties.minLevel : 1;
+      const effectiveMinLevel = Math.max(1, rawMinLevel - tier * 5);
+      if (player.level < effectiveMinLevel && player.role === 'PLAYER') {
+        if (!onlyEmptySlot) {
+          const tierNote = tier > 0 ? ` (Tier ${tier} reduced from Lvl ${rawMinLevel})` : '';
+          player.session.sendLine(`{RYou must be at least Level ${effectiveMinLevel}${tierNote} to wield or wear ${item.shortDesc}.{x`);
         }
+        return false;
+      }
 
-        if (item.properties.bindOnEquip && !item.properties.bound) {
-          item.properties.bound = true;
-          player.session.sendLine(
-            `{M${item.shortDesc} binds itself to your soul!{x`,
-          );
-        }
-        player.inventory = player.inventory.filter((i) => i !== item);
-        player.equipment[targetSlot] = item;
-        ItemStats.applyWearEffects(player, item);
+      if (existing) {
+        delete player.equipment[targetSlot];
+        player.inventory.push(existing);
+        ItemStats.removeWearEffects(player, existing);
+      }
 
-        const verb = targetSlot === "WIELD" ? "wield" : "wear";
-        player.session.sendLine(`You ${verb} ${item.shortDesc}.`);
-        world.rooms
-          .get(player.roomId)
-          ?.broadcast(
-            `${player.name} ${verb}s ${item.shortDesc}.`,
-            player.characterId,
-          );
-      };
+      if (item.properties.bindOnEquip && !item.properties.bound) {
+        item.properties.bound = true;
+        player.session.sendLine(`{M${item.shortDesc} binds itself to your soul!{x`);
+      }
+      player.inventory = player.inventory.filter((i) => i !== item);
+      player.equipment[targetSlot] = item;
+      ItemStats.applyWearEffects(player, item);
 
-      if (args.trim().toLowerCase() === "all") {
-        const wearables = player.inventory.filter((i) => Boolean(i.wearSlot));
-        if (wearables.length === 0) {
-          player.session.sendLine(
-            "You have nothing wearable in your inventory.",
-          );
-          return;
-        }
-        for (const item of wearables) equipSingle(item);
+      const verb = targetSlot === 'WIELD' ? 'wield' : 'wear';
+      player.session.sendLine(`You ${verb} ${item.shortDesc}.`);
+      world.rooms.get(player.roomId)?.broadcast(`${player.name} ${verb}s ${item.shortDesc}.`, player.characterId);
+      return true;
+    };
+
+    if (args.trim().toLowerCase() === 'all') {
+      const wearables = player.inventory.filter((i) => Boolean(i.wearSlot));
+      if (wearables.length === 0) {
+        player.session.sendLine('You have nothing wearable in your inventory.');
         return;
       }
+      let equippedAny = false;
+      for (const item of wearables) {
+        if (equipSingle(item, true)) equippedAny = true;
+      }
+      if (!equippedAny) {
+        player.session.sendLine('You have no empty equipment slots for the items in your pack.');
+      }
+      return;
+    }
+
 
       const item = matchItem(player.inventory, args);
       if (!item) {
