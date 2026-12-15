@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { roomTemplates } from '../db/schema.js';
+import { roomSpawns, roomTemplates } from '../db/schema.js';
 import { SessionRouter } from './ConnectionState.js';
 import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 import { LivePlayer } from '../world/Entities.js';
 import { Room } from '../world/Room.js';
 import { AuditTargetType } from '../db/AuditLogger.js';
+import { ClientSession } from '../network/ClientSession.js';
 
 const ROOM_FLAG_OPTIONS = ['SAFE', 'NO_MOB', 'DARK', 'INDOORS', 'INN', 'BANK', 'MARKET', 'FORGE', 'ALCHEMY', 'FOR_SALE'];
 
@@ -130,6 +131,157 @@ export class RoomEditState extends MenuOlcState {
           const base = this.room.flags.filter((f) => !f.startsWith('GATHER_') && !f.startsWith('PRICE_'));
           this.room.flags = val.toLowerCase() === 'none' ? base : [...base, val.toUpperCase()];
         }),
+      },
+      {
+        key: '8',
+        label: 'Room Spawns',
+        valuePreview: () => {
+          const count = Array.from(this.router.world.roomSpawns.values()).filter((s) => s.roomId === this.room.id).length;
+          return `${count} custom spawn point(s) — Open Sub-Menu`;
+        },
+        onSelect: () => {
+          this.router.setState(this.player.session, new RoomSpawnSubMenuState(this.router, this.player, this.room, this));
+        },
+      },
+    ];
+  }
+}
+
+class RoomSpawnSubMenuState extends MenuOlcState {
+  constructor(
+    router: SessionRouter,
+    player: LivePlayer,
+    private room: Room,
+    private parentEditor: RoomEditState,
+  ) {
+    super(router, player);
+  }
+
+  protected getTitle(): string {
+    return `OLC Room Spawns [Room #${this.room.id} - ${this.room.title}]`;
+  }
+
+  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+    return {
+      targetType: 'ROOM',
+      targetId: this.room.id,
+      snapshot: { roomId: this.room.id, spawns: this.getRoomSpawnList() },
+    };
+  }
+
+  private getRoomSpawnList() {
+    return Array.from(this.router.world.roomSpawns.values())
+      .filter((s) => s.roomId === this.room.id)
+      .sort((a, b) => a.id - b.id);
+  }
+
+  protected async saveToDatabase(): Promise<void> {
+    this.router.world.rebuildSpawnIndex();
+    this.router.world.resetZone(this.room.zoneId);
+  }
+
+  protected getEntries(): MenuEntry[] {
+    const spawns = this.getRoomSpawnList();
+    const spawnRows: MenuEntry[] = spawns.map((sp, idx) => {
+      const name =
+        sp.kind === 'MOB'
+          ? (this.router.world.mobPrototypes.get(sp.templateId)?.shortDesc ?? `Unknown Mob #${sp.templateId}`)
+          : (this.router.world.itemPrototypes.get(sp.templateId)?.shortDesc ?? `Unknown Item #${sp.templateId}`);
+      const wText = sp.maxWorld != null ? `WorldMax: ${sp.maxWorld}` : 'WorldMax: Unlimited';
+      return {
+        key: String(idx + 1),
+        label: `[${sp.kind}] #${sp.templateId} ${name}`,
+        valuePreview: () => `RoomMax: ${sp.maxRoom}, ${wText} (Select to edit limits)`,
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            `Edit #${idx + 1} limits "<maxRoom> <maxWorld|unlimited>" (e.g. 2 10)`,
+            async (val) => {
+              const [rmRaw, wRaw] = val.split(/\s+/);
+              const maxRoom = Math.max(1, Number.parseInt(rmRaw ?? '1', 10) || 1);
+              const maxWorld =
+                !wRaw || wRaw.toLowerCase() === 'unlimited' || wRaw.toLowerCase() === 'none'
+                  ? null
+                  : Math.max(1, Number.parseInt(wRaw, 10) || 1);
+              await db.update(roomSpawns).set({ maxRoom, maxWorld }).where(eq(roomSpawns.id, sp.id));
+              sp.maxRoom = maxRoom;
+              sp.maxWorld = maxWorld;
+              this.router.world.rebuildSpawnIndex();
+              this.player.session.sendLine(`{GUpdated spawn #${idx + 1} limits.{x`);
+            },
+          ),
+      };
+    });
+
+    return [
+      ...spawnRows,
+      {
+        key: 'A',
+        label: 'Add Spawn Point',
+        valuePreview: () => 'Add a mob or item spawn to this room',
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<mob|item> <templateId> [maxRoom] [maxWorld|unlimited]" (e.g. mob 12 2 10)',
+            async (val) => {
+              const [kindRaw, idRaw, rmRaw, wRaw] = val.split(/\s+/);
+              const kind = (kindRaw || '').toUpperCase();
+              const templateId = Number.parseInt(idRaw ?? '', 10);
+              if ((kind !== 'MOB' && kind !== 'ITEM') || Number.isNaN(templateId)) {
+                this.player.session.sendLine('{RInvalid format. Example: mob 12 2 10{x');
+                return;
+              }
+              const exists =
+                kind === 'MOB'
+                  ? this.router.world.mobPrototypes.has(templateId)
+                  : this.router.world.itemPrototypes.has(templateId);
+              if (!exists) {
+                this.player.session.sendLine(`{R${kind} template #${templateId} does not exist.{x`);
+                return;
+              }
+              const maxRoom = Math.max(1, Number.parseInt(rmRaw ?? '1', 10) || 1);
+              const maxWorld =
+                !wRaw || wRaw.toLowerCase() === 'unlimited' || wRaw.toLowerCase() === 'none'
+                  ? null
+                  : Math.max(1, Number.parseInt(wRaw, 10) || 1);
+
+              const [created] = await db
+                .insert(roomSpawns)
+                .values({ roomId: this.room.id, kind, templateId, maxRoom, maxWorld })
+                .returning();
+              this.router.world.roomSpawns.set(created.id, created);
+              this.router.world.rebuildSpawnIndex();
+              this.router.world.resetZone(this.room.zoneId);
+              this.player.session.sendLine(`{GAdded ${kind} #${templateId} spawn point to Room #${this.room.id}.{x`);
+            },
+          ),
+      },
+      {
+        key: 'D',
+        label: 'Delete Spawn Point',
+        valuePreview: () => 'Remove a spawn point by number',
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter spawn number to delete (e.g. 1)', async (val) => {
+            const idx = Number.parseInt(val, 10) - 1;
+            const target = this.getRoomSpawnList()[idx];
+            if (!target) {
+              this.player.session.sendLine('{RInvalid spawn number.{x');
+              return;
+            }
+            await db.delete(roomSpawns).where(eq(roomSpawns.id, target.id));
+            this.router.world.roomSpawns.delete(target.id);
+            this.router.world.rebuildSpawnIndex();
+            this.player.session.sendLine(`{YDeleted spawn #${idx + 1} from Room #${this.room.id}.{x`);
+          }),
+      },
+      {
+        key: 'B',
+        label: 'Back to Room Menu',
+        valuePreview: () => `Return to Room #${this.room.id} editor`,
+        onSelect: () => {
+          this.router.world.rebuildSpawnIndex();
+          this.router.setState(this.player.session, this.parentEditor);
+        },
       },
     ];
   }

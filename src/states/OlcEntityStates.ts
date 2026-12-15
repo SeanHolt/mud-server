@@ -64,13 +64,7 @@ export class MobEditState extends MenuOlcState {
         })
       },
       {
-        key: '7', label: 'Spawn Room ID', valuePreview: () => String(this.mob.spawnRoomId ?? 'None'), onSelect: () => this.promptValue(this.player.session, 'Spawn Room ID (0 for none)', (v) => {
-          const id = Number.parseInt(v, 10);
-          this.mob.spawnRoomId = id > 0 ? id : null;
-        })
-      },
-      {
-        key: '8',
+        key: '7',
         label: 'Behavior Flags',
         valuePreview: () =>
           `[${this.mob.aiFlags
@@ -111,7 +105,7 @@ export class MobEditState extends MenuOlcState {
           ),
       },
       {
-        key: '9', label: 'Shop Stock IDs', valuePreview: () => this.mob.aiFlags.filter((f) => f.startsWith('SHOP_')).map((f) => f.slice(5)).join(', ') || 'None', onSelect: () => this.promptValue(this.player.session, 'Enter item IDs to toggle in shop (e.g. 1 2 3)', (v) => {
+        key: '8', label: 'Shop Stock IDs', valuePreview: () => this.mob.aiFlags.filter((f) => f.startsWith('SHOP_')).map((f) => f.slice(5)).join(', ') || 'None', onSelect: () => this.promptValue(this.player.session, 'Enter item IDs to toggle in shop (e.g. 1 2 3)', (v) => {
           for (const token of v.split(/\s+/)) {
             const id = Number.parseInt(token, 10);
             if (Number.isNaN(id)) continue;
@@ -125,7 +119,7 @@ export class MobEditState extends MenuOlcState {
         })
       },
       {
-        key: '10',
+        key: '9',
         label: 'Loot Drop Table',
         valuePreview: () =>
           this.mob.aiFlags
@@ -156,7 +150,7 @@ export class MobEditState extends MenuOlcState {
           ),
       },
       {
-        key: '11',
+        key: '10',
         label: 'Elemental Traits',
         valuePreview: () =>
           `[${this.mob.aiFlags.filter((f) => f.startsWith('WEAK_') || f.startsWith('RES_')).join(', ') || 'None'}]`,
@@ -173,31 +167,7 @@ export class MobEditState extends MenuOlcState {
           ),
       },
       {
-        key: '12',
-        label: 'Home Spawn Room',
-        valuePreview: () => {
-          if (!this.mob.spawnRoomId) return 'None (Manual Spawn Only)';
-          const r = this.router.world.rooms.get(this.mob.spawnRoomId);
-          return `#${this.mob.spawnRoomId}${r ? ` (${r.title})` : ''}`;
-        },
-        onSelect: () =>
-          this.promptValue(
-            this.player.session,
-            'Enter Room ID (or "here" for current room, "0" to clear)',
-            (v) => {
-              if (v.toLowerCase() === 'here') {
-                this.mob.spawnRoomId = this.player.roomId;
-                return;
-              }
-              const id = Number.parseInt(v, 10);
-              if (!Number.isNaN(id)) {
-                this.mob.spawnRoomId = id > 0 ? id : null;
-              }
-            }
-          ),
-      },
-      {
-        key: '13',
+        key: '11',
         label: 'Boss Abilities',
         valuePreview: () =>
           `[${this.mob.aiFlags.filter((f) => (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)).join(', ') || 'None'}]`,
@@ -373,45 +343,6 @@ export class ItemEditState extends MenuOlcState {
               syncEquipmentSetsFromWorld(this.router.world);
               this.item.setName = created.name;
               this.player.session.sendLine(`{GCreated new equipment set '${created.name}' (#${created.id}). Use 'setedit ${created.id}' to customize tiers!{x`);
-            }
-          ),
-      },
-      {
-        key: '11',
-        label: 'Spawn Room & Limits',
-        valuePreview: () => {
-          const roomStr = this.item.spawnRoomId ? `Room #${this.item.spawnRoomId}` : 'None';
-          const wStr = this.item.maxWorld != null ? `WorldMax ${this.item.maxWorld}` : 'World Unlimited';
-          const rStr = `RoomMax ${this.item.maxRoom ?? 1}`;
-          return `${roomStr} | ${wStr} | ${rStr}`;
-        },
-        onSelect: () =>
-          this.promptValue(
-            this.player.session,
-            'Enter "<roomId|none> [maxWorld|unlimited] [maxRoom]" (e.g. 1 1 1)',
-            (v) => {
-              const [rStr, wStr, rmStr] = v.trim().split(/\s+/);
-              if (!rStr) return;
-              if (rStr.toLowerCase() === 'none') {
-                this.item.spawnRoomId = null;
-                return;
-              }
-              const rId = Number.parseInt(rStr, 10);
-              if (!Number.isNaN(rId) && this.router.world.rooms.has(rId)) {
-                this.item.spawnRoomId = rId;
-              }
-              if (wStr) {
-                if (wStr.toLowerCase() === 'unlimited' || wStr.toLowerCase() === 'none') {
-                  this.item.maxWorld = null;
-                } else {
-                  const wNum = Number.parseInt(wStr, 10);
-                  if (!Number.isNaN(wNum) && wNum >= 1) this.item.maxWorld = wNum;
-                }
-              }
-              if (rmStr) {
-                const rmNum = Number.parseInt(rmStr, 10);
-                if (!Number.isNaN(rmNum) && rmNum >= 1) this.item.maxRoom = rmNum;
-              }
             }
           ),
       },

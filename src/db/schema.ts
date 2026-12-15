@@ -396,11 +396,6 @@ export const mobTemplates = pgTable("mob_templates", {
   expReward: integer("exp_reward").default(25).notNull(),
   goldReward: integer("gold_reward").default(5).notNull(),
   aiFlags: jsonb("ai_flags").$type<string[]>().default([]).notNull(),
-  spawnRoomId: integer("spawn_room_id").references(() => roomTemplates.id, {
-    onDelete: "set null",
-  }),
-  maxWorld: integer("max_world"),
-  maxRoom: integer("max_room"),
 });
 
 export interface SetTierConfig {
@@ -440,12 +435,20 @@ export const itemTemplates = pgTable("item_templates", {
     .$type<Record<string, unknown>>()
     .default({})
     .notNull(),
-  spawnRoomId: integer("spawn_room_id").references(() => roomTemplates.id, {
-    onDelete: "set null",
-  }),
-  maxWorld: integer("max_world"),
-  maxRoom: integer("max_room"),
 });
+
+export const roomSpawns = pgTable("room_spawns", {
+  id: serial("id").primaryKey(),
+  roomId: integer("room_id")
+    .references(() => roomTemplates.id, { onDelete: "cascade" })
+    .notNull(),
+  kind: varchar("kind", { length: 8 }).notNull(), // 'MOB' | 'ITEM'
+  templateId: integer("template_id").notNull(),
+  maxRoom: integer("max_room").default(1).notNull(),
+  maxWorld: integer("max_world"),
+});
+
+export type RoomSpawnRecord = typeof roomSpawns.$inferSelect;
 
 // --- PERSISTENT INSTANCES & CUSTOM SCRIPTS ---
 export const itemInstances = pgTable("item_instances", {

@@ -9,6 +9,7 @@ import {
   recipes,
   scripts,
   equipmentSets,
+  roomSpawns,
 } from "../db/schema.js";
 import { CommandRegistry } from "./CommandRegistry.js";
 import { SessionRouter } from "../states/ConnectionState.js";
@@ -316,13 +317,26 @@ export function registerOlcCommands(
           expReward: src.expReward,
           goldReward: src.goldReward,
           aiFlags: [...src.aiFlags],
-          spawnRoomId: player.roomId,
         })
         .returning();
 
       world.mobPrototypes.set(created.id, created);
+
+      const [spawnRow] = await db
+        .insert(roomSpawns)
+        .values({
+          roomId: player.roomId,
+          kind: "MOB",
+          templateId: created.id,
+          maxRoom: 1,
+          maxWorld: null,
+        })
+        .returning();
+      world.roomSpawns.set(spawnRow.id, spawnRow);
+      world.rebuildSpawnIndex();
+
       player.session.sendLine(
-        `{GCloned Mob #${srcId} -> new Mob #${created.id} (spawn set to Room #${player.roomId}).{x`,
+        `{GCloned Mob #${srcId} -> new Mob #${created.id} (spawn added to Room #${player.roomId}).{x`,
       );
     },
     [],
@@ -612,10 +626,23 @@ export function registerOlcCommands(
             keywords: "new mob",
             shortDesc: "a newly created mob",
             longDesc: "A newly created mob stands here.",
-            spawnRoomId: player.roomId,
           })
           .returning();
         world.mobPrototypes.set(created.id, created);
+
+        const [spawnRow] = await db
+          .insert(roomSpawns)
+          .values({
+            roomId: player.roomId,
+            kind: "MOB",
+            templateId: created.id,
+            maxRoom: 1,
+            maxWorld: null,
+          })
+          .returning();
+        world.roomSpawns.set(spawnRow.id, spawnRow);
+        world.rebuildSpawnIndex();
+
         router.setState(
           player.session,
           new MobEditState(router, player, created),

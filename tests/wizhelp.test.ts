@@ -18,7 +18,7 @@ describe('Immortal wizhelp Command', () => {
 
     expect(adminOut).toContain('adminlog');
     expect(adminOut).toContain('bestow');
-    expect(adminOut).toContain('zreset');
+    expect(adminOut).toContain('purge');
     // Aliases like `alog` / `wizlog` must not appear as separate entries
     expect(adminOut).not.toMatch(/^\s*alog\b/m);
     expect(adminOut).not.toMatch(/^\s*wizlog\b/m);
