@@ -71,6 +71,7 @@ import { registerBoonCommands } from "./BoonCommands.js";
 import { registerQuestFinderCommands } from "./QuestFinderCommands.js";
 import { registerSpellbookCommands } from "./SpellbookCommands.js";
 import { registerAdminLogCommands } from "./AdminLogCommands.js";
+import { sendLinesPaged } from "../world/PlayerUtils.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -207,8 +208,8 @@ export class CommandRegistry {
   ): void {
     const primary = name.toLowerCase();
     if (this.commands.has(primary)) {
-        console.error("Command already exists... " + primary)
-        return;
+      console.error("Command already exists... " + primary);
+      return;
     }
     this.commands.set(primary, handler);
     for (const alias of aliases) {
@@ -606,6 +607,61 @@ export class CommandRegistry {
       }
       player.session.sendLine(`Total online: ${world.players.size}\r\n`);
     });
+    this.register(
+      "wizhelp",
+      (player, args) => {
+        if (player.role !== "ADMIN" && player.role !== "BUILDER") {
+          player.session.sendLine(
+            "You do not have permission to view Immortal commands.",
+          );
+          return;
+        }
+
+        const filter = args.trim().toLowerCase();
+        const adminEntries = this.registryMeta
+          .filter((m) => m.builderOnly)
+          .filter((m) => {
+            if (!filter) return true;
+            const cat = COMMAND_HELP[m.name];
+            const haystack =
+              `${m.name} ${m.category} ${m.description ?? cat?.description ?? ""}`.toLowerCase();
+            return haystack.includes(filter);
+          })
+          .sort((a, b) => a.name.localeCompare(b.name));
+
+        const lines: string[] = [
+          `\r\n{M=== Immortal & Builder Command Reference (${adminEntries.length}) ==={x`,
+        ];
+
+        if (adminEntries.length === 0) {
+          lines.push(`  No Immortal commands matched '${args.trim()}'.`);
+        } else {
+          for (const meta of adminEntries) {
+            const cat = COMMAND_HELP[meta.name];
+            const desc =
+              meta.description ??
+              cat?.description ??
+              meta.usage ??
+              cat?.usage ??
+              "";
+            lines.push(sprintf("  {Y%-16.16s{x %s", meta.name, desc));
+          }
+          lines.push(
+            "\r\n{DPrimary commands only (aliases excluded). Use `help <command>` for full syntax.{x",
+          );
+        }
+
+        sendLinesPaged(player, lines);
+      },
+      [],
+      {
+        category: "OLC / Admin",
+        builderOnly: true,
+        usage: "wizhelp [filter]",
+        description:
+          "Lists all primary Immortal/Builder commands (excluding aliases), optionally filtered by keyword.",
+      },
+    );
 
     this.register(
       "help",

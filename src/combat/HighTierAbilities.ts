@@ -1,32 +1,10 @@
-import { AbilityDef } from "./Skills.js";
-import { CombatManager } from "./CombatManager.js";
-import { MAX_PLAYER_LEVEL } from "../world/Constants.js";
-import { LiveMob, LivePlayer } from "../world/Entities.js";
-import { ItemStats } from "../world/ItemStats.js";
-import { AffectManager } from "./Affects.js";
-import { CommandRegistry } from "../commands/CommandRegistry.js";
-import { BoonManager } from "../world/BoonManager.js";
-
-function calcScaledDamage(
-  player: LivePlayer,
-  stat: "str" | "dex" | "int" | "wis",
-  mult: number,
-  flatBonus: number,
-  mob?: LiveMob,
-): number {
-  const statVal = ItemStats.getEffectiveStat(player, stat);
-  const divineMult = BoonManager.hasBoon(player, "DOUBLE_DAMAGE") ? 2 : 1;
-  const raw = Math.floor(
-    (statVal * mult +
-      player.level * 1.4 +
-      flatBonus +
-      CombatManager.rollDice("2d8")) *
-      divineMult,
-  );
-  if (!mob) return Math.max(1, raw);
-  const weak = mob.aiFlags.some((f) => f.startsWith("WEAK_"));
-  return Math.max(1, Math.floor(raw * (weak ? 1.15 : 1.0)));
-}
+import { AbilityDef } from './Skills.js';
+import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
+import { LiveMob, LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
+import { AffectManager } from './Affects.js';
+import { CommandRegistry } from '../commands/CommandRegistry.js';
+import { calculateAbilityDamage as calcScaledDamage, registerActiveSkillCommands } from './AbilityHelpers.js';
 
 export const HIGH_TIER_ABILITIES: Record<string, AbilityDef> = {
   // =========================================================================
@@ -958,22 +936,8 @@ export const HIGH_TIER_ABILITIES: Record<string, AbilityDef> = {
 };
 export function registerHighTierAbilityCommands(
   registry: CommandRegistry,
-  invokeAbility: (
-    player: LivePlayer,
-    rawArgs: string,
-    world: import("../world/World.js").World,
-  ) => void,
+  invokeAbility: (player: LivePlayer, rawArgs: string, world: import('../world/World.js').World) => void
 ): void {
-  for (const [key, def] of Object.entries(HIGH_TIER_ABILITIES)) {
-    if (def.manaCost === 0 && !def.passive) {
-      const compactAlias = key.includes(" ") ? [key.replace(/\s+/g, "")] : [];
-      registry.register(
-        key,
-        (player, args, world) =>
-          invokeAbility(player, args ? `${key} ${args}` : key, world),
-        compactAlias,
-        { category: "Combat" },
-      );
-    }
-  }
+  registerActiveSkillCommands(registry, HIGH_TIER_ABILITIES, invokeAbility);
 }
+

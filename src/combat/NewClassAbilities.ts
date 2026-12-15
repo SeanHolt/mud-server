@@ -7,21 +7,7 @@ import { ItemStats } from '../world/ItemStats.js';
 import { AffectManager } from './Affects.js';
 import { BoonManager } from '../world/BoonManager.js';
 import { CommandRegistry } from '../commands/CommandRegistry.js';
-
-function scaledClassDamage(
-  player: LivePlayer,
-  stat: 'str' | 'dex' | 'int' | 'wis',
-  mult: number,
-  flatBonus: number,
-  mob?: LiveMob
-): number {
-  const statVal = ItemStats.getEffectiveStat(player, stat);
-  const divineMult = BoonManager.hasBoon(player, 'DOUBLE_DAMAGE') ? 2 : 1;
-  const raw = Math.floor((statVal * mult + player.level * 1.45 + flatBonus + CombatManager.rollDice('2d8')) * divineMult);
-  if (!mob) return Math.max(1, raw);
-  const weak = mob.aiFlags.some((f) => f.startsWith('WEAK_'));
-  return Math.max(1, Math.floor(raw * (weak ? 1.15 : 1.0)));
-}
+import { calculateAbilityDamage as scaledClassDamage, registerActiveSkillCommands } from './AbilityHelpers.js';
 
 export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
   // =========================================================================
@@ -731,15 +717,5 @@ export function registerNewClassAbilityCommands(
   registry: CommandRegistry,
   invokeAbility: (player: LivePlayer, rawArgs: string, world: import('../world/World.js').World) => void
 ): void {
-  for (const [key, def] of Object.entries(NEW_CLASS_ABILITIES)) {
-    if (def.manaCost === 0 && !def.passive) {
-      const compactAlias = key.includes(' ') ? [key.replace(/\s+/g, '')] : [];
-      registry.register(
-        key,
-        (player, args, world) => invokeAbility(player, args ? `${key} ${args}` : key, world),
-        compactAlias,
-        { category: 'Combat' }
-      );
-    }
-  }
+   registerActiveSkillCommands(registry, NEW_CLASS_ABILITIES, invokeAbility);
 }

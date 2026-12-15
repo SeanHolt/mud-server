@@ -35,6 +35,7 @@ import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
 import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
 import { PlayerRace, RACES } from "../world/Races.js";
 import { ClanManager } from "../world/ClanManager.js";
+import { createLiveItemFromPrototype } from "../world/PlayerUtils.js";
 
 type AccountRow = typeof accounts.$inferSelect;
 type CharacterRow = typeof characters.$inferSelect;
@@ -91,62 +92,119 @@ export class CharacterSelectState implements ConnectionState {
     session: ClientSession,
     charRow: CharacterRow,
   ): Promise<void> {
-    const ownedRows = await db
-      .select({ instance: itemInstances, template: itemTemplates })
-      .from(itemInstances)
-      .innerJoin(itemTemplates, eq(itemInstances.templateId, itemTemplates.id))
-      .where(eq(itemInstances.ownerCharacterId, charRow.id));
+    const [
+      ownedRows,
+      bestiaryRows,
+      aliasRows,
+      apprenticeRows,
+      asMentorRows,
+      talentRows,
+      skillRows,
+      evolvedRows,
+      keyringRows,
+      profRows,
+      matRows,
+      recipeRows,
+      relicRows,
+      mountRows,
+      clanMembershipRows,
+      spellbookRows,
+    ] = await Promise.all([
+      db
+        .select({ instance: itemInstances, template: itemTemplates })
+        .from(itemInstances)
+        .innerJoin(
+          itemTemplates,
+          eq(itemInstances.templateId, itemTemplates.id),
+        )
+        .where(eq(itemInstances.ownerCharacterId, charRow.id)),
+      db
+        .select()
+        .from(characterBestiary)
+        .where(eq(characterBestiary.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterAliases)
+        .where(eq(characterAliases.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterMentorships)
+        .where(eq(characterMentorships.apprenticeCharacterId, charRow.id)),
+      db
+        .select()
+        .from(characterMentorships)
+        .where(eq(characterMentorships.mentorCharacterId, charRow.id)),
+      db
+        .select()
+        .from(characterTalents)
+        .where(eq(characterTalents.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterSkills)
+        .where(eq(characterSkills.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterSkillEvolutions)
+        .where(eq(characterSkillEvolutions.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterKeyring)
+        .where(eq(characterKeyring.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterProfessions)
+        .where(eq(characterProfessions.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterMaterials)
+        .where(eq(characterMaterials.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterKnownRecipes)
+        .where(eq(characterKnownRecipes.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterRelics)
+        .where(eq(characterRelics.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterMounts)
+        .where(eq(characterMounts.characterId, charRow.id)),
+      db
+        .select({ member: clanMembers, clan: clans })
+        .from(clanMembers)
+        .innerJoin(clans, eq(clanMembers.clanId, clans.id))
+        .where(eq(clanMembers.characterId, charRow.id)),
+      db
+        .select()
+        .from(characterSpellbook)
+        .where(eq(characterSpellbook.characterId, charRow.id)),
+    ]);
 
     const inventory: LiveItem[] = [];
     const equipment: Record<string, LiveItem> = {};
-
     for (const { instance, template } of ownedRows) {
-      const liveItem: LiveItem = {
-        instanceId: instance.id,
-        templateId: template.id,
-        keywords: template.keywords,
-        shortDesc: instance.customName ?? template.shortDesc,
-        longDesc: template.longDesc,
-        itemType: template.itemType,
-        wearSlot: template.wearSlot,
-        setName: template.setName,
-        properties: { ...template.properties, ...instance.overrides },
-      };
-
+      const liveItem = createLiveItemFromPrototype(
+        template,
+        instance.overrides,
+        instance.customName,
+        instance.id,
+      );
       if (instance.equippedSlot) {
         equipment[instance.equippedSlot] = liveItem;
       } else {
         inventory.push(liveItem);
       }
     }
-    const bestiaryRows = await db
-      .select()
-      .from(characterBestiary)
-      .where(eq(characterBestiary.characterId, charRow.id));
 
     const bestiary = new Map<number, number>();
-    for (const row of bestiaryRows) {
+    for (const row of bestiaryRows)
       bestiary.set(row.mobTemplateId, row.killCount);
-    }
-    const aliasRows = await db
-      .select()
-      .from(characterAliases)
-      .where(eq(characterAliases.characterId, charRow.id));
+
     const aliases = new Map<string, string>();
-    for (const row of aliasRows) {
-      aliases.set(row.aliasName, row.expansion);
-    }
+    for (const row of aliasRows) aliases.set(row.aliasName, row.expansion);
 
-    const [asApprentice] = await db
-      .select()
-      .from(characterMentorships)
-      .where(eq(characterMentorships.apprenticeCharacterId, charRow.id));
-
-    const asMentorRows = await db
-      .select()
-      .from(characterMentorships)
-      .where(eq(characterMentorships.mentorCharacterId, charRow.id));
-
+    const asApprentice = apprenticeRows[0];
     const mentorId =
       asApprentice?.status === "ACTIVE" ? asApprentice.mentorCharacterId : null;
     const apprenticeIds = new Set<number>(
@@ -155,38 +213,17 @@ export class CharacterSelectState implements ConnectionState {
         .map((r) => r.apprenticeCharacterId),
     );
 
-    const talentRows = await db
-      .select()
-      .from(characterTalents)
-      .where(eq(characterTalents.characterId, charRow.id));
     const talents = new Map<string, number>();
-    for (const row of talentRows) {
-      talents.set(row.nodeKey, row.rank);
-    }
-    const skillRows = await db
-      .select()
-      .from(characterSkills)
-      .where(eq(characterSkills.characterId, charRow.id));
+    for (const row of talentRows) talents.set(row.nodeKey, row.rank);
+
     const skillProficiency = new Map<string, number>();
-    for (const row of skillRows) {
+    for (const row of skillRows)
       skillProficiency.set(row.skillName, row.proficiency);
-    }
-    const evolvedRows = await db
-      .select()
-      .from(characterSkillEvolutions)
-      .where(eq(characterSkillEvolutions.characterId, charRow.id));
+
     const evolvedSkills = new Set<string>(evolvedRows.map((r) => r.skillName));
-    const keyringRows = await db
-      .select()
-      .from(characterKeyring)
-      .where(eq(characterKeyring.characterId, charRow.id));
     const keyring = new Set<number>(keyringRows.map((r) => r.keyTemplateId));
 
-    const [profRow] = await db
-      .select()
-      .from(characterProfessions)
-      .where(eq(characterProfessions.characterId, charRow.id));
-
+    const profRow = profRows[0];
     const profession: PlayerProfession | null = profRow
       ? {
           profession: profRow.profession as PlayerProfession["profession"],
@@ -195,25 +232,14 @@ export class CharacterSelectState implements ConnectionState {
         }
       : null;
 
-    const matRows = await db
-      .select()
-      .from(characterMaterials)
-      .where(eq(characterMaterials.characterId, charRow.id));
     const materials = new Map<string, number>();
     for (const r of matRows) {
       if (r.quantity > 0) materials.set(r.materialKey, r.quantity);
     }
 
-    const recipeRows = await db
-      .select()
-      .from(characterKnownRecipes)
-      .where(eq(characterKnownRecipes.characterId, charRow.id));
     const knownRecipes = new Set<string>(recipeRows.map((r) => r.recipeKey));
-    const [relicRow] = await db
-      .select()
-      .from(characterRelics)
-      .where(eq(characterRelics.characterId, charRow.id));
 
+    const relicRow = relicRows[0];
     const relic: PlayerRelic | null = relicRow
       ? {
           weaponName: relicRow.weaponName,
@@ -224,10 +250,6 @@ export class CharacterSelectState implements ConnectionState {
           unlockedPerks: relicRow.unlockedPerks,
         }
       : null;
-    const mountRows = await db
-      .select()
-      .from(characterMounts)
-      .where(eq(characterMounts.characterId, charRow.id));
 
     const mounts = new Map<string, PlayerMount>();
     let activeMountKey: string | null = null;
@@ -238,35 +260,23 @@ export class CharacterSelectState implements ConnectionState {
       });
       if (m.isMounted) activeMountKey = m.mountKey;
     }
-    const [memberRow] = await db
-      .select()
-      .from(clanMembers)
-      .where(eq(clanMembers.characterId, charRow.id));
 
-    let clan: PlayerClanInfo | null = null;
-    if (memberRow) {
-      const [clanRow] = await db
-        .select()
-        .from(clans)
-        .where(eq(clans.id, memberRow.clanId));
-      if (clanRow) {
-        clan = {
-          clanId: clanRow.id,
-          clanName: clanRow.name,
-          clanTag: clanRow.tag,
-          rank: memberRow.rank as PlayerClanInfo["rank"],
-        };
-      }
-    }
-    const [spellbookRow] = await db
-      .select()
-      .from(characterSpellbook)
-      .where(eq(characterSpellbook.characterId, charRow.id));
+    const membership = clanMembershipRows[0];
+    const clan: PlayerClanInfo | null = membership
+      ? {
+          clanId: membership.clan.id,
+          clanName: membership.clan.name,
+          clanTag: membership.clan.tag,
+          rank: membership.member.rank as PlayerClanInfo["rank"],
+        }
+      : null;
 
+    const spellbookRow = spellbookRows[0];
     const spellbook = {
       scribedSpells: new Set<string>(spellbookRow?.scribedSpells ?? []),
       memorizedSpells: new Set<string>(spellbookRow?.memorizedSpells ?? []),
     };
+
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -432,17 +442,39 @@ class CharacterCreateClassState implements ConnectionState {
 
   public enter(session: ClientSession): void {
     session.sendLine("\r\n{YChoose your class:{x");
-    session.sendLine("  [{GW{x] Warrior     - High HP and brutal melee strikes (Bash, Cleave)");
-    session.sendLine("  [{CM{x] Mage        - Devastating spontaneous arcane spells (Magic Missile, Fireball)");
-    session.sendLine("  [{YC{x] Cleric      - Divine healing and radiant smites (Heal, Smite)");
-    session.sendLine("  [{MR{x] Rogue       - High dexterity and lethal openers (Backstab, Eviscerate)");
-    session.sendLine("  [{YP{x] Paladin     - Holy plate crusader with smites, auras & Lay on Hands");
-    session.sendLine("  [{MN{x] Necromancer - Dark life-siphoning caster with bone shields & plagues");
-    session.sendLine("  [{GR{x] Ranger      - Wilderness marksman & dual-blade hunter with nature mending");
-    session.sendLine("  [{CK{x] Monk        - High-evasion martial artist with rapid chi combos & palm strikes");
-    session.sendLine("  [{CZ{x] Wizard      - Master scholar who scribes & memorizes spells into a Spellbook");
-    session.sendLine("  [{YS{x] Shaman      - Totemic storm & spirit caller blending lightning, earth & totems");
-    session.sendLine("  [{GD{x] Druid       - Nature shapeshifter wielding starfire, thorns & rejuvenation");
+    session.sendLine(
+      "  [{GW{x] Warrior     - High HP and brutal melee strikes (Bash, Cleave)",
+    );
+    session.sendLine(
+      "  [{CM{x] Mage        - Devastating spontaneous arcane spells (Magic Missile, Fireball)",
+    );
+    session.sendLine(
+      "  [{YC{x] Cleric      - Divine healing and radiant smites (Heal, Smite)",
+    );
+    session.sendLine(
+      "  [{MR{x] Rogue       - High dexterity and lethal openers (Backstab, Eviscerate)",
+    );
+    session.sendLine(
+      "  [{YP{x] Paladin     - Holy plate crusader with smites, auras & Lay on Hands",
+    );
+    session.sendLine(
+      "  [{MN{x] Necromancer - Dark life-siphoning caster with bone shields & plagues",
+    );
+    session.sendLine(
+      "  [{GR{x] Ranger      - Wilderness marksman & dual-blade hunter with nature mending",
+    );
+    session.sendLine(
+      "  [{CK{x] Monk        - High-evasion martial artist with rapid chi combos & palm strikes",
+    );
+    session.sendLine(
+      "  [{CZ{x] Wizard      - Master scholar who scribes & memorizes spells into a Spellbook",
+    );
+    session.sendLine(
+      "  [{YS{x] Shaman      - Totemic storm & spirit caller blending lightning, earth & totems",
+    );
+    session.sendLine(
+      "  [{GD{x] Druid       - Nature shapeshifter wielding starfire, thorns & rejuvenation",
+    );
     session.send("Select class [W/M/C/R/P/N/Ra/K/Z/S/D or full name]: ");
   }
 

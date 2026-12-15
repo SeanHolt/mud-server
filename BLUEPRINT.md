@@ -101,6 +101,9 @@
 - [x] Add Immortal Admin Log Channel (`AdminLogManager.ts`, `AdminLogCommands.ts`: `adminlog [on|off|status|tail|filter]` streaming `SYSTEM`, `COMBAT`, `BOSS`, `ECONOMY`, `PROGRESSION`, `SECURITY`, and `AI` tick/world events + `tests/adminLog.test.ts`)
 - [x] Support `get all.<item>` and `drop all.<item>` keyword bulk filters and restrict `wear all` to only equip items into empty equipment slots (`src/commands/InventoryCommands.ts` & `tests/inventoryAllFilters.test.ts`)
 - [x] Replace full-table reset scans with an in-memory Zone-Indexed Spawn Registry (`World.spawnsByZone`, per-zone `resetIntervalMinutes` timers via `resetDueZones()`, `zreset [zoneId]`, and live instance sync on `medit`/`oedit` save via `onMobPrototypeUpdated`/`onItemPrototypeUpdated`)
+- [x] Consolidate procedural zone generation (`seedExpandedWorld.ts` & `seedHighTierWorld.ts`) into shared `src/db/ZoneSeederBuilder.ts` (`seedProceduralZone`) with built-in `maxWorld` & `maxRoom` spawn limits and extract shared `AbilityHelpers.ts` & `PlayerUtils` factories
+- [x] Add Web Client Triggers & JavaScript Scripting Engine (`public/js/triggers.js` with plain-text/Regex matching, `$1`–`$4` capture groups, `send()`/`echo()` JS actions, loop cooldown protection, `localStorage` persistence, and `#hotbar` client/MUD button grouping in `public/index.html`)
+- [x] Add `wizhelp [filter]` command listing primary Immortal/Builder commands without aliases (`src/commands/CommandRegistry.ts` & `tests/wizhelp.test.ts`)
 
 ### Upcoming Feature Ideas
 - [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)

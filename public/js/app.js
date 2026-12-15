@@ -3,6 +3,7 @@ import { handleGmcpPacket, renderConstellation } from './hud.js';
 import { initSpellbookModal } from './modals.js';
 import { initChatAndAudio, processIncomingOutputForChat } from './chat.js';
 import { initClanModal } from './clanModal.js';
+import { initTriggersModal, openTriggersModal, processIncomingOutputForTriggers } from './triggers.js';
 
 const terminal = document.getElementById('terminal');
 const input = document.getElementById('cmd-input');
@@ -33,6 +34,10 @@ function appendOutput(text) {
 }
 
 function sendCommand(cmd) {
+  if (cmd.trim().toLowerCase() === '/triggers') {
+    openTriggersModal();
+    return;
+  }
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   ws.send(`${cmd}\r\n`);
   appendOutput(`\x1b[1;30m> ${cmd}\x1b[0m\r\n`);
@@ -65,6 +70,7 @@ function connect() {
     }
     processIncomingOutputForChat(e.data);
     appendOutput(e.data);
+    processIncomingOutputForTriggers(e.data);
   };
 
   ws.onclose = () => {
@@ -123,5 +129,6 @@ input.addEventListener('keydown', (e) => {
 document.getElementById('reconnect-btn').addEventListener('click', connect);
 initSpellbookModal(sendCommand);
 initClanModal(sendCommand);
+initTriggersModal(sendCommand, appendOutput);
 initChatAndAudio();
 connect();

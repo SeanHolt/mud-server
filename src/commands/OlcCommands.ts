@@ -28,6 +28,7 @@ import { DungeonEditState } from "../states/DungeonEditState.js";
 import { PlayerEditState } from "../states/PlayerEditState.js";
 import { sprintf } from "../utils/sprintf.js";
 import { World } from "../world/World.js";
+import { createLiveItemFromPrototype } from "../world/PlayerUtils.js";
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === "BUILDER" || player.role === "ADMIN") return true;
@@ -667,15 +668,7 @@ export function registerOlcCommands(
       if (!isBuilder(player)) return;
       const proto = world.itemPrototypes.get(Number.parseInt(args, 10));
       if (!proto) return player.session.sendLine("Usage: oload <itemId>");
-      player.inventory.push({
-        templateId: proto.id,
-        keywords: proto.keywords,
-        shortDesc: proto.shortDesc,
-        longDesc: proto.longDesc,
-        itemType: proto.itemType,
-        wearSlot: proto.wearSlot,
-        properties: proto.properties,
-      });
+      player.inventory.push(createLiveItemFromPrototype(proto));
       player.session.sendLine(
         `{GLoaded ${proto.shortDesc} into your inventory.{x`,
       );

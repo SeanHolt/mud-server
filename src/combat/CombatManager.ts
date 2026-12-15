@@ -129,6 +129,8 @@ export class CombatManager {
 
       const bonuses = ItemStats.getBonuses(player);
       const talentBonuses = TalentManager.getBonuses(player);
+      const effMaxHp = ItemStats.getEffectiveMaxHp(player);
+      const effMaxMana = ItemStats.getEffectiveMaxMana(player);
       const weapon = player.equipment["WIELD"];
       const isMonk = player.characterClass === "MONK";
       const validMonkStance = !isMonk || this.isValidMonkWeapon(weapon);
@@ -232,10 +234,7 @@ export class CombatManager {
           const totalLifesteal = lifesteal + talentBonuses.lifestealPct / 100;
           if (totalLifesteal > 0) {
             const healed = Math.max(1, Math.floor(damage * totalLifesteal));
-            player.hp = Math.min(
-              ItemStats.getEffectiveMaxHp(player),
-              player.hp + healed,
-            );
+            player.hp = Math.min(effMaxHp, player.hp + healed);
           }
           player.session.sendLine(
             `{GYour ${label}strike hits ${mob.shortDesc} for ${damage} damage!{x`,
@@ -260,16 +259,12 @@ export class CombatManager {
           }
 
           if (RelicManager.hasRelicPerk(player, "mana_siphon")) {
-            const effMaxMana = ItemStats.getEffectiveMaxMana(player);
             player.mana = Math.min(effMaxMana, player.mana + 8);
           }
 
           if (RelicManager.hasRelicPerk(player, "vampiric_edge")) {
             const drain = Math.max(1, Math.floor(damage * 0.12));
-            player.hp = Math.min(
-              ItemStats.getEffectiveMaxHp(player),
-              player.hp + drain,
-            );
+            player.hp = Math.min(effMaxHp, player.hp + drain);
           }
 
           if (RelicManager.hasRelicPerk(player, "cleaving_arc")) {

@@ -49,29 +49,37 @@
 
         <div id="terminal"></div>
 
-        <div id="hotbar">
-          <button type="button" data-cmd="look">Look</button>
-          <button type="button" data-cmd="score">Score</button>
-          <button type="button" data-cmd="inventory">Inv</button>
-          <button type="button" data-cmd="equipment">Equip</button>
-          <button type="button" data-cmd="skills">Skills</button>
-          <button type="button" data-cmd="quests">Quests</button>
-          <button type="button" data-cmd="bestiary">Bestiary</button>
-          <button type="button" data-cmd="keyring">Keyring</button>
-          <button type="button" id="open-talents-btn" class="accent-purple">
-            Talents <span id="tp-badge"></span>
-          </button>
-          <button type="button" id="open-spellbook-btn">
-            Spellbook &amp; Macros
-          </button>
-          <button type="button" id="open-clan-btn">Clan Armory</button>
-          <button type="button" data-cmd="rest">Rest</button>
-          <button type="button" data-cmd="stand">Stand</button>
-          <button type="button" data-cmd="flee" class="accent-red">Flee</button>
-          <button type="button" data-cmd="recall" class="accent-blue">
-            Recall
-          </button>
+                <div id="hotbar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <div class="hotbar-group hotbar-mud" style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button type="button" data-cmd="look">Look</button>
+            <button type="button" data-cmd="score">Score</button>
+            <button type="button" data-cmd="inventory">Inv</button>
+            <button type="button" data-cmd="equipment">Equip</button>
+            <button type="button" data-cmd="skills">Skills</button>
+            <button type="button" data-cmd="quests">Quests</button>
+            <button type="button" data-cmd="bestiary">Bestiary</button>
+            <button type="button" data-cmd="keyring">Keyring</button>
+            <button type="button" data-cmd="rest">Rest</button>
+            <button type="button" data-cmd="stand">Stand</button>
+            <button type="button" data-cmd="flee" class="accent-red">Flee</button>
+            <button type="button" data-cmd="recall" class="accent-blue">
+              Recall
+            </button>
+          </div>
+          <div class="hotbar-group hotbar-client" style="display:flex; flex-wrap:wrap; gap:6px; margin-left:auto;">
+            <button type="button" id="open-talents-btn" class="accent-purple">
+              Talents <span id="tp-badge"></span>
+            </button>
+            <button type="button" id="open-spellbook-btn">
+              Spellbook &amp; Macros
+            </button>
+            <button type="button" id="open-clan-btn">Clan Armory</button>
+            <button type="button" id="open-triggers-btn" class="accent-blue">
+              Triggers
+            </button>
+          </div>
         </div>
+
 
         <div id="hud-bottom">
           <div class="vital">
