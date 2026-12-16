@@ -18,7 +18,12 @@
     "db:restore:exports": "tsx src/db/restoreExportedCharacters.ts",
     "db:reset:all": "npm run db:push && npm run db:seed -- --fresh && npm run db:expand && npm run db:expand:endgame && npm run db:expand:quests && npm run db:restore:exports",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit --pretty",
+    "lint": "biome check .",
+    "lint:fix": "biome format --write . && biome check --write --only=assist/source/organizeImports .",
+    "knip": "knip",
+    "check": "npm run typecheck && npm run lint && npm run knip && npm test"
   },
   "keywords": [],
   "author": "",
@@ -32,10 +37,12 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
+    "knip": "^6.56.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",

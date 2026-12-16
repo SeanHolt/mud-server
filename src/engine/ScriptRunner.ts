@@ -1,9 +1,9 @@
-import { getQuickJS, QuickJSWASMModule, QuickJSContext } from 'quickjs-emscripten';
 import { randomUUID } from 'node:crypto';
+import { getQuickJS, QuickJSContext, QuickJSWASMModule } from 'quickjs-emscripten';
 import { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
-import { Room } from '../world/Room.js';
-import { World, ScriptRecord } from '../world/World.js';
 import { ItemStats } from '../world/ItemStats.js';
+import { Room } from '../world/Room.js';
+import { ScriptRecord, World } from '../world/World.js';
 import { FeatureFlags } from './FeatureFlags.js';
 
 export type ScriptTriggerType = 'ON_ENTER' | 'ON_SAY' | 'ON_FIGHT_TICK' | 'ON_DEATH' | 'ON_USE';
@@ -34,7 +34,7 @@ export class ScriptRunner {
     triggerType: ScriptTriggerType,
     targetType: 'ROOM' | 'MOB' | 'ITEM',
     targetTemplateId: number,
-    execCtx: ScriptExecutionContext
+    execCtx: ScriptExecutionContext,
   ): Promise<void> {
     if (!FeatureFlags.isEnabled('SCRIPTS')) return;
     const matching = execCtx.world.activeScripts.filter(
@@ -42,7 +42,7 @@ export class ScriptRunner {
         s.isActive &&
         s.trigger === triggerType &&
         s.targetType === targetType &&
-        s.targetTemplateId === targetTemplateId
+        s.targetTemplateId === targetTemplateId,
     );
 
     for (const script of matching) {
@@ -144,7 +144,9 @@ export class ScriptRunner {
       if (!player) return;
       const gold = Math.floor(vm.getNumber(amtHandle));
       player.gold = Math.max(0, player.gold + gold);
-      player.session.sendLine(gold >= 0 ? `{YYou receive ${gold} gold.{x` : `{YYou lose ${Math.abs(gold)} gold.{x`);
+      player.session.sendLine(
+        gold >= 0 ? `{YYou receive ${gold} gold.{x` : `{YYou lose ${Math.abs(gold)} gold.{x`,
+      );
     });
     vm.setProp(ctxHandle, 'giveGold', giveGoldFn);
     giveGoldFn.dispose();

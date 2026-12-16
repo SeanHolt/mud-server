@@ -1,32 +1,30 @@
-import { CommandRegistry } from "./CommandRegistry.js";
 import {
   AscensionManager,
   PARAGON_XP_COST,
   ParagonBranch,
   SKILL_EVOLUTION_XP_COST,
   SKILL_EVOLUTIONS,
-} from "../combat/AscensionSinks.js";
-import { ABILITIES, CharacterClass } from "../combat/Skills.js";
-import { MAX_PLAYER_LEVEL } from "../combat/CombatManager.js";
-import { MAX_TOTAL_TALENT_POINTS, TalentManager } from "../combat/Talents.js";
-import { getRetainedSkills } from "./RemortCommands.js";
-import { getSkillProficiency } from "./TrainPracticeCommands.js";
-import { PlayerPersistence } from "../db/PlayerPersistence.js";
-import { parseRepeatCount } from "../world/PlayerUtils.js";
+} from '../combat/AscensionSinks.js';
+import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
+import { ABILITIES, CharacterClass } from '../combat/Skills.js';
+import { MAX_TOTAL_TALENT_POINTS, TalentManager } from '../combat/Talents.js';
+import { PlayerPersistence } from '../db/PlayerPersistence.js';
+import { parseRepeatCount } from '../world/PlayerUtils.js';
+import { CommandRegistry } from './CommandRegistry.js';
+import { getRetainedSkills } from './RemortCommands.js';
+import { getSkillProficiency } from './TrainPracticeCommands.js';
 
 export function registerAscensionCommands(registry: CommandRegistry): void {
   registry.register(
-    "paragon",
+    'paragon',
     async (player, args) => {
       const [branchRaw, countRaw] = args.trim().split(/\s+/);
-      const branch = (branchRaw || "").toLowerCase() as ParagonBranch;
+      const branch = (branchRaw || '').toLowerCase() as ParagonBranch;
 
       if (!branch) {
         const b = AscensionManager.getParagonBonuses(player);
         const totalRanks = AscensionManager.getTotalParagonRanks(player);
-        player.session.sendLine(
-          "\r\n{Y=== Infinite Paragon Ascension Ranks ==={x",
-        );
+        player.session.sendLine('\r\n{Y=== Infinite Paragon Ascension Ranks ==={x');
         player.session.sendLine(
           `  Total Paragon Ranks : {G${totalRanks}{x  |  Available Ascension XP: {C${player.ascensionExp}{x (Cost: ${PARAGON_XP_COST} XP/rank)`,
         );
@@ -39,32 +37,24 @@ export function registerAscensionCommands(registry: CommandRegistry): void {
         player.session.sendLine(
           `  {YFortune [{W${player.paragon.fortune}{Y]{x : +1 Hitroll, +2% Gold Find per rank (Total: +${b.hitroll} Hitroll, +${b.goldFindPct}% Gold Find)`,
         );
-        player.session.sendLine(
-          "\r\nUsage: `paragon <might|arcana|fortune> [count|max]`",
-        );
+        player.session.sendLine('\r\nUsage: `paragon <might|arcana|fortune> [count|max]`');
         return;
       }
 
       if (player.level < MAX_PLAYER_LEVEL) {
-        player.session.sendLine(
-          `{RParagon Ranks unlock at Level ${MAX_PLAYER_LEVEL}.{x`,
-        );
+        player.session.sendLine(`{RParagon Ranks unlock at Level ${MAX_PLAYER_LEVEL}.{x`);
         return;
       }
 
-      if (
-        TalentManager.getTotalEarnedPoints(player) < MAX_TOTAL_TALENT_POINTS
-      ) {
+      if (TalentManager.getTotalEarnedPoints(player) < MAX_TOTAL_TALENT_POINTS) {
         player.session.sendLine(
           `{YUnlock all ${MAX_TOTAL_TALENT_POINTS} Endgame Talent Points first (${TalentManager.getTotalEarnedPoints(player)}/${MAX_TOTAL_TALENT_POINTS}).{x`,
         );
         return;
       }
 
-      if (branch !== "might" && branch !== "arcana" && branch !== "fortune") {
-        player.session.sendLine(
-          "Valid Paragon branches: `might`, `arcana`, or `fortune`.",
-        );
+      if (branch !== 'might' && branch !== 'arcana' && branch !== 'fortune') {
+        player.session.sendLine('Valid Paragon branches: `might`, `arcana`, or `fortune`.');
         return;
       }
 
@@ -89,11 +79,11 @@ export function registerAscensionCommands(registry: CommandRegistry): void {
       );
     },
     [],
-    { category: "General" },
+    { category: 'General' },
   );
 
   registry.register(
-    "evolve",
+    'evolve',
     async (player, args) => {
       const query = args.trim().toLowerCase();
       const retained = new Set(getRetainedSkills(player));
@@ -102,20 +92,17 @@ export function registerAscensionCommands(registry: CommandRegistry): void {
         (a) =>
           !a.passive &&
           a.name in SKILL_EVOLUTIONS &&
-          ((a.classes.includes(player.characterClass as CharacterClass) &&
-            player.level >= a.minLevel) ||
+          ((a.classes.includes(player.characterClass as CharacterClass) && player.level >= a.minLevel) ||
             retained.has(a.name)),
       );
 
       if (!query) {
-        player.session.sendLine("\r\n{M=== Apex Skill & Spell Evolution ==={x");
+        player.session.sendLine('\r\n{M=== Apex Skill & Spell Evolution ==={x');
         player.session.sendLine(
           `  Available Ascension XP: {C${player.ascensionExp}{x  |  Evolution Cost: {Y${SKILL_EVOLUTION_XP_COST} XP{x (Requires 100% Proficiency)`,
         );
         if (eligibleAbilities.length === 0) {
-          player.session.sendLine(
-            "  No evolvable class or legacy abilities unlocked yet.",
-          );
+          player.session.sendLine('  No evolvable class or legacy abilities unlocked yet.');
           return;
         }
 
@@ -123,29 +110,21 @@ export function registerAscensionCommands(registry: CommandRegistry): void {
           const evo = SKILL_EVOLUTIONS[ab.name];
           const evolved = AscensionManager.isSkillEvolved(player, ab.name);
           const prof = getSkillProficiency(player, ab.name);
-          const badge = evolved
-            ? "{G[EVOLVED]{x"
-            : prof >= 100
-              ? "{Y[READY]  {x"
-              : `{D[${prof}%]   {x`;
+          const badge = evolved ? '{G[EVOLVED]{x' : prof >= 100 ? '{Y[READY]  {x' : `{D[${prof}%]   {x`;
           player.session.sendLine(
             `  ${badge} {W${ab.name.padEnd(16)}{x -> {M${evo.apexTitle}{x: ${evo.description}`,
           );
         }
-        player.session.sendLine("\r\nUsage: `evolve <skillOrSpellName>`");
+        player.session.sendLine('\r\nUsage: `evolve <skillOrSpellName>`');
         return;
       }
 
       if (player.level < MAX_PLAYER_LEVEL) {
-        player.session.sendLine(
-          `{RSkill Evolution unlocks at Level ${MAX_PLAYER_LEVEL}.{x`,
-        );
+        player.session.sendLine(`{RSkill Evolution unlocks at Level ${MAX_PLAYER_LEVEL}.{x`);
         return;
       }
 
-      const ability = eligibleAbilities.find((a) =>
-        a.name.toLowerCase().startsWith(query),
-      );
+      const ability = eligibleAbilities.find((a) => a.name.toLowerCase().startsWith(query));
       if (!ability) {
         player.session.sendLine(
           `No evolvable ability matching '${args.trim()}' found among your unlocked skills.`,
@@ -186,6 +165,6 @@ export function registerAscensionCommands(registry: CommandRegistry): void {
       player.session.sendLine(`{G${evo.description}{x`);
     },
     [],
-    { category: "General" },
+    { category: 'General' },
   );
 }

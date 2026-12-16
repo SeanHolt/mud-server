@@ -1,39 +1,33 @@
-import { BestiaryTracker } from "../commands/BestiaryCommands.js";
-import { CommandRegistry } from "../commands/CommandRegistry.js";
-import { getPlayerPref } from "../commands/ConfigCommands.js";
-import { GroupManager } from "../commands/GroupCommands.js";
-import { QuestTracker } from "../commands/QuestCommands.js";
-import { ScriptRunner } from "../engine/ScriptRunner.js";
-import { LiveItem, LiveMob, LivePlayer } from "../world/Entities.js";
-import { ItemStats } from "../world/ItemStats.js";
-import { getPlayerRace } from "../world/Races.js";
-import { Room } from "../world/Room.js";
-import { World } from "../world/World.js";
-import { AffectManager } from "./Affects.js";
-import { RiftManager } from "../world/RiftGenerator.js";
-import { getMentorXpMultiplier } from "../commands/MentorCommands.js";
-import { TalentManager } from "./Talents.js";
-import { DungeonManager } from "../world/DungeonManager.js";
-import {
-  getSkillProficiency,
-  tryImproveSkillPassive,
-} from "../commands/TrainPracticeCommands.js";
-import { ArenaManager } from "./ArenaManager.js";
-import { RelicManager } from "../world/RelicManager.js";
-import { BossMechanicsManager } from "./BossMechanics.js";
-import { LootGenerator } from "./LootGenerator.js";
-import { teleportPlayerToRoom } from "../world/PlayerUtils.js";
-import { BoonManager } from "../world/BoonManager.js";
-import { AdminLogManager } from "../world/AdminLogManager.js";
+import { BestiaryTracker } from '../commands/BestiaryCommands.js';
+import { CommandRegistry } from '../commands/CommandRegistry.js';
+import { getPlayerPref } from '../commands/ConfigCommands.js';
+import { GroupManager } from '../commands/GroupCommands.js';
+import { getMentorXpMultiplier } from '../commands/MentorCommands.js';
+import { QuestTracker } from '../commands/QuestCommands.js';
+import { getSkillProficiency, tryImproveSkillPassive } from '../commands/TrainPracticeCommands.js';
+import { ScriptRunner } from '../engine/ScriptRunner.js';
+import { AdminLogManager } from '../world/AdminLogManager.js';
+import { BoonManager } from '../world/BoonManager.js';
+import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
+import { DungeonManager } from '../world/DungeonManager.js';
+import { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
+import { MercenaryManager } from '../world/MercenaryManager.js';
+import { teleportPlayerToRoom } from '../world/PlayerUtils.js';
+import { getPlayerRace } from '../world/Races.js';
+import { RelicManager } from '../world/RelicManager.js';
+import { RiftManager } from '../world/RiftGenerator.js';
+import { Room } from '../world/Room.js';
+import { World } from '../world/World.js';
+import { AffectManager } from './Affects.js';
+import { ArenaManager } from './ArenaManager.js';
+import { BossMechanicsManager } from './BossMechanics.js';
+import { LootGenerator } from './LootGenerator.js';
+import { TalentManager } from './Talents.js';
 
-import { MAX_PLAYER_LEVEL } from "../world/Constants.js";
 export { MAX_PLAYER_LEVEL };
 
-export function getExpForNextLevel(
-  level: number,
-  cycleRemortIndex = 0,
-  prestigeTier = 0,
-): number {
+export function getExpForNextLevel(level: number, cycleRemortIndex = 0, prestigeTier = 0): number {
   if (level >= MAX_PLAYER_LEVEL) return 0;
   const baseExp = level * level * 75 + level * 25;
   const remortMult = Math.pow(1.35, Math.max(0, cycleRemortIndex));
@@ -43,9 +37,9 @@ export function getExpForNextLevel(
 
 export class CombatManager {
   public static isImmortal(player: LivePlayer): boolean {
-    if (player.role !== "ADMIN" && player.role !== "BUILDER") return false;
+    if (player.role !== 'ADMIN' && player.role !== 'BUILDER') return false;
     // Staff are immortal by default unless they explicitly turned godmode off
-    return player.flags["godmode"] !== false;
+    return player.flags['godmode'] !== false;
   }
   public static rollDice(diceExpr: string): number {
     const match = /^(\d+)d(\d+)([+-]\d+)?$/.exec(diceExpr.trim());
@@ -62,16 +56,13 @@ export class CombatManager {
     return Math.max(1, total);
   }
 
-  public static async processCombatRound(
-    world: World,
-    sendPrompt: (p: LivePlayer) => void,
-  ): Promise<void> {
+  public static async processCombatRound(world: World, sendPrompt: (p: LivePlayer) => void): Promise<void> {
     const affectedPlayers = new Set<LivePlayer>();
 
     const startRoundOutput = (player: LivePlayer) => {
       if (!affectedPlayers.has(player)) {
         affectedPlayers.add(player);
-        player.session.send("\r\n");
+        player.session.send('\r\n');
       }
     };
     AffectManager.processCombatRoundAffects(world, (killer, mob, room, w) => {
@@ -84,17 +75,14 @@ export class CombatManager {
       const mob = room?.mobs.get(player.targetId);
       if (!room || !mob || mob.hp <= 0) continue;
 
-      const partyMembers = GroupManager.getPartyMembers(
-        player.characterId,
-        world,
-      );
+      const partyMembers = GroupManager.getPartyMembers(player.characterId, world);
       for (const ally of partyMembers) {
         if (
-          !getPlayerPref(ally, "autoassist") ||
+          !getPlayerPref(ally, 'autoassist') ||
           ally.characterId === player.characterId ||
           ally.roomId !== room.id ||
           ally.targetId ||
-          ally.flags["position"] === "RESTING" ||
+          ally.flags['position'] === 'RESTING' ||
           ally.session.isQuietMode
         )
           continue;
@@ -102,21 +90,16 @@ export class CombatManager {
         ally.session.sendLine(
           `\r\n{Y[Auto-Assist] You leap in to assist ${player.name} against ${mob.shortDesc}!{x`,
         );
-        room.broadcast(
-          `${ally.name} assists ${player.name} against ${mob.shortDesc}!`,
-          ally.characterId,
-        );
+        room.broadcast(`${ally.name} assists ${player.name} against ${mob.shortDesc}!`, ally.characterId);
       }
     }
 
     // 1. Players execute 1-5 attacks against their engaged mob target
     for (const player of world.players.values()) {
       if (!player.targetId) continue;
-      if (AffectManager.hasPlayerAffect(player, "STUN")) {
+      if (AffectManager.hasPlayerAffect(player, 'STUN')) {
         startRoundOutput(player);
-        player.session.sendLine(
-          "{YYou are stunned and cannot act this round!{x",
-        );
+        player.session.sendLine('{YYou are stunned and cannot act this round!{x');
         continue;
       }
 
@@ -131,26 +114,19 @@ export class CombatManager {
       const talentBonuses = TalentManager.getBonuses(player);
       const effMaxHp = ItemStats.getEffectiveMaxHp(player);
       const effMaxMana = ItemStats.getEffectiveMaxMana(player);
-      const weapon = player.equipment["WIELD"];
-      const isMonk = player.characterClass === "MONK";
+      const weapon = player.equipment['WIELD'];
+      const isMonk = player.characterClass === 'MONK';
       const validMonkStance = !isMonk || this.isValidMonkWeapon(weapon);
       const weaponDice =
         isMonk && !weapon
           ? this.getMonkUnarmedDice(player.level)
-          : ((weapon?.properties?.damageDice as string) ?? "1d4+0");
-      const strBonus = Math.floor(
-        (ItemStats.getEffectiveStat(player, "str") - 10) / 2,
-      );
-      const dexBonus = Math.floor(
-        (ItemStats.getEffectiveStat(player, "dex") - 10) / 2,
-      );
-      const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(
-        player,
-        mob.templateId,
-      );
-      const physElemMult = mob.aiFlags.includes("WEAK_PHYSICAL")
+          : ((weapon?.properties?.damageDice as string) ?? '1d4+0');
+      const strBonus = Math.floor((ItemStats.getEffectiveStat(player, 'str') - 10) / 2);
+      const dexBonus = Math.floor((ItemStats.getEffectiveStat(player, 'dex') - 10) / 2);
+      const masteryMult = BestiaryTracker.getMasteryBonusMultiplier(player, mob.templateId);
+      const physElemMult = mob.aiFlags.includes('WEAK_PHYSICAL')
         ? 1.35
-        : mob.aiFlags.includes("RES_PHYSICAL")
+        : mob.aiFlags.includes('RES_PHYSICAL')
           ? 0.65
           : 1.0;
 
@@ -160,64 +136,46 @@ export class CombatManager {
       const totalAttacks = this.getAttackCount(player);
       if (isMonk && !validMonkStance) {
         player.session.sendLine(
-          "{Y[Monk Stance] Wielding a non-staff weapon disrupts your chi flow (1 attack, -50% damage)!{x",
+          '{Y[Monk Stance] Wielding a non-staff weapon disrupts your chi flow (1 attack, -50% damage)!{x',
         );
       }
       const attackLabels = [
-        "",
-        "second ",
-        "third ",
-        "fourth ",
-        "fifth ",
-        "sixth ",
-        "seventh ",
-        "eighth ",
-        "ninth ",
-        "tenth ",
+        '',
+        'second ',
+        'third ',
+        'fourth ',
+        'fifth ',
+        'sixth ',
+        'seventh ',
+        'eighth ',
+        'ninth ',
+        'tenth ',
       ];
 
       for (let swing = 0; swing < totalAttacks; swing++) {
         if (mob.hp <= 0) break;
 
-        const label = attackLabels[swing] ?? "";
-        const hitRoll =
-          Math.floor(Math.random() * 20) +
-          1 +
-          bonuses.hitroll +
-          dexBonus -
-          swing;
+        const label = attackLabels[swing] ?? '';
+        const hitRoll = Math.floor(Math.random() * 20) + 1 + bonuses.hitroll + dexBonus - swing;
 
         if (hitRoll < 5) {
-          player.session.sendLine(
-            `Your ${label}attack misses ${mob.shortDesc}!`,
-          );
+          player.session.sendLine(`Your ${label}attack misses ${mob.shortDesc}!`);
         } else {
-          const baseDmg =
-            this.rollDice(weaponDice) + strBonus + bonuses.damroll;
+          const baseDmg = this.rollDice(weaponDice) + strBonus + bonuses.damroll;
           const boons = RiftManager.getPlayerBoons(player.characterId);
           let boonMult = 1.0;
           for (const b of boons) {
             if (b.damageMult) boonMult *= b.damageMult;
             if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
           }
-          const isCrit =
-            talentBonuses.critChancePct > 0 &&
-            Math.random() * 100 < talentBonuses.critChancePct;
+          const isCrit = talentBonuses.critChancePct > 0 && Math.random() * 100 < talentBonuses.critChancePct;
           const critMult = isCrit ? 2.0 : 1.0;
-          const divineDmgMult = BoonManager.hasBoon(player, "DOUBLE_DAMAGE")
-            ? 2
-            : 1;
+          const divineDmgMult = BoonManager.hasBoon(player, 'DOUBLE_DAMAGE') ? 2 : 1;
           const monkStanceMult = isMonk && !validMonkStance ? 0.5 : 1.0;
           const damage = Math.max(
             1,
             Math.floor(
-              baseDmg *
-                masteryMult *
-                physElemMult *
-                boonMult *
-                critMult *
-                divineDmgMult *
-                monkStanceMult,
+              baseDmg * masteryMult * physElemMult * boonMult * critMult * divineDmgMult * monkStanceMult,
             ),
           );
 
@@ -227,55 +185,43 @@ export class CombatManager {
             player.session.sendLine(`{Y*** CRITICAL STRIKE! ***{x`);
           }
 
-          const lifesteal = boons.reduce(
-            (sum, b) => sum + (b.lifestealPct ?? 0),
-            0,
-          );
+          const lifesteal = boons.reduce((sum, b) => sum + (b.lifestealPct ?? 0), 0);
           const totalLifesteal = lifesteal + talentBonuses.lifestealPct / 100;
           if (totalLifesteal > 0) {
             const healed = Math.max(1, Math.floor(damage * totalLifesteal));
             player.hp = Math.min(effMaxHp, player.hp + healed);
           }
-          player.session.sendLine(
-            `{GYour ${label}strike hits ${mob.shortDesc} for ${damage} damage!{x`,
-          );
+          player.session.sendLine(`{GYour ${label}strike hits ${mob.shortDesc} for ${damage} damage!{x`);
           for (const observer of room.players.values()) {
             if (observer.characterId !== player.characterId) {
               startRoundOutput(observer);
-              observer.session.sendLine(
-                `${player.name}'s ${label}strike hits ${mob.shortDesc}!`,
-              );
+              observer.session.sendLine(`${player.name}'s ${label}strike hits ${mob.shortDesc}!`);
             }
           }
           if (
-            RelicManager.hasRelicPerk(player, "boss_bane") &&
-            (mob.level >= 13 || mob.keywords.toLowerCase().includes("boss"))
+            RelicManager.hasRelicPerk(player, 'boss_bane') &&
+            (mob.level >= 13 || mob.keywords.toLowerCase().includes('boss'))
           ) {
             const extra = Math.max(1, Math.floor(damage * 0.25));
             mob.hp -= extra;
-            player.session.sendLine(
-              `{M[Titanslayer Brand] +${extra} bonus boss damage!{x`,
-            );
+            player.session.sendLine(`{M[Titanslayer Brand] +${extra} bonus boss damage!{x`);
           }
 
-          if (RelicManager.hasRelicPerk(player, "mana_siphon")) {
+          if (RelicManager.hasRelicPerk(player, 'mana_siphon')) {
             player.mana = Math.min(effMaxMana, player.mana + 8);
           }
 
-          if (RelicManager.hasRelicPerk(player, "vampiric_edge")) {
+          if (RelicManager.hasRelicPerk(player, 'vampiric_edge')) {
             const drain = Math.max(1, Math.floor(damage * 0.12));
             player.hp = Math.min(effMaxHp, player.hp + drain);
           }
 
-          if (RelicManager.hasRelicPerk(player, "cleaving_arc")) {
+          if (RelicManager.hasRelicPerk(player, 'cleaving_arc')) {
             const arcDmg = Math.max(1, Math.floor(damage * 0.35));
             for (const other of Array.from(room.mobs.values())) {
-              if (other.instanceId === mob.instanceId || other.hp <= 0)
-                continue;
+              if (other.instanceId === mob.instanceId || other.hp <= 0) continue;
               other.hp -= arcDmg;
-              player.session.sendLine(
-                `{C[Cleaving Arc] ${other.shortDesc} takes ${arcDmg} splash damage!{x`,
-              );
+              player.session.sendLine(`{C[Cleaving Arc] ${other.shortDesc} takes ${arcDmg} splash damage!{x`);
               if (other.hp <= 0) {
                 this.handleMobDeath(player, other, room, world);
               }
@@ -285,6 +231,18 @@ export class CombatManager {
 
         if (mob.hp > 0) {
           ItemStats.tryTriggerWeaponProc(player, weapon, mob, room);
+        }
+      }
+
+      if (mob.hp > 0) {
+        const activeMerc = MercenaryManager.getActiveMercenary(player);
+        if (activeMerc) {
+          MercenaryManager.executeMercenaryCombatTurn(player, activeMerc, mob, room, (dice) =>
+            this.rollDice(dice),
+          );
+          if (mob.hp <= 0) {
+            this.handleMobDeath(player, mob, room, world);
+          }
         }
       }
 
@@ -298,6 +256,42 @@ export class CombatManager {
       for (const mob of room.mobs.values()) {
         if (!mob.targetId) continue;
 
+        if (mob.targetId.startsWith('merc:')) {
+          const ownerId = Number(mob.targetId.slice(5));
+          const ownerPlayer = room.players.get(ownerId);
+          const activeMerc = ownerPlayer ? MercenaryManager.getActiveMercenary(ownerPlayer) : undefined;
+
+          if (!ownerPlayer || !activeMerc) {
+            mob.targetId = ownerPlayer ? String(ownerPlayer.characterId) : undefined;
+            continue;
+          }
+
+          if (AffectManager.hasMobAffect(mob, 'STUN')) {
+            room.broadcast(`{Y${mob.shortDesc} is stunned and recovers its balance!{x`);
+            continue;
+          }
+
+          let rawDmg = this.rollDice(mob.damageDice);
+          if (BossMechanicsManager.isEnraged(mob)) {
+            rawDmg = Math.floor(rawDmg * 1.35);
+          }
+          const mercGear = MercenaryManager.getMercGearBonuses(activeMerc);
+          const mercMitigation = Math.floor(mercGear.ac / 3);
+          const mercDamage = Math.max(1, rawDmg - mercMitigation);
+
+          activeMerc.hp -= mercDamage;
+          startRoundOutput(ownerPlayer);
+          ownerPlayer.session.sendLine(
+            `{R${mob.shortDesc} strikes ${activeMerc.name} for ${mercDamage} damage! (${Math.max(0, activeMerc.hp)}/${MercenaryManager.getEffectiveMaxHp(activeMerc)} HP){x`,
+          );
+
+          if (activeMerc.hp <= 0) {
+            MercenaryManager.handleMercenaryDefeat(ownerPlayer, activeMerc, room);
+            mob.targetId = String(ownerPlayer.characterId);
+          }
+          continue;
+        }
+
         const targetPlayer = room.players.get(Number(mob.targetId));
         if (!targetPlayer) {
           mob.targetId = undefined;
@@ -307,15 +301,13 @@ export class CombatManager {
         if (!targetPlayer.targetId) {
           targetPlayer.targetId = mob.instanceId;
         }
-        if (AffectManager.hasMobAffect(mob, "STUN")) {
-          room.broadcast(
-            `{Y${mob.shortDesc} is stunned and recovers its balance!{x`,
-          );
+        if (AffectManager.hasMobAffect(mob, 'STUN')) {
+          room.broadcast(`{Y${mob.shortDesc} is stunned and recovers its balance!{x`);
           continue;
         }
 
-        if (targetPlayer.flags["position"] === "RESTING") {
-          delete targetPlayer.flags["position"];
+        if (targetPlayer.flags['position'] === 'RESTING') {
+          delete targetPlayer.flags['position'];
         }
 
         startRoundOutput(targetPlayer);
@@ -328,53 +320,40 @@ export class CombatManager {
         if (BossMechanicsManager.isEnraged(mob)) {
           rawDamage = Math.floor(rawDamage * 1.35);
         }
-        const mitigation = Math.floor(
-          this.getPlayerArmorClass(targetPlayer) / 3,
-        );
+        const mitigation = Math.floor(this.getPlayerArmorClass(targetPlayer) / 3);
         let damage = Math.max(1, rawDamage - mitigation);
 
-        if (getPlayerRace(targetPlayer).key === "DWARF") {
+        if (getPlayerRace(targetPlayer).key === 'DWARF') {
           damage = Math.max(1, Math.floor(damage * 0.85));
         }
-        if (ItemStats.hasAffect(targetPlayer, "SANCTUARY")) {
+        if (ItemStats.hasAffect(targetPlayer, 'SANCTUARY')) {
           damage = Math.max(1, Math.floor(damage * 0.65));
         }
         const targetTalents = TalentManager.getBonuses(targetPlayer);
         if (targetTalents.damageMitigationPct > 0) {
-          const mitMult = Math.max(
-            0.25,
-            1 - targetTalents.damageMitigationPct / 100,
-          );
+          const mitMult = Math.max(0.25, 1 - targetTalents.damageMitigationPct / 100);
           damage = Math.max(1, Math.floor(damage * mitMult));
         }
         const roomFighters = Array.from(room.players.values()).filter(
           (p) => p.targetId === mob.instanceId && p.hp > 0,
         );
-        BossMechanicsManager.processBossRound(
-          mob,
-          roomFighters,
-          room,
-          world,
-          (victim, killerMob, r) =>
-            this.handlePlayerDeath(victim, killerMob, r, world),
+        BossMechanicsManager.processBossRound(mob, roomFighters, room, world, (victim, killerMob, r) =>
+          this.handlePlayerDeath(victim, killerMob, r, world),
         );
 
         targetPlayer.hp -= damage;
-        targetPlayer.session.sendLine(
-          `{R${mob.shortDesc} hits you for ${damage} damage!{x`,
-        );
+        targetPlayer.session.sendLine(`{R${mob.shortDesc} hits you for ${damage} damage!{x`);
 
         for (const observer of room.players.values()) {
           if (observer.characterId !== targetPlayer.characterId) {
             startRoundOutput(observer);
-            observer.session.sendLine(
-              `${mob.shortDesc} hits ${targetPlayer.name}!`,
-            );
+            observer.session.sendLine(`${mob.shortDesc} hits ${targetPlayer.name}!`);
           }
         }
-        const thornsDmg = RiftManager.getPlayerBoons(
-          targetPlayer.characterId,
-        ).reduce((sum, b) => sum + (b.thornsDamage ?? 0), 0);
+        const thornsDmg = RiftManager.getPlayerBoons(targetPlayer.characterId).reduce(
+          (sum, b) => sum + (b.thornsDamage ?? 0),
+          0,
+        );
         if (thornsDmg > 0 && mob.hp > 0) {
           mob.hp -= thornsDmg;
           targetPlayer.session.sendLine(
@@ -385,17 +364,15 @@ export class CombatManager {
             continue;
           }
         }
-        void ScriptRunner.trigger("ON_FIGHT_TICK", "MOB", mob.templateId, {
+        void ScriptRunner.trigger('ON_FIGHT_TICK', 'MOB', mob.templateId, {
           world,
           room,
           player: targetPlayer,
           mob,
         });
-        const wimpyHp = Number(targetPlayer.flags["wimpy"] ?? 0);
+        const wimpyHp = Number(targetPlayer.flags['wimpy'] ?? 0);
         if (targetPlayer.hp > 0 && wimpyHp > 0 && targetPlayer.hp <= wimpyHp) {
-          targetPlayer.session.sendLine(
-            "{Y[Wimpy] Your health is critical — you attempt to flee!{x",
-          );
+          targetPlayer.session.sendLine('{Y[Wimpy] Your health is critical — you attempt to flee!{x');
           if (CommandRegistry.attemptFlee(targetPlayer, world)) {
             const newRoom = world.rooms.get(targetPlayer.roomId);
             if (newRoom) {
@@ -408,7 +385,7 @@ export class CombatManager {
           if (this.isImmortal(targetPlayer)) {
             targetPlayer.hp = ItemStats.getEffectiveMaxHp(targetPlayer);
             targetPlayer.session.sendLine(
-              "{W[Immortal] Your divine essence prevents death and restores your health!{x",
+              '{W[Immortal] Your divine essence prevents death and restores your health!{x',
             );
           } else {
             this.handlePlayerDeath(targetPlayer, mob, room, world);
@@ -430,18 +407,11 @@ export class CombatManager {
 
   public static getPlayerArmorClass(player: LivePlayer): number {
     const bonuses = ItemStats.getBonuses(player);
-    const dexMod = Math.floor(
-      (ItemStats.getEffectiveStat(player, "dex") - 10) / 2,
-    );
+    const dexMod = Math.floor((ItemStats.getEffectiveStat(player, 'dex') - 10) / 2);
     return bonuses.ac + dexMod;
   }
-  public static handleMobDeath(
-    killer: LivePlayer,
-    mob: LiveMob,
-    room: Room,
-    world: World,
-  ): void {
-    void ScriptRunner.trigger("ON_DEATH", "MOB", mob.templateId, {
+  public static handleMobDeath(killer: LivePlayer, mob: LiveMob, room: Room, world: World): void {
+    void ScriptRunner.trigger('ON_DEATH', 'MOB', mob.templateId, {
       world,
       room,
       player: killer,
@@ -456,23 +426,34 @@ export class CombatManager {
     killer.session.sendLine(`{Y${mob.shortDesc} is DEAD! R.I.P.{x`);
     room.broadcast(`${mob.shortDesc} is DEAD! R.I.P.`, killer.characterId);
 
-    const divineExpMult = BoonManager.hasBoon(killer, "DOUBLE_EXP") ? 2 : 1;
+    const divineExpMult = BoonManager.hasBoon(killer, 'DOUBLE_EXP') ? 2 : 1;
     const adjustedExp =
       Math.round(mob.expReward * getPlayerRace(killer).xpMultiplier) *
       getMentorXpMultiplier(killer, world) *
       divineExpMult;
 
-    if (!GroupManager.distributeMobExp(killer, adjustedExp, room.id, world)) {
+    const activeMerc = MercenaryManager.getActiveMercenary(killer);
+    const mercExpShare = activeMerc ? Math.floor(adjustedExp * 0.3) : 0;
+    const playerExpShare = activeMerc ? adjustedExp - mercExpShare : adjustedExp;
+
+    if (!GroupManager.distributeMobExp(killer, playerExpShare, room.id, world)) {
       if (killer.level >= MAX_PLAYER_LEVEL) {
-        TalentManager.awardMaxLevelExp(killer, adjustedExp);
+        TalentManager.awardMaxLevelExp(killer, playerExpShare);
         killer.session.sendLine(
-          `{M[Ascension XP] +${adjustedExp} XP (Total: ${killer.ascensionExp} XP — use 'paragon' or 'evolve'){x`,
+          `{M[Ascension XP] +${playerExpShare} XP (Total: ${killer.ascensionExp} XP — use 'paragon' or 'evolve'){x`,
         );
       } else {
-        killer.exp += adjustedExp;
-        killer.session.sendLine(`{YYou gain ${adjustedExp} experience!{x`);
+        killer.exp += playerExpShare;
+        killer.session.sendLine(`{YYou gain ${playerExpShare} experience!{x`);
       }
-      RelicManager.awardRelicExp(killer, adjustedExp);
+      RelicManager.awardRelicExp(killer, playerExpShare);
+    }
+
+    if (activeMerc && mercExpShare > 0) {
+      killer.session.sendLine(
+        `{C[${activeMerc.name}] gains ${mercExpShare} experience (30% mercenary share).{x`,
+      );
+      MercenaryManager.awardMercenaryExp(killer, activeMerc, mercExpShare);
     }
 
     BestiaryTracker.recordKill(killer, mob);
@@ -481,34 +462,26 @@ export class CombatManager {
 
     const isBossMob =
       mob.level >= 13 ||
-      mob.keywords.toLowerCase().includes("boss") ||
-      mob.keywords.toLowerCase().includes("guardian");
+      mob.keywords.toLowerCase().includes('boss') ||
+      mob.keywords.toLowerCase().includes('guardian');
 
     LootGenerator.rollKillMaterials(killer, mob, isBossMob);
-    const corpseContents = LootGenerator.rollMobCorpseLoot(
-      mob,
-      world,
-      isBossMob,
-    );
+    const corpseContents = LootGenerator.rollMobCorpseLoot(mob, world, isBossMob);
 
     LootGenerator.createAndProcessCorpse(killer, mob, room, corpseContents);
     QuestTracker.onMobKilled(killer, mob.templateId, world);
 
     // Check immediate level-up for solo or party recipients under Level 50
-    const partyInRoom = GroupManager.getPartyMembers(
-      killer.characterId,
-      world,
-    ).filter((m) => m.roomId === room.id);
+    const partyInRoom = GroupManager.getPartyMembers(killer.characterId, world).filter(
+      (m) => m.roomId === room.id,
+    );
     const recipients = partyInRoom.length > 0 ? partyInRoom : [killer];
 
     for (const member of recipients) {
-      const cycleIdx = Array.isArray(member.flags["remortHistory"])
-        ? member.flags["remortHistory"].length
+      const cycleIdx = Array.isArray(member.flags['remortHistory'])
+        ? member.flags['remortHistory'].length
         : 0;
-      const tier =
-        typeof member.flags["prestigeTier"] === "number"
-          ? member.flags["prestigeTier"]
-          : 0;
+      const tier = typeof member.flags['prestigeTier'] === 'number' ? member.flags['prestigeTier'] : 0;
       const nextLevelExp = getExpForNextLevel(member.level, cycleIdx, tier);
       if (member.level < MAX_PLAYER_LEVEL && member.exp >= nextLevelExp) {
         member.level += 1;
@@ -523,22 +496,17 @@ export class CombatManager {
         );
         AdminLogManager.log(
           world,
-          "PROGRESSION",
+          'PROGRESSION',
           `${member.name} (${member.characterClass}) reached Level ${member.level}!`,
         );
       }
     }
   }
 
-  public static handlePlayerDeath(
-    player: LivePlayer,
-    killerMob: LiveMob,
-    room: Room,
-    world: World,
-  ): void {
+  public static handlePlayerDeath(player: LivePlayer, killerMob: LiveMob, room: Room, world: World): void {
     if (this.isImmortal(player)) {
       player.hp = ItemStats.getEffectiveMaxHp(player);
-      player.session.sendLine("{W[Immortal] Death cannot claim you.{x");
+      player.session.sendLine('{W[Immortal] Death cannot claim you.{x');
       return;
     }
 
@@ -547,23 +515,12 @@ export class CombatManager {
       killerMob.targetId = undefined;
     }
 
-    room.broadcast(
-      `{R${player.name} has been slain by ${killerMob.shortDesc}!{x`,
-      player.characterId,
-    );
-    player.session.sendLine(
-      `\r\n{R*** YOU HAVE BEEN SLAIN BY ${killerMob.shortDesc.toUpperCase()}! ***{x`,
-    );
+    room.broadcast(`{R${player.name} has been slain by ${killerMob.shortDesc}!{x`, player.characterId);
+    player.session.sendLine(`\r\n{R*** YOU HAVE BEEN SLAIN BY ${killerMob.shortDesc.toUpperCase()}! ***{x`);
 
     // Restore minimal vitals so the player isn't stuck at 0 HP
-    player.hp = Math.max(
-      1,
-      Math.floor(ItemStats.getEffectiveMaxHp(player) * 0.25),
-    );
-    player.mana = Math.max(
-      1,
-      Math.floor(ItemStats.getEffectiveMaxMana(player) * 0.25),
-    );
+    player.hp = Math.max(1, Math.floor(ItemStats.getEffectiveMaxHp(player) * 0.25));
+    player.mana = Math.max(1, Math.floor(ItemStats.getEffectiveMaxMana(player) * 0.25));
     player.moves = Math.max(10, Math.floor(player.maxMoves * 0.5));
 
     // If slain inside an Endless Rift, end the run and record deepest cleared floor
@@ -576,9 +533,7 @@ export class CombatManager {
       );
       return;
     }
-    const activeDungeon = DungeonManager.getInstanceForPlayer(
-      player.characterId,
-    );
+    const activeDungeon = DungeonManager.getInstanceForPlayer(player.characterId);
     if (activeDungeon) {
       void DungeonManager.removePlayerFromInstance(
         player,
@@ -600,9 +555,7 @@ export class CombatManager {
       );
     }
 
-    player.session.sendLine(
-      "{YYou awaken bruised and exhausted back at Town Square.{x",
-    );
+    player.session.sendLine('{YYou awaken bruised and exhausted back at Town Square.{x');
   }
   public static isValidMonkWeapon(weapon: LiveItem | undefined): boolean {
     if (!weapon) return true; // Unarmed fists
@@ -612,7 +565,7 @@ export class CombatManager {
 
   public static getMonkUnarmedDice(level: number): string {
     const clampedLvl = Math.max(1, Math.min(MAX_PLAYER_LEVEL, level));
-    if (clampedLvl < 10) return "1d6+2";
+    if (clampedLvl < 10) return '1d6+2';
     const diceCount = 2 + Math.floor(clampedLvl / 11);
     const diceSides = Math.min(12, 6 + Math.floor(clampedLvl / 14));
     const flatBonus = 2 + Math.floor(clampedLvl * 0.67);
@@ -620,23 +573,23 @@ export class CombatManager {
   }
 
   public static getAttackCount(player: LivePlayer): number {
-    if (player.characterClass === "MONK") {
-      const weapon = player.equipment["WIELD"];
+    if (player.characterClass === 'MONK') {
+      const weapon = player.equipment['WIELD'];
       if (!this.isValidMonkWeapon(weapon)) {
         return 1; // Non-fist / non-staff weapons severely disrupt Monk martial arts
       }
-      const isHasted = ItemStats.hasAffect(player, "HASTE");
+      const isHasted = ItemStats.hasAffect(player, 'HASTE');
       const baseMonkAttacks = 1 + Math.floor(player.level / 10); // 1 at Lvl 1 -> 10 at Lvl 90-100
       return Math.min(10, baseMonkAttacks + (isHasted ? 1 : 0));
     }
 
-    const isWarrior = player.characterClass === "WARRIOR";
+    const isWarrior = player.characterClass === 'WARRIOR';
 
-    const effDex = ItemStats.getEffectiveStat(player, "dex");
-    const effStr = ItemStats.getEffectiveStat(player, "str");
-    const effInt = ItemStats.getEffectiveStat(player, "int");
-    const effWis = ItemStats.getEffectiveStat(player, "wis");
-    const isHasted = ItemStats.hasAffect(player, "HASTE");
+    const effDex = ItemStats.getEffectiveStat(player, 'dex');
+    const effStr = ItemStats.getEffectiveStat(player, 'str');
+    const effInt = ItemStats.getEffectiveStat(player, 'int');
+    const effWis = ItemStats.getEffectiveStat(player, 'wis');
+    const isHasted = ItemStats.hasAffect(player, 'HASTE');
 
     if (isWarrior) {
       // Warriors scale naturally from 1 up to 5 attacks via level, DEX, STR, and Haste
@@ -663,46 +616,36 @@ export class CombatManager {
   }
 
   public static tryDodgeOrParry(player: LivePlayer, mob: LiveMob): boolean {
-    const effDex = ItemStats.getEffectiveStat(player, "dex");
-    const effStr = ItemStats.getEffectiveStat(player, "str");
-    const hasWeapon = Boolean(player.equipment["WIELD"]);
-    const hasShield = Boolean(player.equipment["SHIELD"]);
+    const effDex = ItemStats.getEffectiveStat(player, 'dex');
+    const effStr = ItemStats.getEffectiveStat(player, 'str');
+    const hasWeapon = Boolean(player.equipment['WIELD']);
+    const hasShield = Boolean(player.equipment['SHIELD']);
 
     // 1. Passive Dodge check (scaled by 'dodge' skill proficiency)
-    const dodgeProfMult =
-      0.5 + (getSkillProficiency(player, "dodge") / 100) * 0.5;
-    const classDodgeBonus = player.characterClass === "ROGUE" ? 10 : 0;
+    const dodgeProfMult = 0.5 + (getSkillProficiency(player, 'dodge') / 100) * 0.5;
+    const classDodgeBonus = player.characterClass === 'ROGUE' ? 10 : 0;
     const raceDodge = getPlayerRace(player).dodgeBonus;
-    const rawDodge =
-      classDodgeBonus + raceDodge + (effDex - 10) * 1.5 + player.level * 0.25;
+    const rawDodge = classDodgeBonus + raceDodge + (effDex - 10) * 1.5 + player.level * 0.25;
     const dodgeChance = Math.min(40, Math.max(3, rawDodge * dodgeProfMult));
 
     if (Math.random() * 100 < dodgeChance) {
-      player.session.sendLine(
-        `{CYou deftly dodge ${mob.shortDesc}'s attack!{x`,
-      );
-      tryImproveSkillPassive(player, "dodge");
+      player.session.sendLine(`{CYou deftly dodge ${mob.shortDesc}'s attack!{x`);
+      tryImproveSkillPassive(player, 'dodge');
       return true;
     }
 
     // 2. Passive Parry check (requires a wielded weapon or shield; scaled by 'parry' proficiency)
     if (hasWeapon || hasShield) {
-      const parryProfMult =
-        0.5 + (getSkillProficiency(player, "parry") / 100) * 0.5;
-      const classParryBonus =
-        player.characterClass === "WARRIOR" ? 10 : hasShield ? 5 : 0;
-      const rawParry =
-        classParryBonus +
-        (effStr - 10) * 1.2 +
-        (effDex - 10) * 0.5 +
-        player.level * 0.25;
+      const parryProfMult = 0.5 + (getSkillProficiency(player, 'parry') / 100) * 0.5;
+      const classParryBonus = player.characterClass === 'WARRIOR' ? 10 : hasShield ? 5 : 0;
+      const rawParry = classParryBonus + (effStr - 10) * 1.2 + (effDex - 10) * 0.5 + player.level * 0.25;
       const parryChance = Math.min(35, Math.max(2, rawParry * parryProfMult));
 
       if (Math.random() * 100 < parryChance) {
         player.session.sendLine(
-          `{YYou parry ${mob.shortDesc}'s blow with your ${hasShield ? "shield" : "weapon"}!{x`,
+          `{YYou parry ${mob.shortDesc}'s blow with your ${hasShield ? 'shield' : 'weapon'}!{x`,
         );
-        tryImproveSkillPassive(player, "parry");
+        tryImproveSkillPassive(player, 'parry');
         return true;
       }
     }

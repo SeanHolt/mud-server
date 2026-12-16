@@ -1,11 +1,11 @@
-import { AbilityDef } from './Skills.js';
-import { CombatManager } from './CombatManager.js';
-import { LiveMob, LivePlayer } from '../world/Entities.js';
-import { ItemStats } from '../world/ItemStats.js';
-import { BoonManager } from '../world/BoonManager.js';
 import { ElementType } from '../commands/BestiaryCommands.js';
 import { CommandRegistry } from '../commands/CommandRegistry.js';
+import { BoonManager } from '../world/BoonManager.js';
+import { LiveMob, LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
 import { World } from '../world/World.js';
+import { CombatManager } from './CombatManager.js';
+import { AbilityDef } from './Skills.js';
 
 /**
  * Shared ability damage calculator factoring in primary stat, level scaling,

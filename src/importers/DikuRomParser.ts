@@ -1,4 +1,4 @@
-import { AreaParser, ParsedArea, ParsedItem, ParsedMob, ParsedRoom } from './AreaImporterTypes.js';
+import { AreaParser, ParsedArea, ParsedItem, ParsedRoom } from './AreaImporterTypes.js';
 
 const DIR_INDEX: Record<number, string> = {
   0: 'north',
@@ -179,7 +179,10 @@ export class DikuRomParser implements AreaParser {
       const statLine = scanner.readLine().split(/\s+/);
       const level = Math.max(1, Number.parseInt(statLine[0], 10) || 1);
       const hitDice = statLine[2] && statLine[2].includes('d') ? statLine[2] : `${level}d8+${level * 10}`;
-      const damageDice = statLine[4] && statLine[4].includes('d') ? statLine[4] : `1d${Math.max(4, level + 3)}+${Math.floor(level / 2)}`;
+      const damageDice =
+        statLine[4] && statLine[4].includes('d')
+          ? statLine[4]
+          : `1d${Math.max(4, level + 3)}+${Math.floor(level / 2)}`;
 
       scanner.readLine(); // armor class line
       scanner.readLine(); // off/imm/res/vuln line

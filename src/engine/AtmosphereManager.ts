@@ -1,7 +1,7 @@
 import { LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
 import { Room } from '../world/Room.js';
 import { World } from '../world/World.js';
-import { ItemStats } from '../world/ItemStats.js';
 import { FeatureFlags } from './FeatureFlags.js';
 
 export type WeatherCondition = 'CLEAR' | 'OVERCAST' | 'RAIN' | 'STORM' | 'FOG';
@@ -67,9 +67,11 @@ export class AtmosphereManager {
     this.hour = (this.hour + 1) % 24;
 
     let timeMsg: string | null = null;
-    if (this.hour === 6) timeMsg = '{YThe sun rises over the eastern horizon, bathing the realm in golden dawn.{x';
+    if (this.hour === 6)
+      timeMsg = '{YThe sun rises over the eastern horizon, bathing the realm in golden dawn.{x';
     else if (this.hour === 12) timeMsg = '{YThe sun reaches its zenith high overhead.{x';
-    else if (this.hour === 19) timeMsg = '{yThe sun sinks below the western hills, painting the sky crimson.{x';
+    else if (this.hour === 19)
+      timeMsg = '{yThe sun sinks below the western hills, painting the sky crimson.{x';
     else if (this.hour === 21) timeMsg = '{bDeep night falls across the realm as stars emerge overhead.{x';
 
     // 35% chance each in-game hour to shift weather

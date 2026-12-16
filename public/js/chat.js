@@ -132,7 +132,10 @@ export function initChatAndAudio() {
 export function processIncomingOutputForChat(rawText) {
   // Strip ANSI escape codes to inspect clean line prefixes
   const clean = rawText.replace(/\x1b\[[0-9;]*m/g, '');
-  const lines = clean.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = clean
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   const rawLines = rawText.split(/\r?\n/).filter((l) => l.trim().length > 0);
 
   let changed = false;

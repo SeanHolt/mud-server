@@ -1,13 +1,7 @@
-import { eq } from "drizzle-orm";
-import { db } from "./index.js";
-import {
-  itemTemplates,
-  mobTemplates,
-  roomSpawns,
-  roomTemplates,
-  zones,
-} from "./schema.js";
-import { MAX_PLAYER_LEVEL } from "../world/Constants.js";
+import { eq } from 'drizzle-orm';
+import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
+import { db } from './index.js';
+import { itemTemplates, mobTemplates, roomSpawns, roomTemplates, zones } from './schema.js';
 
 export interface ProceduralZoneTheme {
   name: string;
@@ -61,8 +55,8 @@ export async function seedProceduralZone(
         keywords: `${theme.weaponPrefix.toLowerCase()} blade sword weapon`,
         shortDesc: `{C${theme.weaponPrefix} Longsword{x`,
         longDesc: `A finely balanced ${theme.weaponPrefix} blade rests here.`,
-        itemType: "WEAPON",
-        wearSlot: "WIELD",
+        itemType: 'WEAPON',
+        wearSlot: 'WIELD',
         properties: {
           damageDice: `${1 + Math.floor(avgLvl / 10)}d${Math.min(12, 6 + Math.floor(avgLvl / 8))}+${Math.floor(avgLvl * 0.55)}`,
           hitroll: 1 + Math.floor(avgLvl / 8),
@@ -76,8 +70,8 @@ export async function seedProceduralZone(
         keywords: `${theme.armorPrefix.toLowerCase()} shield buckler`,
         shortDesc: `${theme.armorPrefix} Shield`,
         longDesc: `A sturdy ${theme.armorPrefix} shield lies here.`,
-        itemType: "ARMOR",
-        wearSlot: "SHIELD",
+        itemType: 'ARMOR',
+        wearSlot: 'SHIELD',
         properties: {
           ac: 2 + Math.floor(avgLvl / 4),
           con: 1 + Math.floor(avgLvl / 15),
@@ -90,8 +84,8 @@ export async function seedProceduralZone(
         keywords: `${theme.armorPrefix.toLowerCase()} helm crown`,
         shortDesc: `${theme.armorPrefix} Helm`,
         longDesc: `A reinforced ${theme.armorPrefix} helm rests here.`,
-        itemType: "ARMOR",
-        wearSlot: "HEAD",
+        itemType: 'ARMOR',
+        wearSlot: 'HEAD',
         properties: {
           ac: 2 + Math.floor(avgLvl / 5),
           wis: 1 + Math.floor(avgLvl / 15),
@@ -104,8 +98,8 @@ export async function seedProceduralZone(
         keywords: `${theme.armorPrefix.toLowerCase()} breastplate armor`,
         shortDesc: `{W${theme.armorPrefix} Breastplate{x`,
         longDesc: `Heavy ${theme.armorPrefix} chest armor lies here.`,
-        itemType: "ARMOR",
-        wearSlot: "BODY",
+        itemType: 'ARMOR',
+        wearSlot: 'BODY',
         properties: {
           ac: 4 + Math.floor(avgLvl / 3),
           con: 1 + Math.floor(avgLvl / 12),
@@ -119,8 +113,8 @@ export async function seedProceduralZone(
         keywords: `${theme.armorPrefix.toLowerCase()} gauntlets gloves`,
         shortDesc: `${theme.armorPrefix} Gauntlets`,
         longDesc: `A pair of ${theme.armorPrefix} gauntlets lies here.`,
-        itemType: "ARMOR",
-        wearSlot: "HANDS",
+        itemType: 'ARMOR',
+        wearSlot: 'HANDS',
         properties: {
           ac: 1 + Math.floor(avgLvl / 6),
           str: 1 + Math.floor(avgLvl / 14),
@@ -134,8 +128,8 @@ export async function seedProceduralZone(
         keywords: `${theme.armorPrefix.toLowerCase()} greaves leggings`,
         shortDesc: `${theme.armorPrefix} Greaves`,
         longDesc: `Articulated ${theme.armorPrefix} legplates rest here.`,
-        itemType: "ARMOR",
-        wearSlot: "LEGS",
+        itemType: 'ARMOR',
+        wearSlot: 'LEGS',
         properties: {
           ac: 2 + Math.floor(avgLvl / 5),
           dex: 1 + Math.floor(avgLvl / 14),
@@ -148,8 +142,8 @@ export async function seedProceduralZone(
         keywords: `${theme.armorPrefix.toLowerCase()} boots sabatons`,
         shortDesc: `${theme.armorPrefix} Sabatons`,
         longDesc: `Sturdy ${theme.armorPrefix} boots rest here.`,
-        itemType: "ARMOR",
-        wearSlot: "FEET",
+        itemType: 'ARMOR',
+        wearSlot: 'FEET',
         properties: {
           ac: 1 + Math.floor(avgLvl / 6),
           dex: 1 + Math.floor(avgLvl / 14),
@@ -162,7 +156,7 @@ export async function seedProceduralZone(
         keywords: `${theme.weaponPrefix.toLowerCase()} draught potion`,
         shortDesc: `{C${theme.weaponPrefix} Vital Draught{x`,
         longDesc: `A glowing vial of ${theme.weaponPrefix} draught lies here.`,
-        itemType: "CONSUMABLE",
+        itemType: 'CONSUMABLE',
         wearSlot: null,
         properties: {
           healHp: Math.round((40 + avgLvl * 14) * scale),
@@ -175,7 +169,7 @@ export async function seedProceduralZone(
         keywords: `${theme.weaponPrefix.toLowerCase()} sanctum key`,
         shortDesc: `{YKey to the ${theme.weaponPrefix} Inner Sanctum{x`,
         longDesc: `An ornate key humming with power lies here.`,
-        itemType: "KEY",
+        itemType: 'KEY',
         wearSlot: null,
         properties: { keyId: opts.keyIdOffset + zoneRow.id, value: 100 },
       },
@@ -184,8 +178,8 @@ export async function seedProceduralZone(
         keywords: `${theme.weaponPrefix.toLowerCase()} sovereign warblade weapon`,
         shortDesc: `{M${theme.weaponPrefix} Sovereign Warblade{x`,
         longDesc: `A legendary warblade radiating immense power rests here.`,
-        itemType: "WEAPON",
-        wearSlot: "WIELD",
+        itemType: 'WEAPON',
+        wearSlot: 'WIELD',
         properties: {
           damageDice: `${2 + Math.floor(theme.maxLevel / 10)}d${Math.min(12, 7 + Math.floor(theme.maxLevel / 8))}+${2 + Math.floor(theme.maxLevel * 0.55)}`,
           hitroll: 2 + Math.floor(theme.maxLevel / 6),
@@ -198,18 +192,7 @@ export async function seedProceduralZone(
       },
     ])
     .returning();
-  const [
-    sword,
-    shield,
-    helm,
-    plate,
-    gloves,
-    legs,
-    boots,
-    potion,
-    bossKey,
-    bossWeapon,
-  ] = createdItems;
+  const [sword, shield, helm, plate, gloves, legs, boots, potion, bossKey, bossWeapon] = createdItems;
 
   const ROOM_COUNT = 55;
   const roomInserts = [];
@@ -233,49 +216,42 @@ export async function seedProceduralZone(
           ? `A suffocating aura fills this inner sanctum. Before you stands ${theme.bossName}!`
           : `You traverse the ${adj.toLowerCase()} ${noun.toLowerCase()} of ${theme.name}.`,
       exits: {},
-      flags: isSafeOutpost ? ["SAFE", "NO_MOB"] : theme.isDark ? ["DARK"] : [],
+      flags: isSafeOutpost ? ['SAFE', 'NO_MOB'] : theme.isDark ? ['DARK'] : [],
     });
   }
 
-  const insertedRooms = await db
-    .insert(roomTemplates)
-    .values(roomInserts)
-    .returning();
+  const insertedRooms = await db.insert(roomTemplates).values(roomInserts).returning();
 
-  const exitMaps: Array<
-    Record<
-      string,
-      { targetRoomId: number; doorFlags?: string[]; keyItemId?: number }
-    >
-  > = insertedRooms.map(() => ({}));
+  const exitMaps: Array<Record<string, { targetRoomId: number; doorFlags?: string[]; keyItemId?: number }>> =
+    insertedRooms.map(() => ({}));
 
-  exitMaps[0]["up"] = { targetRoomId: opts.nexusRoomId };
+  exitMaps[0]['up'] = { targetRoomId: opts.nexusRoomId };
 
   for (let i = 0; i < 24; i++) {
-    exitMaps[i]["north"] = { targetRoomId: insertedRooms[i + 1].id };
-    exitMaps[i + 1]["south"] = { targetRoomId: insertedRooms[i].id };
+    exitMaps[i]['north'] = { targetRoomId: insertedRooms[i + 1].id };
+    exitMaps[i + 1]['south'] = { targetRoomId: insertedRooms[i].id };
   }
-  exitMaps[10]["east"] = { targetRoomId: insertedRooms[25].id };
-  exitMaps[25]["west"] = { targetRoomId: insertedRooms[10].id };
+  exitMaps[10]['east'] = { targetRoomId: insertedRooms[25].id };
+  exitMaps[25]['west'] = { targetRoomId: insertedRooms[10].id };
   for (let i = 25; i < 39; i++) {
-    exitMaps[i]["east"] = { targetRoomId: insertedRooms[i + 1].id };
-    exitMaps[i + 1]["west"] = { targetRoomId: insertedRooms[i].id };
+    exitMaps[i]['east'] = { targetRoomId: insertedRooms[i + 1].id };
+    exitMaps[i + 1]['west'] = { targetRoomId: insertedRooms[i].id };
   }
-  exitMaps[18]["west"] = { targetRoomId: insertedRooms[40].id };
-  exitMaps[40]["east"] = { targetRoomId: insertedRooms[18].id };
+  exitMaps[18]['west'] = { targetRoomId: insertedRooms[40].id };
+  exitMaps[40]['east'] = { targetRoomId: insertedRooms[18].id };
   for (let i = 40; i < 53; i++) {
-    exitMaps[i]["west"] = { targetRoomId: insertedRooms[i + 1].id };
-    exitMaps[i + 1]["east"] = { targetRoomId: insertedRooms[i].id };
+    exitMaps[i]['west'] = { targetRoomId: insertedRooms[i + 1].id };
+    exitMaps[i + 1]['east'] = { targetRoomId: insertedRooms[i].id };
   }
 
-  exitMaps[24]["north"] = {
+  exitMaps[24]['north'] = {
     targetRoomId: insertedRooms[54].id,
-    doorFlags: ["DOOR", "CLOSED", "LOCKED"],
+    doorFlags: ['DOOR', 'CLOSED', 'LOCKED'],
     keyItemId: opts.keyIdOffset + zoneRow.id,
   };
-  exitMaps[54]["south"] = {
+  exitMaps[54]['south'] = {
     targetRoomId: insertedRooms[24].id,
-    doorFlags: ["DOOR", "CLOSED"],
+    doorFlags: ['DOOR', 'CLOSED'],
   };
 
   for (let i = 0; i < insertedRooms.length; i++) {
@@ -287,7 +263,7 @@ export async function seedProceduralZone(
 
   const spawnInserts: Array<{
     roomId: number;
-    kind: "MOB" | "ITEM";
+    kind: 'MOB' | 'ITEM';
     templateId: number;
     maxRoom: number;
     maxWorld: number | null;
@@ -303,21 +279,15 @@ export async function seedProceduralZone(
       longDesc: `An expedition quartermaster sells regional supplies here.`,
       level: theme.maxLevel,
       maxHp: Math.round((800 + theme.maxLevel * 50) * scale),
-      damageDice: "4d8+15",
+      damageDice: '4d8+15',
       expReward: 0,
       goldReward: 0,
-      aiFlags: [
-        "SENTINEL",
-        "SHOPKEEPER",
-        `SHOP_${potion.id}`,
-        `SHOP_${sword.id}`,
-        `SHOP_${shield.id}`,
-      ],
+      aiFlags: ['SENTINEL', 'SHOPKEEPER', `SHOP_${potion.id}`, `SHOP_${sword.id}`, `SHOP_${shield.id}`],
     })
     .returning();
   spawnInserts.push({
     roomId: insertedRooms[0].id,
-    kind: "MOB",
+    kind: 'MOB',
     templateId: qmRow.id,
     maxRoom: 1,
     maxWorld: 1,
@@ -331,7 +301,7 @@ export async function seedProceduralZone(
       .insert(mobTemplates)
       .values({
         zoneId: zoneRow.id,
-        keywords: theme.trashNames[t].toLowerCase().replace(/[^a-z0-9\s]/g, ""),
+        keywords: theme.trashNames[t].toLowerCase().replace(/[^a-z0-9\s]/g, ''),
         shortDesc: theme.trashNames[t],
         longDesc: `${theme.trashNames[t]} prowls this area.`,
         level: mLvl,
@@ -340,7 +310,7 @@ export async function seedProceduralZone(
         expReward: Math.round(mLvl * 45 * scale),
         goldReward: Math.round(mLvl * 10 * scale),
         aiFlags: [
-          "WANDER",
+          'WANDER',
           theme.weakness,
           theme.resistance,
           `LOOT_${potion.id}_30`,
@@ -353,7 +323,7 @@ export async function seedProceduralZone(
       const spawnIdx = 1 + ((t * 11 + copy * 5) % 52);
       spawnInserts.push({
         roomId: insertedRooms[spawnIdx].id,
-        kind: "MOB",
+        kind: 'MOB',
         templateId: trashRow.id,
         maxRoom: 2,
         maxWorld: 80,
@@ -369,7 +339,7 @@ export async function seedProceduralZone(
       .insert(mobTemplates)
       .values({
         zoneId: zoneRow.id,
-        keywords: theme.eliteNames[e].toLowerCase().replace(/[^a-z0-9\s]/g, ""),
+        keywords: theme.eliteNames[e].toLowerCase().replace(/[^a-z0-9\s]/g, ''),
         shortDesc: `{C${theme.eliteNames[e]}{x`,
         longDesc: `A formidable ${theme.eliteNames[e]} stands guard here.`,
         level: eLvl,
@@ -377,13 +347,7 @@ export async function seedProceduralZone(
         damageDice: `${2 + Math.floor(eLvl / 9)}d8+${Math.max(4, Math.floor(eLvl * 0.9))}`,
         expReward: Math.round(eLvl * 80 * scale),
         goldReward: Math.round(eLvl * 18 * scale),
-        aiFlags: [
-          "SENTINEL",
-          "AGGRESSIVE",
-          theme.weakness,
-          theme.resistance,
-          `LOOT_${dropItem.id}_32`,
-        ],
+        aiFlags: ['SENTINEL', 'AGGRESSIVE', theme.weakness, theme.resistance, `LOOT_${dropItem.id}_32`],
       })
       .returning();
 
@@ -391,7 +355,7 @@ export async function seedProceduralZone(
       const spawnIdx = 15 + ((e * 17 + copy * 11) % 38);
       spawnInserts.push({
         roomId: insertedRooms[spawnIdx].id,
-        kind: "MOB",
+        kind: 'MOB',
         templateId: eliteRow.id,
         maxRoom: 1,
         maxWorld: 3,
@@ -405,7 +369,7 @@ export async function seedProceduralZone(
     .insert(mobTemplates)
     .values({
       zoneId: zoneRow.id,
-      keywords: `${theme.miniBossName.toLowerCase().replace(/[^a-z0-9\s]/g, "")} miniboss`,
+      keywords: `${theme.miniBossName.toLowerCase().replace(/[^a-z0-9\s]/g, '')} miniboss`,
       shortDesc: `{Y${theme.miniBossName}{x`,
       longDesc: `${theme.miniBossName} guards the key to the inner sanctum!`,
       level: miniLvl,
@@ -414,9 +378,9 @@ export async function seedProceduralZone(
       expReward: Math.round(miniLvl * 140 * scale),
       goldReward: Math.round(miniLvl * 38 * scale),
       aiFlags: [
-        "SENTINEL",
-        "AGGRESSIVE",
-        "ENRAGE_50",
+        'SENTINEL',
+        'AGGRESSIVE',
+        'ENRAGE_50',
         theme.weakness,
         `LOOT_${bossKey.id}_100`,
         `LOOT_${plate.id}_45`,
@@ -425,7 +389,7 @@ export async function seedProceduralZone(
     .returning();
   spawnInserts.push({
     roomId: insertedRooms[39].id,
-    kind: "MOB",
+    kind: 'MOB',
     templateId: miniRow.id,
     maxRoom: 1,
     maxWorld: 1,
@@ -436,7 +400,7 @@ export async function seedProceduralZone(
     .insert(mobTemplates)
     .values({
       zoneId: zoneRow.id,
-      keywords: `${theme.bossName.toLowerCase().replace(/[^a-z0-9\s]/g, "")} boss`,
+      keywords: `${theme.bossName.toLowerCase().replace(/[^a-z0-9\s]/g, '')} boss`,
       shortDesc: `{R${theme.bossName}{x`,
       longDesc: `${theme.bossName} towers over this sanctum, radiating lethal power!`,
       level: bossLvl,
@@ -445,9 +409,9 @@ export async function seedProceduralZone(
       expReward: Math.round(bossLvl * 260 * scale),
       goldReward: Math.round(bossLvl * 90 * scale),
       aiFlags: [
-        "SENTINEL",
-        "AGGRESSIVE",
-        "ENRAGE_50",
+        'SENTINEL',
+        'AGGRESSIVE',
+        'ENRAGE_50',
         theme.bossAbility,
         theme.weakness,
         theme.resistance,
@@ -458,14 +422,14 @@ export async function seedProceduralZone(
     .returning();
   spawnInserts.push({
     roomId: insertedRooms[54].id,
-    kind: "MOB",
+    kind: 'MOB',
     templateId: bossRow.id,
     maxRoom: 1,
     maxWorld: 1,
   });
 
   await db.insert(roomSpawns).values(spawnInserts);
-  const tag = opts.tagLabel ? `${opts.tagLabel} ` : "";
+  const tag = opts.tagLabel ? `${opts.tagLabel} ` : '';
   console.log(
     `  [+] Seeded ${tag}Zone #${zoneRow.id}: ${theme.name} (Lvl ${theme.minLevel}-${theme.maxLevel}) — 55 rooms, ${spawnInserts.length} spawns, 10 items`,
   );

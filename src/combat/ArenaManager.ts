@@ -1,10 +1,10 @@
-import { eq, desc } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { duelRecords } from "../db/schema.js";
-import { LivePlayer } from "../world/Entities.js";
-import { World } from "../world/World.js";
-import { ItemStats } from "../world/ItemStats.js";
-import { AffectManager } from "./Affects.js";
+import { desc, eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { duelRecords } from '../db/schema.js';
+import { LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
+import { World } from '../world/World.js';
+import { AffectManager } from './Affects.js';
 
 export interface PendingDuelChallenge {
   challengerId: number;
@@ -30,9 +30,7 @@ export class ArenaManager {
   private static activeDuels = new Map<string, ActiveDuel>();
   private static playerToDuel = new Map<number, string>();
 
-  public static getActiveDuelForPlayer(
-    characterId: number,
-  ): ActiveDuel | undefined {
+  public static getActiveDuelForPlayer(characterId: number): ActiveDuel | undefined {
     const id = this.playerToDuel.get(characterId);
     return id ? this.activeDuels.get(id) : undefined;
   }
@@ -44,9 +42,7 @@ export class ArenaManager {
     return undefined;
   }
 
-  public static getPendingChallengeFor(
-    targetId: number,
-  ): PendingDuelChallenge | undefined {
+  public static getPendingChallengeFor(targetId: number): PendingDuelChallenge | undefined {
     const ch = this.pendingChallenges.get(targetId);
     if (!ch) return undefined;
     if (Date.now() > ch.expiresAt) {
@@ -62,34 +58,24 @@ export class ArenaManager {
     stakeGold: number,
   ): { ok: boolean; message: string } {
     if (challenger.characterId === target.characterId) {
-      return { ok: false, message: "You cannot duel yourself." };
+      return { ok: false, message: 'You cannot duel yourself.' };
     }
     if (challenger.roomId !== target.roomId) {
       return { ok: false, message: "They aren't here." };
     }
-    if (
-      challenger.targetId ||
-      challenger.pvpTargetId ||
-      target.targetId ||
-      target.pvpTargetId
-    ) {
+    if (challenger.targetId || challenger.pvpTargetId || target.targetId || target.pvpTargetId) {
       return {
         ok: false,
-        message: "Both fighters must be out of combat to start a duel.",
+        message: 'Both fighters must be out of combat to start a duel.',
       };
     }
     if (this.getActiveDuelInRoom(challenger.roomId)) {
       return {
         ok: false,
-        message:
-          "A duel is already underway in this room! Watch or place a `wager`.",
+        message: 'A duel is already underway in this room! Watch or place a `wager`.',
       };
     }
-    if (
-      stakeGold < 0 ||
-      challenger.gold < stakeGold ||
-      target.gold < stakeGold
-    ) {
+    if (stakeGold < 0 || challenger.gold < stakeGold || target.gold < stakeGold) {
       return {
         ok: false,
         message: `Both duelists must carry at least ${stakeGold} gold on hand.`,
@@ -104,7 +90,7 @@ export class ArenaManager {
       expiresAt: Date.now() + 60_000,
     });
 
-    return { ok: true, message: "Challenge sent." };
+    return { ok: true, message: 'Challenge sent.' };
   }
 
   public static acceptChallenge(
@@ -115,7 +101,7 @@ export class ArenaManager {
     if (!ch) {
       return {
         ok: false,
-        message: "You have no active duel challenges (or it expired).",
+        message: 'You have no active duel challenges (or it expired).',
       };
     }
     this.pendingChallenges.delete(target.characterId);
@@ -124,25 +110,19 @@ export class ArenaManager {
     if (!challenger || challenger.roomId !== target.roomId) {
       return {
         ok: false,
-        message: "Your challenger is no longer in the room.",
+        message: 'Your challenger is no longer in the room.',
       };
     }
-    if (
-      challenger.targetId ||
-      challenger.pvpTargetId ||
-      target.targetId ||
-      target.pvpTargetId
-    ) {
+    if (challenger.targetId || challenger.pvpTargetId || target.targetId || target.pvpTargetId) {
       return {
         ok: false,
-        message: "One of the fighters is currently busy in combat.",
+        message: 'One of the fighters is currently busy in combat.',
       };
     }
     if (challenger.gold < ch.stakeGold || target.gold < ch.stakeGold) {
       return {
         ok: false,
-        message:
-          "One of the duelists no longer has enough gold to cover the stake.",
+        message: 'One of the duelists no longer has enough gold to cover the stake.',
       };
     }
 
@@ -174,7 +154,7 @@ export class ArenaManager {
     challenger.pvpTargetId = target.characterId;
     target.pvpTargetId = challenger.characterId;
 
-    return { ok: true, message: "Duel started!", duel };
+    return { ok: true, message: 'Duel started!', duel };
   }
 
   public static declineChallenge(target: LivePlayer, world: World): boolean {
@@ -182,9 +162,7 @@ export class ArenaManager {
     if (!ch) return false;
     this.pendingChallenges.delete(target.characterId);
     const challenger = world.players.get(ch.challengerId);
-    challenger?.session.sendLine(
-      `{Y[Arena] ${target.name} declined your duel challenge.{x`,
-    );
+    challenger?.session.sendLine(`{Y[Arena] ${target.name} declined your duel challenge.{x`);
     return true;
   }
 
@@ -197,22 +175,16 @@ export class ArenaManager {
     if (!duel) {
       return {
         ok: false,
-        message: "There is no active duel in this room to wager on.",
+        message: 'There is no active duel in this room to wager on.',
       };
     }
-    if (
-      spectator.characterId === duel.fighterAId ||
-      spectator.characterId === duel.fighterBId
-    ) {
+    if (spectator.characterId === duel.fighterAId || spectator.characterId === duel.fighterBId) {
       return {
         ok: false,
-        message: "Active duelists cannot place spectator wagers!",
+        message: 'Active duelists cannot place spectator wagers!',
       };
     }
-    if (
-      backedFighter.characterId !== duel.fighterAId &&
-      backedFighter.characterId !== duel.fighterBId
-    ) {
+    if (backedFighter.characterId !== duel.fighterAId && backedFighter.characterId !== duel.fighterBId) {
       return {
         ok: false,
         message: `${backedFighter.name} is not fighting in this duel.`,
@@ -227,7 +199,7 @@ export class ArenaManager {
     if (duel.wagers.has(spectator.characterId)) {
       return {
         ok: false,
-        message: "You have already placed a wager on this match.",
+        message: 'You have already placed a wager on this match.',
       };
     }
 
@@ -246,11 +218,10 @@ export class ArenaManager {
     winner: LivePlayer,
     loser: LivePlayer,
     world: World,
-    reason = "defeated",
+    reason = 'defeated',
   ): Promise<void> {
     const duel =
-      this.getActiveDuelForPlayer(winner.characterId) ??
-      this.getActiveDuelForPlayer(loser.characterId);
+      this.getActiveDuelForPlayer(winner.characterId) ?? this.getActiveDuelForPlayer(loser.characterId);
     if (!duel) return;
 
     this.activeDuels.delete(duel.id);
@@ -273,7 +244,7 @@ export class ArenaManager {
 
     const room = world.rooms.get(duel.roomId);
     room?.broadcast(
-      `\r\n{Y*** ARENA VICTORY! ${winner.name} has ${reason} ${loser.name}!${potGold > 0 ? ` (Won ${potGold}g stake)` : ""} ***{x`,
+      `\r\n{Y*** ARENA VICTORY! ${winner.name} has ${reason} ${loser.name}!${potGold > 0 ? ` (Won ${potGold}g stake)` : ''} ***{x`,
     );
 
     // Resolve Spectator Parimutuel Betting Pool
@@ -289,10 +260,7 @@ export class ArenaManager {
         const spec = world.players.get(specId);
         if (!spec) continue;
         if (w.backedFighterId === winner.characterId && winningSidePool > 0) {
-          const share = Math.max(
-            w.amount,
-            Math.floor((w.amount / winningSidePool) * totalPool),
-          );
+          const share = Math.max(w.amount, Math.floor((w.amount / winningSidePool) * totalPool));
           spec.gold += share;
           spec.session.sendLine(
             `{G[Wager Won] ${winner.name} won! You collect ${share} gold from the betting pool!{x`,
@@ -316,10 +284,7 @@ export class ArenaManager {
     won: boolean,
     goldWon: number,
   ): Promise<void> {
-    const [existing] = await db
-      .select()
-      .from(duelRecords)
-      .where(eq(duelRecords.characterId, characterId));
+    const [existing] = await db.select().from(duelRecords).where(eq(duelRecords.characterId, characterId));
 
     if (!existing) {
       await db.insert(duelRecords).values({
@@ -351,10 +316,7 @@ export class ArenaManager {
       .orderBy(desc(duelRecords.wins), desc(duelRecords.goldWon))
       .limit(limit);
   }
-  public static processDuelCombatRound(
-    world: World,
-    rollDiceFn: (diceExpr: string) => number,
-  ): void {
+  public static processDuelCombatRound(world: World, rollDiceFn: (diceExpr: string) => number): void {
     const processedDuels = new Set<string>();
     for (const player of world.players.values()) {
       if (!player.pvpTargetId) continue;
@@ -364,50 +326,28 @@ export class ArenaManager {
 
       const fighterA = world.players.get(duel.fighterAId);
       const fighterB = world.players.get(duel.fighterBId);
-      if (
-        !fighterA ||
-        !fighterB ||
-        fighterA.roomId !== duel.roomId ||
-        fighterB.roomId !== duel.roomId
-      ) {
+      if (!fighterA || !fighterB || fighterA.roomId !== duel.roomId || fighterB.roomId !== duel.roomId) {
         if (fighterA && fighterB) {
           const victor = fighterA.roomId === duel.roomId ? fighterA : fighterB;
           const forfeiter = victor === fighterA ? fighterB : fighterA;
-          void this.concludeDuel(
-            victor,
-            forfeiter,
-            world,
-            "won by forfeit against",
-          );
+          void this.concludeDuel(victor, forfeiter, world, 'won by forfeit against');
         }
         continue;
       }
 
-      const executePvpSwing = (
-        attacker: LivePlayer,
-        defender: LivePlayer,
-      ): boolean => {
+      const executePvpSwing = (attacker: LivePlayer, defender: LivePlayer): boolean => {
         const atkBonus = ItemStats.getBonuses(attacker);
         const defBonus = ItemStats.getBonuses(defender);
-        const wielded = attacker.equipment["WIELD"];
+        const wielded = attacker.equipment['WIELD'];
         const dice =
-          typeof wielded?.properties.damageDice === "string"
-            ? wielded.properties.damageDice
-            : "1d6+2";
+          typeof wielded?.properties.damageDice === 'string' ? wielded.properties.damageDice : '1d6+2';
 
         const hitRoll =
-          Math.floor(Math.random() * 20) +
-          1 +
-          atkBonus.hitroll +
-          Math.floor(attacker.level / 3);
+          Math.floor(Math.random() * 20) + 1 + atkBonus.hitroll + Math.floor(attacker.level / 3);
         const targetAc = 10 + Math.floor(defBonus.ac / 2);
         if (hitRoll < targetAc) {
-          attacker.session.sendLine(
-            `{DYour duel strike misses ${defender.name}.{x`,
-          );
-          defender.session.sendLine(
-            `{C${attacker.name}'s strike misses you!{x`,
-          );
+          attacker.session.sendLine(`{DYour duel strike misses ${defender.name}.{x`);
+          defender.session.sendLine(`{C${attacker.name}'s strike misses you!{x`);
           return false;
         }
 
@@ -415,7 +355,7 @@ export class ArenaManager {
           1,
           rollDiceFn(dice) +
             atkBonus.damroll +
-            Math.floor((ItemStats.getEffectiveStat(attacker, "str") - 10) / 2),
+            Math.floor((ItemStats.getEffectiveStat(attacker, 'str') - 10) / 2),
         );
         const finalDmg = Math.max(1, Math.floor(rawDmg * 0.65));
         defender.hp = Math.max(0, defender.hp - finalDmg);

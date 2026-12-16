@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
-import { AnsiFormatter } from '../src/network/AnsiFormatter.js';
 import { AtmosphereManager } from '../src/engine/AtmosphereManager.js';
 import { DikuRomParser } from '../src/importers/DikuRomParser.js';
+import { AnsiFormatter } from '../src/network/AnsiFormatter.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('ANSI Formatting, Vision Rules & Legacy Area Importers', () => {
   it('formats ROM color codes when enabled and strips them when disabled', () => {

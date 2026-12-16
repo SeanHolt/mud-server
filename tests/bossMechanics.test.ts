@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { BossMechanicsManager } from '../src/combat/BossMechanics.js';
+import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Boss Special Combat Abilities & Enrage Mechanics', () => {
   it('triggers ENRAGE_50 once boss HP drops to or below 50%', () => {

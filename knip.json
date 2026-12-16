@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com",
+  "entry": [
+    "src/index.ts",
+    "src/db/seed.ts",
+    "src/db/importArea.ts",
+    "src/db/seedExpandedWorld.ts",
+    "src/db/seedHighTierWorld.ts",
+    "src/db/seedExpansionQuests.ts",
+    "src/db/restoreExportedCharacters.ts",
+    "drizzle.config.ts",
+    "public/js/**/*.js",
+    "tests/**/*.test.ts"
+  ],
+  "project": ["src/**/*.ts", "public/js/**/*.js", "tests/**/*.ts"],
+  "ignore": ["src/db/exports/**"],
+  "ignoreDependencies": ["tsx", "vite"]
+}

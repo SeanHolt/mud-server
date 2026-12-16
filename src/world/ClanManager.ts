@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { clanEquipmentDesigns, clanMembers, clans } from '../db/schema.js';
+import { clanEquipmentDesigns } from '../db/schema.js';
 import { LivePlayer } from './Entities.js';
 import { Room } from './Room.js';
 import { World } from './World.js';
@@ -17,13 +17,19 @@ export interface ClanStatBudget {
 }
 
 export class ClanManager {
-  private static pendingInvites = new Map<number, { clanId: number; clanName: string; inviterName: string; expiresAt: number }>();
+  private static pendingInvites = new Map<
+    number,
+    { clanId: number; clanName: string; inviterName: string; expiresAt: number }
+  >();
 
   public static getClanHallRoomId(clanId: number): number {
     return -50000 - clanId;
   }
 
-  public static ensureClanHallRoom(clan: { id: number; name: string; tag: string; motd: string }, world: World): Room {
+  public static ensureClanHallRoom(
+    clan: { id: number; name: string; tag: string; motd: string },
+    world: World,
+  ): Room {
     const hallId = this.getClanHallRoomId(clan.id);
     let room = world.rooms.get(hallId);
     if (!room) {
@@ -51,8 +57,8 @@ export class ClanManager {
     const lvl = Math.max(1, Math.min(50, minLevel));
     return {
       maxStatPoints: 2 + Math.floor(lvl * 0.45), // Lvl 1 => 2 pts, Lvl 25 => 13 pts, Lvl 50 => 24 pts
-      maxAc: 2 + Math.floor(lvl * 0.4),         // Lvl 1 => 2 AC, Lvl 25 => 12 AC, Lvl 50 => 22 AC
-      maxDiceCount: 1 + Math.floor(lvl / 12),   // Lvl 1 => 1dX, Lvl 50 => 5dX
+      maxAc: 2 + Math.floor(lvl * 0.4), // Lvl 1 => 2 AC, Lvl 25 => 12 AC, Lvl 50 => 22 AC
+      maxDiceCount: 1 + Math.floor(lvl / 12), // Lvl 1 => 1dX, Lvl 50 => 5dX
       maxDiceSides: Math.min(12, 6 + Math.floor(lvl / 8)),
       maxDiceBonus: Math.floor(lvl * 0.35),
     };
@@ -71,13 +77,16 @@ export class ClanManager {
       int?: number;
       wis?: number;
       damageDice?: string;
-    }
+    },
   ): { ok: boolean; message: string } {
     const budget = this.getStatBudgetForLevel(minLevel);
 
     const ac = Math.max(0, stats.ac ?? 0);
     if (ac > budget.maxAc) {
-      return { ok: false, message: `AC (${ac}) exceeds max AC (${budget.maxAc}) for a Level ${minLevel} item.` };
+      return {
+        ok: false,
+        message: `AC (${ac}) exceeds max AC (${budget.maxAc}) for a Level ${minLevel} item.`,
+      };
     }
 
     const totalPoints =
@@ -143,13 +152,18 @@ export class ClanManager {
 
     if (removed > 0) {
       player.session.sendLine(
-        `{R[Clan Quartermaster] ${removed} piece(s) of Clan-forged equipment dissolved as you are no longer a member of that clan.{x`
+        `{R[Clan Quartermaster] ${removed} piece(s) of Clan-forged equipment dissolved as you are no longer a member of that clan.{x`,
       );
     }
     return removed;
   }
 
-  public static setInvite(targetCharacterId: number, clanId: number, clanName: string, inviterName: string): void {
+  public static setInvite(
+    targetCharacterId: number,
+    clanId: number,
+    clanName: string,
+    inviterName: string,
+  ): void {
     this.pendingInvites.set(targetCharacterId, {
       clanId,
       clanName,

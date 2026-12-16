@@ -1,16 +1,13 @@
-import { CommandRegistry } from "./CommandRegistry.js";
-import { LiveItem } from "../world/Entities.js";
-import { takeFromContainer } from "./ContainerCommands.js";
-import { ItemStats } from "../world/ItemStats.js";
-import { addKeyToKeyring } from "./KeyringCommands.js";
-import {
-  formatTierSummary,
-  getEquipmentSetDef,
-  getEquippedSetCounts,
-} from "../world/EquipmentSets.js";
-import { groupItemsForDisplay } from "../world/ItemStacker.js";
-import { getBonusMountCapacity } from "../world/MountCatalog.js";
-import { getPlayerTier } from "./RemortCommands.js";
+import { LiveItem } from '../world/Entities.js';
+import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from '../world/EquipmentSets.js';
+import { groupItemsForDisplay } from '../world/ItemStacker.js';
+import { ItemStats } from '../world/ItemStats.js';
+import { getBonusMountCapacity } from '../world/MountCatalog.js';
+import { getEffectiveItemMinLevel, resolveWearSlot } from '../world/PlayerUtils.js';
+import { CommandRegistry } from './CommandRegistry.js';
+import { takeFromContainer } from './ContainerCommands.js';
+import { addKeyToKeyring } from './KeyringCommands.js';
+import { getPlayerTier } from './RemortCommands.js';
 
 function matchItem(items: LiveItem[], keyword: string): LiveItem | undefined {
   const kw = keyword.toLowerCase();
@@ -22,70 +19,66 @@ function matchItem(items: LiveItem[], keyword: string): LiveItem | undefined {
   );
 }
 const EQUIPMENT_DISPLAY_ORDER: Array<{ slot: string; label: string }> = [
-  { slot: "LIGHT", label: "<used as light>" },
-  { slot: "HEAD", label: "<worn on head>" },
-  { slot: "NECK", label: "<worn around neck>" },
-  { slot: "BODY", label: "<worn on body>" },
-  { slot: "BACK", label: "<worn about body>" },
-  { slot: "ARMS", label: "<worn on arms>" },
-  { slot: "HANDS", label: "<worn on hands>" },
-  { slot: "WRIST_L", label: "<worn on left wrist>" },
-  { slot: "WRIST_R", label: "<worn on right wrist>" },
-  { slot: "FINGER_L", label: "<worn on left finger>" },
-  { slot: "FINGER_R", label: "<worn on right finger>" },
-  { slot: "WAIST", label: "<worn about waist>" },
-  { slot: "LEGS", label: "<worn on legs>" },
-  { slot: "FEET", label: "<worn on feet>" },
-  { slot: "WIELD", label: "<wielded>" },
-  { slot: "SHIELD", label: "<worn as shield>" },
+  { slot: 'LIGHT', label: '<used as light>' },
+  { slot: 'HEAD', label: '<worn on head>' },
+  { slot: 'NECK', label: '<worn around neck>' },
+  { slot: 'BODY', label: '<worn on body>' },
+  { slot: 'BACK', label: '<worn about body>' },
+  { slot: 'ARMS', label: '<worn on arms>' },
+  { slot: 'HANDS', label: '<worn on hands>' },
+  { slot: 'WRIST_L', label: '<worn on left wrist>' },
+  { slot: 'WRIST_R', label: '<worn on right wrist>' },
+  { slot: 'FINGER_L', label: '<worn on left finger>' },
+  { slot: 'FINGER_R', label: '<worn on right finger>' },
+  { slot: 'WAIST', label: '<worn about waist>' },
+  { slot: 'LEGS', label: '<worn on legs>' },
+  { slot: 'FEET', label: '<worn on feet>' },
+  { slot: 'WIELD', label: '<wielded>' },
+  { slot: 'SHIELD', label: '<worn as shield>' },
 ];
 
 export function registerInventoryCommands(registry: CommandRegistry): void {
   registry.register(
-    "inventory",
+    'inventory',
     (player) => {
-      player.session.sendLine("\r\n{Y=== You are carrying ==={x");
+      player.session.sendLine('\r\n{Y=== You are carrying ==={x');
       if (player.inventory.length === 0) {
-        player.session.sendLine("  Nothing.");
+        player.session.sendLine('  Nothing.');
         return;
       }
       const stacked = groupItemsForDisplay(player.inventory);
       for (const entry of stacked) {
-        const boundTag = entry.representative.properties.bound
-          ? " {C(Soulbound){x"
-          : "";
+        const boundTag = entry.representative.properties.bound ? ' {C(Soulbound){x' : '';
         player.session.sendLine(`  ${entry.displayText}${boundTag}`);
       }
     },
-    ["inv", "i"],
+    ['inv', 'i'],
   );
 
   registry.register(
-    "equipment",
+    'equipment',
     (player) => {
-      player.session.sendLine("\r\n{Y=== You are using: ==={x");
+      player.session.sendLine('\r\n{Y=== You are using: ==={x');
       for (const { slot, label } of EQUIPMENT_DISPLAY_ORDER) {
         const item = player.equipment[slot];
         const paddedLabel = label.padEnd(23);
         if (item) {
-          const boundTag = item.properties.bound ? " {C(Soulbound){x" : "";
-          player.session.sendLine(
-            `  {c${paddedLabel}{x ${item.shortDesc}${boundTag}`,
-          );
+          const boundTag = item.properties.bound ? ' {C(Soulbound){x' : '';
+          player.session.sendLine(`  {c${paddedLabel}{x ${item.shortDesc}${boundTag}`);
         } else {
           player.session.sendLine(`  {c${paddedLabel}{x {D<empty>{x`);
         }
       }
     },
-    ["eq"],
-    { category: "Inventory" },
+    ['eq'],
+    { category: 'Inventory' },
   );
 
   registry.register(
-    "get",
+    'get',
     (player, args, world) => {
       if (!args) {
-        player.session.sendLine("Get what?");
+        player.session.sendLine('Get what?');
         return;
       }
 
@@ -99,8 +92,8 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       if (!room) return;
 
       const trimmedGet = args.trim().toLowerCase();
-      if (trimmedGet === "all" || trimmedGet.startsWith("all.")) {
-        const subFilter = trimmedGet.startsWith("all.") ? trimmedGet.slice(4).trim() : "";
+      if (trimmedGet === 'all' || trimmedGet.startsWith('all.')) {
+        const subFilter = trimmedGet.startsWith('all.') ? trimmedGet.slice(4).trim() : '';
         const takeable = room.items.filter((i) => {
           if (i.templateId === 0) return false; // skip corpses
           if (!subFilter) return true;
@@ -111,7 +104,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
           player.session.sendLine(
             subFilter
               ? `There is nothing matching '${subFilter}' here to pick up.`
-              : "There is nothing here you can pick up.",
+              : 'There is nothing here you can pick up.',
           );
           return;
         }
@@ -136,7 +129,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
 
         if (pickedCount > 0) {
           room.broadcast(
-            `${player.name} gathers up ${subFilter ? `${subFilter} items` : "the items"} on the ground.`,
+            `${player.name} gathers up ${subFilter ? `${subFilter} items` : 'the items'} on the ground.`,
             player.characterId,
           );
         }
@@ -148,7 +141,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.session.sendLine("You don't see that here.");
         return;
       }
-      if (item.templateId === 0 && item.itemType === "CONTAINER") {
+      if (item.templateId === 0 && item.itemType === 'CONTAINER') {
         player.session.sendLine("It's far too heavy to carry a corpse around.");
         return;
       }
@@ -158,41 +151,34 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.inventory.push(item);
         player.session.sendLine(`You pick up ${item.shortDesc}.`);
       }
-      room.broadcast(
-        `${player.name} picks up ${item.shortDesc}.`,
-        player.characterId,
-      );
+      room.broadcast(`${player.name} picks up ${item.shortDesc}.`, player.characterId);
     },
-    ["take"],
-    { category: "Items" },
+    ['take'],
+    { category: 'Items' },
   );
   registry.register(
-    "identify",
+    'identify',
     (player, args) => {
       if (!args) {
-        player.session.sendLine("Identify which item in your inventory?");
+        player.session.sendLine('Identify which item in your inventory?');
         return;
       }
 
       const item = matchItem(player.inventory, args);
       if (!item) {
-        player.session.sendLine(
-          "You aren't carrying any item matching that name.",
-        );
+        player.session.sendLine("You aren't carrying any item matching that name.");
         return;
       }
 
       const p = item.properties;
-      const minLevel = typeof p.minLevel === "number" ? p.minLevel : 1;
-      const goldValue = typeof p.value === "number" ? p.value : 0;
+      const minLevel = typeof p.minLevel === 'number' ? p.minLevel : 1;
+      const goldValue = typeof p.value === 'number' ? p.value : 0;
 
       player.session.sendLine(`\r\n{Y=== Item Identification ==={x`);
       player.session.sendLine(`  Name       : {W${item.shortDesc}{x`);
       player.session.sendLine(`  Keywords   : {D${item.keywords}{x`);
       player.session.sendLine(`  Type       : {C${item.itemType}{x`);
-      player.session.sendLine(
-        `  Wear Slot  : {C${item.wearSlot ?? "NONE (Cannot Equip)"}{x`,
-      );
+      player.session.sendLine(`  Wear Slot  : {C${item.wearSlot ?? 'NONE (Cannot Equip)'}{x`);
       player.session.sendLine(
         `  Min Level  : ${player.level >= minLevel ? `{G${minLevel}{x` : `{R${minLevel} (Requires Level ${minLevel}){x`}`,
       );
@@ -201,17 +187,15 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       );
 
       if (p.bound) {
-        player.session.sendLine(
-          `  Binding    : {M[Soulbound — Cannot Drop, Trade, or Auction]{x`,
-        );
+        player.session.sendLine(`  Binding    : {M[Soulbound — Cannot Drop, Trade, or Auction]{x`);
       } else if (p.bindOnEquip) {
         player.session.sendLine(`  Binding    : {C[Binds on Equip]{x`);
       }
 
       // Weapon Damage Dice + Average Damage
-      if (typeof p.damageDice === "string") {
+      if (typeof p.damageDice === 'string') {
         const match = /^(\d+)d(\d+)([+-]\d+)?$/i.exec(p.damageDice.trim());
-        let avgText = "";
+        let avgText = '';
         if (match) {
           const count = Number(match[1]);
           const sides = Number(match[2]);
@@ -224,70 +208,54 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
 
       // Armor & Combat Modifiers
       const combatStats: string[] = [];
-      if (typeof p.ac === "number" && p.ac !== 0)
-        combatStats.push(`AC ${p.ac > 0 ? "+" : ""}${p.ac}`);
-      if (typeof p.hitroll === "number" && p.hitroll !== 0)
-        combatStats.push(`Hitroll ${p.hitroll > 0 ? "+" : ""}${p.hitroll}`);
-      if (typeof p.damroll === "number" && p.damroll !== 0)
-        combatStats.push(`Damroll ${p.damroll > 0 ? "+" : ""}${p.damroll}`);
+      if (typeof p.ac === 'number' && p.ac !== 0) combatStats.push(`AC ${p.ac > 0 ? '+' : ''}${p.ac}`);
+      if (typeof p.hitroll === 'number' && p.hitroll !== 0)
+        combatStats.push(`Hitroll ${p.hitroll > 0 ? '+' : ''}${p.hitroll}`);
+      if (typeof p.damroll === 'number' && p.damroll !== 0)
+        combatStats.push(`Damroll ${p.damroll > 0 ? '+' : ''}${p.damroll}`);
       if (combatStats.length > 0) {
-        player.session.sendLine(`  Combat     : {G${combatStats.join(", ")}{x`);
+        player.session.sendLine(`  Combat     : {G${combatStats.join(', ')}{x`);
       }
 
       // Primary Attribute & Vital Modifiers
       const attrStats: string[] = [];
-      if (typeof p.str === "number" && p.str !== 0)
-        attrStats.push(`STR ${p.str > 0 ? "+" : ""}${p.str}`);
-      if (typeof p.dex === "number" && p.dex !== 0)
-        attrStats.push(`DEX ${p.dex > 0 ? "+" : ""}${p.dex}`);
-      if (typeof p.con === "number" && p.con !== 0)
-        attrStats.push(`CON ${p.con > 0 ? "+" : ""}${p.con}`);
-      if (typeof p.int === "number" && p.int !== 0)
-        attrStats.push(`INT ${p.int > 0 ? "+" : ""}${p.int}`);
-      if (typeof p.wis === "number" && p.wis !== 0)
-        attrStats.push(`WIS ${p.wis > 0 ? "+" : ""}${p.wis}`);
-      if (typeof p.maxHp === "number" && p.maxHp !== 0)
-        attrStats.push(`MaxHP ${p.maxHp > 0 ? "+" : ""}${p.maxHp}`);
-      if (typeof p.maxMana === "number" && p.maxMana !== 0)
-        attrStats.push(`MaxMana ${p.maxMana > 0 ? "+" : ""}${p.maxMana}`);
+      if (typeof p.str === 'number' && p.str !== 0) attrStats.push(`STR ${p.str > 0 ? '+' : ''}${p.str}`);
+      if (typeof p.dex === 'number' && p.dex !== 0) attrStats.push(`DEX ${p.dex > 0 ? '+' : ''}${p.dex}`);
+      if (typeof p.con === 'number' && p.con !== 0) attrStats.push(`CON ${p.con > 0 ? '+' : ''}${p.con}`);
+      if (typeof p.int === 'number' && p.int !== 0) attrStats.push(`INT ${p.int > 0 ? '+' : ''}${p.int}`);
+      if (typeof p.wis === 'number' && p.wis !== 0) attrStats.push(`WIS ${p.wis > 0 ? '+' : ''}${p.wis}`);
+      if (typeof p.maxHp === 'number' && p.maxHp !== 0)
+        attrStats.push(`MaxHP ${p.maxHp > 0 ? '+' : ''}${p.maxHp}`);
+      if (typeof p.maxMana === 'number' && p.maxMana !== 0)
+        attrStats.push(`MaxMana ${p.maxMana > 0 ? '+' : ''}${p.maxMana}`);
       if (attrStats.length > 0) {
-        player.session.sendLine(`  Attributes : {G${attrStats.join(", ")}{x`);
+        player.session.sendLine(`  Attributes : {G${attrStats.join(', ')}{x`);
       }
 
       // Consumable / Container / Key Special Properties
-      if (typeof p.healHp === "number" && p.healHp > 0) {
+      if (typeof p.healHp === 'number' && p.healHp > 0) {
+        player.session.sendLine(`  Consumable : {GRestores ${p.healHp} HP when quaffed{x`);
+      }
+      if (typeof p.healMana === 'number' && p.healMana > 0) {
+        player.session.sendLine(`  Consumable : {CRestores ${p.healMana} Mana when quaffed{x`);
+      }
+      if (item.itemType === 'CONTAINER') {
         player.session.sendLine(
-          `  Consumable : {GRestores ${p.healHp} HP when quaffed{x`,
+          `  Capacity   : Holds up to ${typeof p.capacity === 'number' ? p.capacity : 10} items`,
         );
       }
-      if (typeof p.healMana === "number" && p.healMana > 0) {
-        player.session.sendLine(
-          `  Consumable : {CRestores ${p.healMana} Mana when quaffed{x`,
-        );
-      }
-      if (item.itemType === "CONTAINER") {
-        player.session.sendLine(
-          `  Capacity   : Holds up to ${typeof p.capacity === "number" ? p.capacity : 10} items`,
-        );
-      }
-      if (item.itemType === "KEY" && typeof p.keyId === "number") {
-        player.session.sendLine(
-          `  Key Lock ID: #${p.keyId} (Automatically added to keyring when looted)`,
-        );
+      if (item.itemType === 'KEY' && typeof p.keyId === 'number') {
+        player.session.sendLine(`  Key Lock ID: #${p.keyId} (Automatically added to keyring when looted)`);
       }
 
       // Magical Wear Spells, Affects & Weapon Procs
-      if (typeof p.wearSpell === "string") {
-        player.session.sendLine(
-          `  Wear Spell : {MGrants '${p.wearSpell}' while equipped{x`,
-        );
+      if (typeof p.wearSpell === 'string') {
+        player.session.sendLine(`  Wear Spell : {MGrants '${p.wearSpell}' while equipped{x`);
       }
       if (Array.isArray(p.wearAffects) && p.wearAffects.length > 0) {
-        player.session.sendLine(
-          `  Wear Buffs : {M${p.wearAffects.join(", ")}{x`,
-        );
+        player.session.sendLine(`  Wear Buffs : {M${p.wearAffects.join(', ')}{x`);
       }
-      if (typeof p.procSpell === "string") {
+      if (typeof p.procSpell === 'string') {
         player.session.sendLine(
           `  Weapon Proc: {R${p.procChance ?? 15}% chance on hit to cast '${p.procSpell}'{x`,
         );
@@ -296,44 +264,37 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       // Equipment Set Breakdown
       if (item.setName) {
         const def = getEquipmentSetDef(item.setName);
-        const wornCount =
-          getEquippedSetCounts(player).get(item.setName.trim().toLowerCase())
-            ?.count ?? 0;
+        const wornCount = getEquippedSetCounts(player).get(item.setName.trim().toLowerCase())?.count ?? 0;
         player.session.sendLine(
           `  Equip Set  : ${def ? def.displayName : `{Y${item.setName}{x`} (${wornCount} piece(s) currently worn)`,
         );
         if (def) {
           for (const tier of def.tiers) {
-            const active =
-              wornCount >= tier.piecesRequired
-                ? "{G[ACTIVE]{x"
-                : "{D[LOCKED]{x";
-            player.session.sendLine(
-              `    (${tier.piecesRequired} pcs) ${active} ${formatTierSummary(tier)}`,
-            );
+            const active = wornCount >= tier.piecesRequired ? '{G[ACTIVE]{x' : '{D[LOCKED]{x';
+            player.session.sendLine(`    (${tier.piecesRequired} pcs) ${active} ${formatTierSummary(tier)}`);
           }
         }
       }
 
       player.session.sendLine(`  Description: ${item.longDesc}`);
     },
-    ["id", "lore"],
-    { category: "Items" },
+    ['id', 'lore'],
+    { category: 'Items' },
   );
 
   registry.register(
-    "drop",
+    'drop',
     (player, args, world) => {
       if (!args) {
-        player.session.sendLine("Drop what?");
+        player.session.sendLine('Drop what?');
         return;
       }
       const room = world.rooms.get(player.roomId);
       if (!room) return;
 
       const trimmedDrop = args.trim().toLowerCase();
-      if (trimmedDrop === "all" || trimmedDrop.startsWith("all.")) {
-        const subFilter = trimmedDrop.startsWith("all.") ? trimmedDrop.slice(4).trim() : "";
+      if (trimmedDrop === 'all' || trimmedDrop.startsWith('all.')) {
+        const subFilter = trimmedDrop.startsWith('all.') ? trimmedDrop.slice(4).trim() : '';
         const matching = subFilter
           ? player.inventory.filter((i) => matchItem([i], subFilter) !== undefined)
           : player.inventory;
@@ -350,7 +311,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
           player.session.sendLine(
             subFilter
               ? `All '${subFilter}' items you carry are soulbound and cannot be dropped.`
-              : "You have no unbound items to drop.",
+              : 'You have no unbound items to drop.',
           );
           return;
         }
@@ -361,7 +322,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
           player.session.sendLine(`You drop ${item.shortDesc}.`);
         }
         room.broadcast(
-          `${player.name} drops ${subFilter ? `their ${subFilter} items` : "their unbound items"}.`,
+          `${player.name} drops ${subFilter ? `their ${subFilter} items` : 'their unbound items'}.`,
           player.characterId,
         );
         return;
@@ -373,92 +334,82 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return;
       }
       if (item.properties.bound) {
-        player.session.sendLine(
-          `{R${item.shortDesc} is soulbound to you and cannot be dropped!{x`,
-        );
+        player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be dropped!{x`);
         return;
       }
       player.inventory = player.inventory.filter((i) => i !== item);
       room.items.push(item);
       player.session.sendLine(`You drop ${item.shortDesc}.`);
-      room.broadcast(
-        `${player.name} drops ${item.shortDesc}.`,
-        player.characterId,
-      );
+      room.broadcast(`${player.name} drops ${item.shortDesc}.`, player.characterId);
     },
     [],
-    { category: "Items" },
+    { category: 'Items' },
   );
 
   registry.register(
-    "wear",
+    'wear',
     (player, args, world) => {
       if (!args) {
-        player.session.sendLine("Wear or wield what?");
+        player.session.sendLine('Wear or wield what?');
         return;
       }
 
-          const equipSingle = (item: LiveItem, onlyEmptySlot = false): boolean => {
-      if (!item.wearSlot) return false;
-      let targetSlot = item.wearSlot;
-      if (targetSlot === 'FINGER') {
-        targetSlot = !player.equipment['FINGER_L'] ? 'FINGER_L' : (!player.equipment['FINGER_R'] ? 'FINGER_R' : 'FINGER_L');
-      } else if (targetSlot === 'WRIST') {
-        targetSlot = !player.equipment['WRIST_L'] ? 'WRIST_L' : (!player.equipment['WRIST_R'] ? 'WRIST_R' : 'WRIST_L');
-      }
+      const equipSingle = (item: LiveItem, onlyEmptySlot = false): boolean => {
+        if (!item.wearSlot) return false;
+        const targetSlot = resolveWearSlot(player.equipment, item.wearSlot, onlyEmptySlot);
+        if (!targetSlot) return false;
 
-      const existing = player.equipment[targetSlot];
-      if (onlyEmptySlot && existing) {
-        return false;
-      }
-
-      const tier = getPlayerTier(player);
-      const rawMinLevel = typeof item.properties.minLevel === 'number' ? item.properties.minLevel : 1;
-      const effectiveMinLevel = Math.max(1, rawMinLevel - tier * 5);
-      if (player.level < effectiveMinLevel && player.role === 'PLAYER') {
-        if (!onlyEmptySlot) {
-          const tierNote = tier > 0 ? ` (Tier ${tier} reduced from Lvl ${rawMinLevel})` : '';
-          player.session.sendLine(`{RYou must be at least Level ${effectiveMinLevel}${tierNote} to wield or wear ${item.shortDesc}.{x`);
+        const existing = player.equipment[targetSlot];
+        const tier = getPlayerTier(player);
+        const rawMinLevel = typeof item.properties.minLevel === 'number' ? item.properties.minLevel : 1;
+        const effectiveMinLevel = getEffectiveItemMinLevel(item, tier);
+        if (player.level < effectiveMinLevel && player.role === 'PLAYER') {
+          if (!onlyEmptySlot) {
+            const tierNote = tier > 0 ? ` (Tier ${tier} reduced from Lvl ${rawMinLevel})` : '';
+            player.session.sendLine(
+              `{RYou must be at least Level ${effectiveMinLevel}${tierNote} to wield or wear ${item.shortDesc}.{x`,
+            );
+          }
+          return false;
         }
-        return false;
-      }
 
-      if (existing) {
-        delete player.equipment[targetSlot];
-        player.inventory.push(existing);
-        ItemStats.removeWearEffects(player, existing);
-      }
+        if (existing) {
+          delete player.equipment[targetSlot];
+          player.inventory.push(existing);
+          ItemStats.removeWearEffects(player, existing);
+        }
 
-      if (item.properties.bindOnEquip && !item.properties.bound) {
-        item.properties.bound = true;
-        player.session.sendLine(`{M${item.shortDesc} binds itself to your soul!{x`);
-      }
-      player.inventory = player.inventory.filter((i) => i !== item);
-      player.equipment[targetSlot] = item;
-      ItemStats.applyWearEffects(player, item);
+        if (item.properties.bindOnEquip && !item.properties.bound) {
+          item.properties.bound = true;
+          player.session.sendLine(`{M${item.shortDesc} binds itself to your soul!{x`);
+        }
+        player.inventory = player.inventory.filter((i) => i !== item);
+        player.equipment[targetSlot] = item;
+        ItemStats.applyWearEffects(player, item);
 
-      const verb = targetSlot === 'WIELD' ? 'wield' : 'wear';
-      player.session.sendLine(`You ${verb} ${item.shortDesc}.`);
-      world.rooms.get(player.roomId)?.broadcast(`${player.name} ${verb}s ${item.shortDesc}.`, player.characterId);
-      return true;
-    };
+        const verb = targetSlot === 'WIELD' ? 'wield' : 'wear';
+        player.session.sendLine(`You ${verb} ${item.shortDesc}.`);
+        world.rooms
+          .get(player.roomId)
+          ?.broadcast(`${player.name} ${verb}s ${item.shortDesc}.`, player.characterId);
+        return true;
+      };
 
-    if (args.trim().toLowerCase() === 'all') {
-      const wearables = player.inventory.filter((i) => Boolean(i.wearSlot));
-      if (wearables.length === 0) {
-        player.session.sendLine('You have nothing wearable in your inventory.');
+      if (args.trim().toLowerCase() === 'all') {
+        const wearables = player.inventory.filter((i) => Boolean(i.wearSlot));
+        if (wearables.length === 0) {
+          player.session.sendLine('You have nothing wearable in your inventory.');
+          return;
+        }
+        let equippedAny = false;
+        for (const item of wearables) {
+          if (equipSingle(item, true)) equippedAny = true;
+        }
+        if (!equippedAny) {
+          player.session.sendLine('You have no empty equipment slots for the items in your pack.');
+        }
         return;
       }
-      let equippedAny = false;
-      for (const item of wearables) {
-        if (equipSingle(item, true)) equippedAny = true;
-      }
-      if (!equippedAny) {
-        player.session.sendLine('You have no empty equipment slots for the items in your pack.');
-      }
-      return;
-    }
-
 
       const item = matchItem(player.inventory, args);
       if (!item) {
@@ -471,13 +422,13 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       }
       equipSingle(item);
     },
-    ["wield"],
-    { category: "Items" },
+    ['wield'],
+    { category: 'Items' },
   );
 
-  registry.register("remove", (player, args, world) => {
+  registry.register('remove', (player, args, world) => {
     if (!args) {
-      player.session.sendLine("Remove what?");
+      player.session.sendLine('Remove what?');
       return;
     }
     const equippedItems = Object.entries(player.equipment);
@@ -501,19 +452,14 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
     player.session.sendLine(`You stop using ${item.shortDesc}.`);
     world.rooms
       .get(player.roomId)
-      ?.broadcast(
-        `${player.name} stops using ${item.shortDesc}.`,
-        player.characterId,
-      );
+      ?.broadcast(`${player.name} stops using ${item.shortDesc}.`, player.characterId);
   });
   registry.register(
-    "give",
+    'give',
     (player, args, world) => {
       const parts = args.trim().split(/\s+/).filter(Boolean);
       if (parts.length < 2) {
-        player.session.sendLine(
-          "Usage: `give <item> <player>` or `give <amount> gold <player>`",
-        );
+        player.session.sendLine('Usage: `give <item> <player>` or `give <amount> gold <player>`');
         return;
       }
 
@@ -521,20 +467,14 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       if (!room) return;
 
       // 1. Check gold transfer: `give <amount> gold <player>` or `give <amount> coins <player>`
-      if (
-        parts.length >= 3 &&
-        (parts[1].toLowerCase() === "gold" ||
-          parts[1].toLowerCase() === "coins")
-      ) {
+      if (parts.length >= 3 && (parts[1].toLowerCase() === 'gold' || parts[1].toLowerCase() === 'coins')) {
         const amount = Number.parseInt(parts[0], 10);
         if (Number.isNaN(amount) || amount <= 0) {
-          player.session.sendLine("Specify a positive amount of gold to give.");
+          player.session.sendLine('Specify a positive amount of gold to give.');
           return;
         }
         if (player.gold < amount) {
-          player.session.sendLine(
-            `{RYou only have ${player.gold} gold on hand.{x`,
-          );
+          player.session.sendLine(`{RYou only have ${player.gold} gold on hand.{x`);
           return;
         }
 
@@ -547,41 +487,30 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
           return;
         }
         if (recipient.characterId === player.characterId) {
-          player.session.sendLine("You already hold your own gold.");
+          player.session.sendLine('You already hold your own gold.');
           return;
         }
 
         player.gold -= amount;
         recipient.gold += amount;
 
-        player.session.sendLine(
-          `{YYou give ${amount} gold to ${recipient.name}.{x`,
-        );
-        recipient.session.sendLine(
-          `{Y${player.name} gives you ${amount} gold.{x`,
-        );
-        room.broadcast(
-          `${player.name} gives some gold to ${recipient.name}.`,
-          player.characterId,
-        );
+        player.session.sendLine(`{YYou give ${amount} gold to ${recipient.name}.{x`);
+        recipient.session.sendLine(`{Y${player.name} gives you ${amount} gold.{x`);
+        room.broadcast(`${player.name} gives some gold to ${recipient.name}.`, player.characterId);
         return;
       }
 
       // 2. Item transfer: `give <itemKeyword> <playerName>`
       const targetKw = parts[parts.length - 1].toLowerCase();
-      const itemKw = parts.slice(0, -1).join(" ");
+      const itemKw = parts.slice(0, -1).join(' ');
 
       const item = matchItem(player.inventory, itemKw);
       if (!item) {
-        player.session.sendLine(
-          "You aren't carrying any item matching that name.",
-        );
+        player.session.sendLine("You aren't carrying any item matching that name.");
         return;
       }
       if (item.properties.bound) {
-        player.session.sendLine(
-          `{R${item.shortDesc} is soulbound to you and cannot be given away!{x`,
-        );
+        player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be given away!{x`);
         return;
       }
 
@@ -593,25 +522,18 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return;
       }
       if (recipient.characterId === player.characterId) {
-        player.session.sendLine("You already have that item.");
+        player.session.sendLine('You already have that item.');
         return;
       }
 
       player.inventory = player.inventory.filter((i) => i !== item);
       recipient.inventory.push(item);
 
-      player.session.sendLine(
-        `{GYou give ${item.shortDesc} to ${recipient.name}.{x`,
-      );
-      recipient.session.sendLine(
-        `{G${player.name} gives you ${item.shortDesc}.{x`,
-      );
-      room.broadcast(
-        `${player.name} gives ${item.shortDesc} to ${recipient.name}.`,
-        player.characterId,
-      );
+      player.session.sendLine(`{GYou give ${item.shortDesc} to ${recipient.name}.{x`);
+      recipient.session.sendLine(`{G${player.name} gives you ${item.shortDesc}.{x`);
+      room.broadcast(`${player.name} gives ${item.shortDesc} to ${recipient.name}.`, player.characterId);
     },
     [],
-    { category: "Items" },
+    { category: 'Items' },
   );
 }

@@ -1,17 +1,21 @@
 import { eq } from 'drizzle-orm';
+import { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { scripts } from '../db/schema.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
-import { AuditTargetType } from '../db/AuditLogger.js';
 import { LivePlayer } from '../world/Entities.js';
 import { ScriptRecord } from '../world/World.js';
+import { SessionRouter } from './ConnectionState.js';
+import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 const VALID_TRIGGERS = ['ON_ENTER', 'ON_SAY', 'ON_FIGHT_TICK', 'ON_DEATH', 'ON_USE'] as const;
 const VALID_TARGETS = ['ROOM', 'MOB', 'ITEM'] as const;
 
 export class ScriptEditState extends MenuOlcState {
-  constructor(router: SessionRouter, player: LivePlayer, private script: ScriptRecord) {
+  constructor(
+    router: SessionRouter,
+    player: LivePlayer,
+    private script: ScriptRecord,
+  ) {
     super(router, player);
   }
 
@@ -19,7 +23,11 @@ export class ScriptEditState extends MenuOlcState {
     return `OLC Script Editor [Script #${this.script.id}]`;
   }
 
-  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+  protected getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  } {
     return {
       targetType: 'SCRIPT',
       targetId: this.script.id,
@@ -40,25 +48,68 @@ export class ScriptEditState extends MenuOlcState {
 
   protected getEntries(): MenuEntry[] {
     return [
-      { key: '1', label: 'Script Name', valuePreview: () => this.script.name, onSelect: () => this.promptValue(this.player.session, 'Script Name', (v) => { this.script.name = v; }) },
-      { key: '2', label: 'Active Status', valuePreview: () => (this.script.isActive ? '{GACTIVE{x' : '{RDISABLED{x'), onSelect: async () => { this.script.isActive = !this.script.isActive; await this.saveToDatabase(); this.enter(this.player.session); } },
-      { key: '3', label: 'Trigger Event', valuePreview: () => this.script.trigger, onSelect: () => this.promptValue(this.player.session, `Trigger (${VALID_TRIGGERS.join(' | ')})`, (v) => {
-        const up = v.toUpperCase() as (typeof VALID_TRIGGERS)[number];
-        if (VALID_TRIGGERS.includes(up)) this.script.trigger = up;
-      }) },
-      { key: '4', label: 'Target Entity', valuePreview: () => `${this.script.targetType} #${this.script.targetTemplateId}`, onSelect: () => this.promptValue(this.player.session, 'Enter "<ROOM|MOB|ITEM> <templateId>"', (v) => {
-        const [t, idStr] = v.split(/\s+/);
-        const up = t?.toUpperCase() as (typeof VALID_TARGETS)[number];
-        const id = Number.parseInt(idStr ?? '', 10);
-        if (VALID_TARGETS.includes(up) && !Number.isNaN(id)) {
-          this.script.targetType = up;
-          this.script.targetTemplateId = id;
-        }
-      }) },
-      { key: '5', label: 'Speech Condition', valuePreview: () => this.script.condition ?? 'None', onSelect: () => this.promptValue(this.player.session, 'Keyword for ON_SAY (or "none")', (v) => {
-        this.script.condition = v.toLowerCase() === 'none' ? null : v;
-      }) },
-      { key: '6', label: 'JavaScript Code', valuePreview: () => `${this.script.code.split('\n').length} line(s) — ctx.* API`, onSelect: () => this.editMultiline(this.player.session, 'Script JavaScript Code', this.script.code, (code) => { this.script.code = code; }) },
+      {
+        key: '1',
+        label: 'Script Name',
+        valuePreview: () => this.script.name,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Script Name', (v) => {
+            this.script.name = v;
+          }),
+      },
+      {
+        key: '2',
+        label: 'Active Status',
+        valuePreview: () => (this.script.isActive ? '{GACTIVE{x' : '{RDISABLED{x'),
+        onSelect: async () => {
+          this.script.isActive = !this.script.isActive;
+          await this.saveToDatabase();
+          this.enter(this.player.session);
+        },
+      },
+      {
+        key: '3',
+        label: 'Trigger Event',
+        valuePreview: () => this.script.trigger,
+        onSelect: () =>
+          this.promptValue(this.player.session, `Trigger (${VALID_TRIGGERS.join(' | ')})`, (v) => {
+            const up = v.toUpperCase() as (typeof VALID_TRIGGERS)[number];
+            if (VALID_TRIGGERS.includes(up)) this.script.trigger = up;
+          }),
+      },
+      {
+        key: '4',
+        label: 'Target Entity',
+        valuePreview: () => `${this.script.targetType} #${this.script.targetTemplateId}`,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter "<ROOM|MOB|ITEM> <templateId>"', (v) => {
+            const [t, idStr] = v.split(/\s+/);
+            const up = t?.toUpperCase() as (typeof VALID_TARGETS)[number];
+            const id = Number.parseInt(idStr ?? '', 10);
+            if (VALID_TARGETS.includes(up) && !Number.isNaN(id)) {
+              this.script.targetType = up;
+              this.script.targetTemplateId = id;
+            }
+          }),
+      },
+      {
+        key: '5',
+        label: 'Speech Condition',
+        valuePreview: () => this.script.condition ?? 'None',
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Keyword for ON_SAY (or "none")', (v) => {
+            this.script.condition = v.toLowerCase() === 'none' ? null : v;
+          }),
+      },
+      {
+        key: '6',
+        label: 'JavaScript Code',
+        valuePreview: () => `${this.script.code.split('\n').length} line(s) — ctx.* API`,
+        onSelect: () =>
+          this.editMultiline(this.player.session, 'Script JavaScript Code', this.script.code, (code) => {
+            this.script.code = code;
+          }),
+      },
     ];
   }
 }

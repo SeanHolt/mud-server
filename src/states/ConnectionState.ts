@@ -1,7 +1,6 @@
-import { ClientSession } from "../network/ClientSession.js";
-import { World } from "../world/World.js";
-import { LivePlayer } from "../world/Entities.js";
-import { PlayingState } from "./CharacterStates.js";
+import { ClientSession } from '../network/ClientSession.js';
+import { LivePlayer } from '../world/Entities.js';
+import { World } from '../world/World.js';
 
 export interface ConnectionState {
   enter(session: ClientSession): void | Promise<void>;
@@ -14,7 +13,7 @@ export class SessionRouter {
   constructor(
     public readonly world: World,
     public readonly onEnterWorld: (player: LivePlayer) => void,
-  ) { }
+  ) {}
 
   public setState(session: ClientSession, newState: ConnectionState): void {
     this.states.set(session.id, newState);
@@ -30,7 +29,10 @@ export class SessionRouter {
     session.isQuietMode = false;
     await state.handleInput(session, input);
     const current = this.states.get(session.id);
-    session.isQuietMode = Boolean(session.characterId) && current?.constructor.name !== 'PlayingState' && (wasQuiet || current !== state);
+    session.isQuietMode =
+      Boolean(session.characterId) &&
+      current?.constructor.name !== 'PlayingState' &&
+      (wasQuiet || current !== state);
   }
   public removeSession(session: ClientSession): void {
     this.states.delete(session.id);

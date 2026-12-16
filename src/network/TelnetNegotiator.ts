@@ -9,22 +9,34 @@ const WILL = 251;
 const SB = 250;
 const SE = 240;
 
-const OPT_ECHO = 1;   // Echo
-const OPT_SGA = 3;   // Suppress Go Ahead
-const OPT_TTYPE = 24;  // Terminal Type
-const OPT_NAWS = 31;  // Negotiate About Window Size
-const OPT_MSDP = 69;  // MUD Server Data Protocol
+const OPT_ECHO = 1; // Echo
+const OPT_SGA = 3; // Suppress Go Ahead
+const OPT_TTYPE = 24; // Terminal Type
+const OPT_NAWS = 31; // Negotiate About Window Size
+const OPT_MSDP = 69; // MUD Server Data Protocol
 const OPT_GMCP = 201; // Generic MUD Communication Protocol (0xC9)
 
 export class TelnetNegotiator {
   public static sendInitialHandshake(socket: net.Socket): void {
-    socket.write(Buffer.from([
-      IAC, DO, OPT_NAWS,
-      IAC, DO, OPT_TTYPE,
-      IAC, WILL, OPT_SGA,
-      IAC, WILL, OPT_GMCP,
-      IAC, WILL, OPT_MSDP,
-    ]));
+    socket.write(
+      Buffer.from([
+        IAC,
+        DO,
+        OPT_NAWS,
+        IAC,
+        DO,
+        OPT_TTYPE,
+        IAC,
+        WILL,
+        OPT_SGA,
+        IAC,
+        WILL,
+        OPT_GMCP,
+        IAC,
+        WILL,
+        OPT_MSDP,
+      ]),
+    );
   }
 
   public static extractCleanText(chunk: Buffer, socket: net.Socket, session: ClientSession): Buffer {
@@ -96,7 +108,12 @@ export class TelnetNegotiator {
     }
   }
 
-  private static handleSubnegotiation(opt: number, payload: Buffer, _socket: net.Socket, session: ClientSession): void {
+  private static handleSubnegotiation(
+    opt: number,
+    payload: Buffer,
+    _socket: net.Socket,
+    session: ClientSession,
+  ): void {
     if (opt === OPT_NAWS && payload.length >= 4) {
       const width = payload.readUInt16BE(0);
       const height = payload.readUInt16BE(2);
@@ -121,6 +138,23 @@ export class TelnetNegotiator {
           data = raw.slice(spaceIdx + 1);
         }
       }
+
+      const lowerPkg = pkg.toLowerCase();
+      if (lowerPkg === 'core.hello' && data && typeof data === 'object') {
+        const client = (data as Record<string, unknown>).client;
+        if (typeof client === 'string' && client.trim()) {
+          session.clientName = client.trim();
+        }
+      } else if (lowerPkg === 'core.supports.set' && Array.isArray(data)) {
+        session.setGmcpSupports(data.filter((x): x is string => typeof x === 'string'));
+      } else if (lowerPkg === 'core.supports.add' && Array.isArray(data)) {
+        session.addGmcpSupports(data.filter((x): x is string => typeof x === 'string'));
+      } else if (lowerPkg === 'core.supports.remove' && Array.isArray(data)) {
+        session.removeGmcpSupports(data.filter((x): x is string => typeof x === 'string'));
+      } else if (lowerPkg === 'core.ping') {
+        session.sendGmcp('Core.Ping', undefined);
+      }
+
       session.emit('gmcp', { pkg, data });
     }
   }

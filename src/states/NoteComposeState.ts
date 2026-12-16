@@ -1,9 +1,9 @@
 import { db } from '../db/index.js';
 import { notes, playerMail } from '../db/schema.js';
 import { ClientSession } from '../network/ClientSession.js';
-import { ConnectionState, SessionRouter } from './ConnectionState.js';
-import { PlayingState } from './CharacterStates.js';
 import { LivePlayer } from '../world/Entities.js';
+import { PlayingState } from './CharacterStates.js';
+import { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 export type ComposeTarget =
   | { kind: 'NOTE'; boardName: string; subject: string }
@@ -15,7 +15,7 @@ export class NoteComposeState implements ConnectionState {
   constructor(
     private router: SessionRouter,
     private player: LivePlayer,
-    private target: ComposeTarget
+    private target: ComposeTarget,
   ) {}
 
   public enter(session: ClientSession): void {
@@ -67,7 +67,7 @@ export class NoteComposeState implements ConnectionState {
         const onlineTarget = this.router.world.players.get(this.target.recipientCharacterId);
         if (onlineTarget) {
           onlineTarget.session.sendLine(
-            `\r\n{Y[Mail] A courier delivers a new letter from ${this.player.name}! Type 'mail list' at an Inn or Town Square.{x`
+            `\r\n{Y[Mail] A courier delivers a new letter from ${this.player.name}! Type 'mail list' at an Inn or Town Square.{x`,
           );
         }
       }

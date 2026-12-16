@@ -28,7 +28,8 @@ export const MOUNTS: Record<string, MountDef> = {
     minLevel: 20,
     bonusCarryCapacity: 25,
     speedTag: 'Phantom',
-    description: 'A spectral charger wreathed in violet mist (+25 carry capacity, halves outdoor movement cost).',
+    description:
+      'A spectral charger wreathed in violet mist (+25 carry capacity, halves outdoor movement cost).',
   },
   gryphon: {
     key: 'gryphon',
@@ -37,7 +38,8 @@ export const MOUNTS: Record<string, MountDef> = {
     minLevel: 35,
     bonusCarryCapacity: 40,
     speedTag: 'Winged',
-    description: 'A majestic winged gryphon (+40 carry capacity, halves outdoor movement cost, and grants fast-travel discounts).',
+    description:
+      'A majestic winged gryphon (+40 carry capacity, halves outdoor movement cost, and grants fast-travel discounts).',
   },
 };
 

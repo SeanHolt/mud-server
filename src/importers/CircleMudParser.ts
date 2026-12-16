@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AreaParser, ParsedArea, ParsedItem, ParsedMob, ParsedRoom } from './AreaImporterTypes.js';
+import { AreaParser, ParsedArea, ParsedItem, ParsedRoom } from './AreaImporterTypes.js';
 
 const DIR_INDEX: Record<number, string> = {
   0: 'north',
@@ -214,7 +214,8 @@ export class CircleMudParser implements AreaParser {
       const statParts = scanner.readLine().split(/\s+/);
       const level = Math.max(1, Number.parseInt(statParts[0], 10) || 1);
       const hitDice = statParts[3] && statParts[3].includes('d') ? statParts[3] : `${level}d8+${level * 8}`;
-      const damageDice = statParts[4] && statParts[4].includes('d') ? statParts[4] : `1d${Math.max(4, level + 3)}+1`;
+      const damageDice =
+        statParts[4] && statParts[4].includes('d') ? statParts[4] : `1d${Math.max(4, level + 3)}+1`;
 
       const rewardParts = scanner.readLine().split(/\s+/).map(Number);
       const goldReward = Math.max(0, rewardParts[0] || level * 5);

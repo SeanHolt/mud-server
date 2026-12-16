@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
+import { getExpForNextLevel, MAX_PLAYER_LEVEL } from '../src/combat/CombatManager.js';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
-import { MAX_PLAYER_LEVEL, getExpForNextLevel } from '../src/combat/CombatManager.js';
 import {
   getCompletedClassesInCycle,
   getEffectiveRequirementLevel,
@@ -9,6 +8,7 @@ import {
   getRetainedSkills,
   registerRemortCommands,
 } from '../src/commands/RemortCommands.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Max Level Scaling, Remort Cycle Lockout & Prestige Re-Tier', () => {
   it('scales XP exponentially per Remort in cycle and per Prestige Tier up to MAX_PLAYER_LEVEL', () => {

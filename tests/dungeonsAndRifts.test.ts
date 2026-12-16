@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { DungeonManager } from '../src/world/DungeonManager.js';
 import { DungeonTemplate } from '../src/world/World.js';
+import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Instanced Dungeons & 70/30 Party Scaling', () => {
   const sampleDungeon: DungeonTemplate = {

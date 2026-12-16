@@ -1,6 +1,6 @@
-import { CommandRegistry } from './CommandRegistry.js';
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 function getIgnored(player: LivePlayer): string[] {
   const raw = player.flags['ignored'];
@@ -22,7 +22,7 @@ function broadcastChannel(
   tagColor: string,
   label: string,
   message: string,
-  world: World
+  world: World,
 ): void {
   if (!message) {
     sender.session.sendLine(`Say what on ${label}?`);
@@ -31,7 +31,9 @@ function broadcastChannel(
 
   const muted = getMutedChannels(sender);
   if (muted.includes(channelKey)) {
-    sender.session.sendLine(`{YYou have ${label} muted. Type 'channels ${channelKey.toLowerCase()}' to re-enable it.{x`);
+    sender.session.sendLine(
+      `{YYou have ${label} muted. Type 'channels ${channelKey.toLowerCase()}' to re-enable it.{x`,
+    );
     return;
   }
 
@@ -48,138 +50,165 @@ function broadcastChannel(
 }
 
 export function registerSocialCommands(registry: CommandRegistry): void {
-  registry.register('tell', (player, args, world) => {
-    const spaceIdx = args.indexOf(' ');
-    if (spaceIdx === -1) {
-      player.session.sendLine('Tell whom what? (Usage: tell <player> <message>)');
-      return;
-    }
-
-    const targetName = args.slice(0, spaceIdx).trim().toLowerCase();
-    const message = args.slice(spaceIdx + 1).trim();
-    if (!message) return player.session.sendLine('Tell them what?');
-
-    const target = Array.from(world.players.values()).find((p) =>
-      p.name.toLowerCase().startsWith(targetName)
-    );
-    if (!target) {
-      player.session.sendLine("They aren't online.");
-      return;
-    }
-    if (target.characterId === player.characterId) {
-      player.session.sendLine('Talking to yourself again?');
-      return;
-    }
-    if (isIgnoring(target, player.name)) {
-      player.session.sendLine(`${target.name} is ignoring you.`);
-      return;
-    }
-
-    player.flags['lastTellTarget'] = target.name;
-    target.flags['lastTellTarget'] = player.name;
-
-    player.session.sendLine(`{MYou tell ${target.name}, '${message}'{x`);
-    target.session.sendLine(`\r\n{M${player.name} tells you, '${message}'{x`);
-  }, ['t', 'whisper'], { category: 'Social' });
-
-  registry.register('reply', (player, args, world) => {
-    if (!args) return player.session.sendLine('Reply what?');
-    const lastTarget = player.flags['lastTellTarget'];
-    if (typeof lastTarget !== 'string' || !lastTarget) {
-      player.session.sendLine('You have nobody to reply to.');
-      return;
-    }
-
-    const target = Array.from(world.players.values()).find(
-      (p) => p.name.toLowerCase() === lastTarget.toLowerCase()
-    );
-    if (!target) {
-      player.session.sendLine(`${lastTarget} is no longer online.`);
-      return;
-    }
-    if (isIgnoring(target, player.name)) {
-      player.session.sendLine(`${target.name} is ignoring you.`);
-      return;
-    }
-
-    target.flags['lastTellTarget'] = player.name;
-    player.session.sendLine(`{MYou reply to ${target.name}, '${args}'{x`);
-    target.session.sendLine(`\r\n{M${player.name} tells you, '${args}'{x`);
-  }, ['r'], { category: 'Social' });
-
-  registry.register('ooc', (player, args, world) => {
-    broadcastChannel(player, 'OOC', '{C', 'OOC', args, world);
-  }, ['.'], { category: 'Social' });
-
-  registry.register('gossip', (player, args, world) => {
-    broadcastChannel(player, 'GOSSIP', '{Y', 'Gossip', args, world);
-  }, ['chat'], { category: 'Social' });
-
-  registry.register('channels', (player, args) => {
-    const valid = ['OOC', 'GOSSIP'];
-    const muted = getMutedChannels(player);
-    const choice = args.trim().toUpperCase();
-
-    if (!choice) {
-      player.session.sendLine('\r\n{Y=== Communication Channels ==={x');
-      for (const ch of valid) {
-        const status = muted.includes(ch) ? '{RMUTED{x' : '{GON{x';
-        player.session.sendLine(`  ${ch.padEnd(10)} : [${status}]`);
+  registry.register(
+    'tell',
+    (player, args, world) => {
+      const spaceIdx = args.indexOf(' ');
+      if (spaceIdx === -1) {
+        player.session.sendLine('Tell whom what? (Usage: tell <player> <message>)');
+        return;
       }
-      player.session.sendLine('Use: channels <ooc|gossip> to toggle.');
-      return;
+
+      const targetName = args.slice(0, spaceIdx).trim().toLowerCase();
+      const message = args.slice(spaceIdx + 1).trim();
+      if (!message) return player.session.sendLine('Tell them what?');
+
+      const target = Array.from(world.players.values()).find((p) =>
+        p.name.toLowerCase().startsWith(targetName),
+      );
+      if (!target) {
+        player.session.sendLine("They aren't online.");
+        return;
+      }
+      if (target.characterId === player.characterId) {
+        player.session.sendLine('Talking to yourself again?');
+        return;
+      }
+      if (isIgnoring(target, player.name)) {
+        player.session.sendLine(`${target.name} is ignoring you.`);
+        return;
+      }
+
+      player.flags['lastTellTarget'] = target.name;
+      target.flags['lastTellTarget'] = player.name;
+
+      player.session.sendLine(`{MYou tell ${target.name}, '${message}'{x`);
+      target.session.sendLine(`\r\n{M${player.name} tells you, '${message}'{x`);
+    },
+    ['t', 'whisper'],
+    { category: 'Social' },
+  );
+
+  registry.register(
+    'reply',
+    (player, args, world) => {
+      if (!args) return player.session.sendLine('Reply what?');
+      const lastTarget = player.flags['lastTellTarget'];
+      if (typeof lastTarget !== 'string' || !lastTarget) {
+        player.session.sendLine('You have nobody to reply to.');
+        return;
+      }
+
+      const target = Array.from(world.players.values()).find(
+        (p) => p.name.toLowerCase() === lastTarget.toLowerCase(),
+      );
+      if (!target) {
+        player.session.sendLine(`${lastTarget} is no longer online.`);
+        return;
+      }
+      if (isIgnoring(target, player.name)) {
+        player.session.sendLine(`${target.name} is ignoring you.`);
+        return;
+      }
+
+      target.flags['lastTellTarget'] = player.name;
+      player.session.sendLine(`{MYou reply to ${target.name}, '${args}'{x`);
+      target.session.sendLine(`\r\n{M${player.name} tells you, '${args}'{x`);
+    },
+    ['r'],
+    { category: 'Social' },
+  );
+
+  registry.register(
+    'ooc',
+    (player, args, world) => {
+      broadcastChannel(player, 'OOC', '{C', 'OOC', args, world);
+    },
+    ['.'],
+    { category: 'Social' },
+  );
+
+  registry.register(
+    'gossip',
+    (player, args, world) => {
+      broadcastChannel(player, 'GOSSIP', '{Y', 'Gossip', args, world);
+    },
+    ['chat'],
+    { category: 'Social' },
+  );
+
+  registry.register(
+    'channels',
+    (player, args) => {
+      const valid = ['OOC', 'GOSSIP'];
+      const muted = getMutedChannels(player);
+      const choice = args.trim().toUpperCase();
+
+      if (!choice) {
+        player.session.sendLine('\r\n{Y=== Communication Channels ==={x');
+        for (const ch of valid) {
+          const status = muted.includes(ch) ? '{RMUTED{x' : '{GON{x';
+          player.session.sendLine(`  ${ch.padEnd(10)} : [${status}]`);
+        }
+        player.session.sendLine('Use: channels <ooc|gossip> to toggle.');
+        return;
+      }
+
+      if (!valid.includes(choice)) {
+        player.session.sendLine('Valid channels: ooc, gossip');
+        return;
+      }
+
+      const nextMuted = muted.includes(choice) ? muted.filter((c) => c !== choice) : [...muted, choice];
+      player.flags['mutedChannels'] = nextMuted;
+      player.session.sendLine(
+        nextMuted.includes(choice) ? `{YChannel ${choice} muted.{x` : `{GChannel ${choice} enabled.{x`,
+      );
+    },
+    ['chan'],
+    { category: 'Social' },
+  );
+
+  registry.register(
+    'ignore',
+    (player, args) => {
+      const current = getIgnored(player);
+      const target = args.trim().toLowerCase();
+
+      if (!target) {
+        player.session.sendLine('\r\n{Y=== Ignored Players ==={x');
+        player.session.sendLine(current.length > 0 ? `  ${current.join(', ')}` : '  None.');
+        return;
+      }
+
+      if (target === player.name.toLowerCase()) {
+        player.session.sendLine("You can't ignore yourself.");
+        return;
+      }
+
+      const next = current.includes(target) ? current.filter((n) => n !== target) : [...current, target];
+      player.flags['ignored'] = next;
+
+      player.session.sendLine(
+        next.includes(target)
+          ? `{YYou are now ignoring ${target}.{x`
+          : `{GYou are no longer ignoring ${target}.{x`,
+      );
+    },
+    [],
+    { category: 'Social' },
+  );
+
+  const SOCIALS: Record<
+    string,
+    {
+      selfNoTarget: string;
+      roomNoTarget: string;
+      selfTarget: string;
+      victimTarget: string;
+      roomTarget: string;
     }
-
-    if (!valid.includes(choice)) {
-      player.session.sendLine('Valid channels: ooc, gossip');
-      return;
-    }
-
-    const nextMuted = muted.includes(choice)
-      ? muted.filter((c) => c !== choice)
-      : [...muted, choice];
-    player.flags['mutedChannels'] = nextMuted;
-    player.session.sendLine(
-      nextMuted.includes(choice)
-        ? `{YChannel ${choice} muted.{x`
-        : `{GChannel ${choice} enabled.{x`
-    );
-  }, ['chan'], { category: 'Social' });
-
-  registry.register('ignore', (player, args) => {
-    const current = getIgnored(player);
-    const target = args.trim().toLowerCase();
-
-    if (!target) {
-      player.session.sendLine('\r\n{Y=== Ignored Players ==={x');
-      player.session.sendLine(current.length > 0 ? `  ${current.join(', ')}` : '  None.');
-      return;
-    }
-
-    if (target === player.name.toLowerCase()) {
-      player.session.sendLine("You can't ignore yourself.");
-      return;
-    }
-
-    const next = current.includes(target)
-      ? current.filter((n) => n !== target)
-      : [...current, target];
-    player.flags['ignored'] = next;
-
-    player.session.sendLine(
-      next.includes(target)
-        ? `{YYou are now ignoring ${target}.{x`
-        : `{GYou are no longer ignoring ${target}.{x`
-    );
-  }, [], { category: 'Social' });
-
-  const SOCIALS: Record<string, {
-    selfNoTarget: string;
-    roomNoTarget: string;
-    selfTarget: string;
-    victimTarget: string;
-    roomTarget: string;
-  }> = {
+  > = {
     nod: {
       selfNoTarget: 'You nod solemnly.',
       roomNoTarget: '$n nods solemnly.',
@@ -260,47 +289,60 @@ export function registerSocialCommands(registry: CommandRegistry): void {
       .replace(/\$mself/g, 'themselves');
 
   for (const [verb, def] of Object.entries(SOCIALS)) {
-    registry.register(verb, (player, args, world) => {
-      const room = world.rooms.get(player.roomId);
-      if (!room) return;
+    registry.register(
+      verb,
+      (player, args, world) => {
+        const room = world.rooms.get(player.roomId);
+        if (!room) return;
 
-      if (!args) {
-        player.session.sendLine(`{w${formatSocial(def.selfNoTarget, player.name)}{x`);
-        room.broadcast(`{w${formatSocial(def.roomNoTarget, player.name)}{x`, player.characterId);
-        return;
-      }
-
-      const kw = args.trim().toLowerCase();
-      const targetPlayer = Array.from(room.players.values()).find((p) =>
-        p.name.toLowerCase().startsWith(kw)
-      );
-      const targetMob = !targetPlayer
-        ? Array.from(room.mobs.values()).find((m) =>
-            m.keywords.toLowerCase().split(/\s+/).some((k) => k.startsWith(kw))
-          )
-        : undefined;
-
-      const targetName = targetPlayer?.name ?? targetMob?.shortDesc;
-      if (!targetName) {
-        player.session.sendLine("They aren't here.");
-        return;
-      }
-
-      player.session.sendLine(`{w${formatSocial(def.selfTarget, player.name, targetName)}{x`);
-      if (targetPlayer && targetPlayer.characterId !== player.characterId) {
-        targetPlayer.session.sendLine(`{w${formatSocial(def.victimTarget, player.name, targetName)}{x`);
-      }
-      for (const other of room.players.values()) {
-        if (other.characterId !== player.characterId && other.characterId !== targetPlayer?.characterId) {
-          other.session.sendLine(`{w${formatSocial(def.roomTarget, player.name, targetName)}{x`);
+        if (!args) {
+          player.session.sendLine(`{w${formatSocial(def.selfNoTarget, player.name)}{x`);
+          room.broadcast(`{w${formatSocial(def.roomNoTarget, player.name)}{x`, player.characterId);
+          return;
         }
-      }
-    }, [], { category: 'Social' });
+
+        const kw = args.trim().toLowerCase();
+        const targetPlayer = Array.from(room.players.values()).find((p) =>
+          p.name.toLowerCase().startsWith(kw),
+        );
+        const targetMob = !targetPlayer
+          ? Array.from(room.mobs.values()).find((m) =>
+              m.keywords
+                .toLowerCase()
+                .split(/\s+/)
+                .some((k) => k.startsWith(kw)),
+            )
+          : undefined;
+
+        const targetName = targetPlayer?.name ?? targetMob?.shortDesc;
+        if (!targetName) {
+          player.session.sendLine("They aren't here.");
+          return;
+        }
+
+        player.session.sendLine(`{w${formatSocial(def.selfTarget, player.name, targetName)}{x`);
+        if (targetPlayer && targetPlayer.characterId !== player.characterId) {
+          targetPlayer.session.sendLine(`{w${formatSocial(def.victimTarget, player.name, targetName)}{x`);
+        }
+        for (const other of room.players.values()) {
+          if (other.characterId !== player.characterId && other.characterId !== targetPlayer?.characterId) {
+            other.session.sendLine(`{w${formatSocial(def.roomTarget, player.name, targetName)}{x`);
+          }
+        }
+      },
+      [],
+      { category: 'Social' },
+    );
   }
 
-  registry.register('socials', (player) => {
-    player.session.sendLine('\r\n{Y=== Available Social Emotes ==={x');
-    player.session.sendLine(`  {W${Object.keys(SOCIALS).sort().join(', ')}{x`);
-    player.session.sendLine('Usage: <social> [target]  (or use `emote <custom action>`)');
-  }, [], { category: 'Social' });
+  registry.register(
+    'socials',
+    (player) => {
+      player.session.sendLine('\r\n{Y=== Available Social Emotes ==={x');
+      player.session.sendLine(`  {W${Object.keys(SOCIALS).sort().join(', ')}{x`);
+      player.session.sendLine('Usage: <social> [target]  (or use `emote <custom action>`)');
+    },
+    [],
+    { category: 'Social' },
+  );
 }

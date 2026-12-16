@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
-import { ABILITIES } from '../src/combat/Skills.js';
 import { MAX_PLAYER_LEVEL } from '../src/combat/CombatManager.js';
+import { ABILITIES } from '../src/combat/Skills.js';
+import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('High-Tier Class Abilities (Levels 25 -> MAX_PLAYER_LEVEL)', () => {
   it('merges all 34 new Warrior, Mage, Cleric, and Rogue abilities into ABILITIES up to MAX_PLAYER_LEVEL', () => {

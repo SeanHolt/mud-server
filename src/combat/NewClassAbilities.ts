@@ -1,13 +1,13 @@
-import { AbilityDef } from './Skills.js';
-import { CombatManager } from './CombatManager.js';
+import { CommandRegistry } from '../commands/CommandRegistry.js';
 import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
 import { LiveMob, LivePlayer } from '../world/Entities.js';
-import { Room } from '../world/Room.js';
 import { ItemStats } from '../world/ItemStats.js';
+import {
+  registerActiveSkillCommands,
+  calculateAbilityDamage as scaledClassDamage,
+} from './AbilityHelpers.js';
 import { AffectManager } from './Affects.js';
-import { BoonManager } from '../world/BoonManager.js';
-import { CommandRegistry } from '../commands/CommandRegistry.js';
-import { calculateAbilityDamage as scaledClassDamage, registerActiveSkillCommands } from './AbilityHelpers.js';
+import { AbilityDef } from './Skills.js';
 
 export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
   // =========================================================================
@@ -43,14 +43,16 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const maxH = ItemStats.getEffectiveMaxHp(recipient);
       const heal = Math.floor(ItemStats.getEffectiveStat(player, 'wis') * 6 + player.level * 6 + 40);
       recipient.hp = Math.min(maxH, recipient.hp + heal);
-      recipient.session.sendLine(`{YGolden light from LAY ON HANDS restores ${heal} HP! (${recipient.hp}/${maxH} HP){x`);
+      recipient.session.sendLine(
+        `{YGolden light from LAY ON HANDS restores ${heal} HP! (${recipient.hp}/${maxH} HP){x`,
+      );
       if (recipient.characterId !== player.characterId) {
         player.session.sendLine(`{YYou lay sacred hands upon ${recipient.name}, restoring ${heal} HP!{x`);
       }
       room.broadcast(`Warm golden light envelops ${recipient.name}.`, recipient.characterId);
     },
   },
-  'consecration': {
+  consecration: {
     name: 'consecration',
     classes: ['PALADIN'],
     minLevel: 28,
@@ -62,7 +64,10 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     execute(player, _target, room) {
       const dmg = scaledClassDamage(player, 'wis', 1.85, 28);
       player.session.sendLine('{YYou hallow the ground with CONSECRATION, searing all foes!{x');
-      room.broadcast(`Sacred golden runes ignite across the floor beneath ${player.name}!`, player.characterId);
+      room.broadcast(
+        `Sacred golden runes ignite across the floor beneath ${player.name}!`,
+        player.characterId,
+      );
       for (const mob of Array.from(room.mobs.values())) {
         if (mob.hp <= 0) continue;
         mob.hp -= dmg;
@@ -83,9 +88,19 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'str', 2.35, 50, mob);
       mob.hp -= dmg;
-      AffectManager.applyToMob(mob, { type: 'STUN', label: 'Hammer of Justice', isDebuff: true, durationSeconds: 5 });
-      player.session.sendLine(`{YYour HAMMER OF JUSTICE blasts ${mob.shortDesc} for ${dmg} damage and stuns them!{x`);
-      room.broadcast(`${player.name} hurls a blazing hammer of light into ${mob.shortDesc}!`, player.characterId);
+      AffectManager.applyToMob(mob, {
+        type: 'STUN',
+        label: 'Hammer of Justice',
+        isDebuff: true,
+        durationSeconds: 5,
+      });
+      player.session.sendLine(
+        `{YYour HAMMER OF JUSTICE blasts ${mob.shortDesc} for ${dmg} damage and stuns them!{x`,
+      );
+      room.broadcast(
+        `${player.name} hurls a blazing hammer of light into ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
   'avenging wrath': {
@@ -112,7 +127,9 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
         isDebuff: false,
         durationSeconds: 180,
       });
-      player.session.sendLine('{Y*** AVENGING WRATH! Radiant wings of light erupt from your shoulders! ***{x');
+      player.session.sendLine(
+        '{Y*** AVENGING WRATH! Radiant wings of light erupt from your shoulders! ***{x',
+      );
       room.broadcast(`Blinding golden wings unfurl behind ${player.name}!`, player.characterId);
     },
   },
@@ -124,7 +141,8 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     waitTicks: 7,
     targetType: 'OFFENSIVE',
     element: 'HOLY',
-    description: 'Apex Paladin Technique: Call down a solar verdict that obliterates an enemy and heals all allies.',
+    description:
+      'Apex Paladin Technique: Call down a solar verdict that obliterates an enemy and heals all allies.',
     execute(player, target, room) {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'str', 4.3, 145, mob);
@@ -133,8 +151,13 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       for (const ally of room.players.values()) {
         ally.hp = Math.min(ItemStats.getEffectiveMaxHp(ally), ally.hp + partyHeal);
       }
-      player.session.sendLine(`{Y*** JUDGEMENT OF DAWN! Solar radiance smites ${mob.shortDesc} for ${dmg} damage and heals allies for ${partyHeal} HP! ***{x`);
-      room.broadcast(`${player.name} calls down the JUDGEMENT OF DAWN upon ${mob.shortDesc}!`, player.characterId);
+      player.session.sendLine(
+        `{Y*** JUDGEMENT OF DAWN! Solar radiance smites ${mob.shortDesc} for ${dmg} damage and heals allies for ${partyHeal} HP! ***{x`,
+      );
+      room.broadcast(
+        `${player.name} calls down the JUDGEMENT OF DAWN upon ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
   // =========================================================================
@@ -154,7 +177,10 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const dmg = scaledClassDamage(player, 'int', 1.5, 10, mob);
       mob.hp -= dmg;
       player.session.sendLine(`{MYour SHADOW BOLT sears ${mob.shortDesc} for ${dmg} necrotic damage!{x`);
-      room.broadcast(`${player.name} hurls a crackling bolt of shadow at ${mob.shortDesc}!`, player.characterId);
+      room.broadcast(
+        `${player.name} hurls a crackling bolt of shadow at ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
   'siphon life': {
@@ -165,7 +191,8 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     waitTicks: 5,
     targetType: 'OFFENSIVE',
     element: 'SHADOW',
-    description: 'Drain an enemy’s essence, dealing shadow damage and healing yourself for 65% of damage dealt.',
+    description:
+      'Drain an enemy’s essence, dealing shadow damage and healing yourself for 65% of damage dealt.',
     execute(player, target, room) {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'int', 1.85, 22, mob);
@@ -173,7 +200,10 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const heal = Math.max(1, Math.floor(dmg * 0.65));
       player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + heal);
       player.session.sendLine(`{MYou SIPHON LIFE from ${mob.shortDesc} for ${dmg} damage (+${heal} HP)!{x`);
-      room.broadcast(`Crimson tendrils of life force stream from ${mob.shortDesc} into ${player.name}!`, player.characterId);
+      room.broadcast(
+        `Crimson tendrils of life force stream from ${mob.shortDesc} into ${player.name}!`,
+        player.characterId,
+      );
     },
   },
   'bone armor': {
@@ -243,7 +273,9 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
         damrollMod: 12,
         hitrollMod: 8,
       });
-      player.session.sendLine(`{M*** LICH FORM! Dark phylactery power surges through you (+${restore} Mana, Haste, +12 Dam)! ***{x`);
+      player.session.sendLine(
+        `{M*** LICH FORM! Dark phylactery power surges through you (+${restore} Mana, Haste, +12 Dam)! ***{x`,
+      );
       room.broadcast(`${player.name}'s eyes blaze with cold necromantic fire!`, player.characterId);
     },
   },
@@ -255,15 +287,21 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     waitTicks: 8,
     targetType: 'OFFENSIVE',
     element: 'SHADOW',
-    description: 'Apex Necromancer Spell: Rip the soul from an enemy for catastrophic damage, healing your HP & Mana.',
+    description:
+      'Apex Necromancer Spell: Rip the soul from an enemy for catastrophic damage, healing your HP & Mana.',
     execute(player, target, room) {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'int', 4.6, 165, mob);
       mob.hp -= dmg;
       player.hp = Math.min(ItemStats.getEffectiveMaxHp(player), player.hp + Math.floor(dmg * 0.5));
       player.mana = Math.min(ItemStats.getEffectiveMaxMana(player), player.mana + 120);
-      player.session.sendLine(`{M*** SOUL HARVEST! You tear ${mob.shortDesc}'s soul asunder for ${dmg} shadow damage! ***{x`);
-      room.broadcast(`${player.name} rips a shrieking vortex of soul energy from ${mob.shortDesc}!`, player.characterId);
+      player.session.sendLine(
+        `{M*** SOUL HARVEST! You tear ${mob.shortDesc}'s soul asunder for ${dmg} shadow damage! ***{x`,
+      );
+      room.broadcast(
+        `${player.name} rips a shrieking vortex of soul energy from ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
   // =========================================================================
@@ -282,7 +320,9 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'dex', 1.5, 9, mob);
       mob.hp -= dmg;
-      player.session.sendLine(`{GYour AIMED SHOT strikes ${mob.shortDesc}'s vital point for ${dmg} damage!{x`);
+      player.session.sendLine(
+        `{GYour AIMED SHOT strikes ${mob.shortDesc}'s vital point for ${dmg} damage!{x`,
+      );
       room.broadcast(`${player.name} lands a pinpoint strike on ${mob.shortDesc}!`, player.characterId);
     },
   },
@@ -299,11 +339,13 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const maxH = ItemStats.getEffectiveMaxHp(recipient);
       const heal = Math.floor(ItemStats.getEffectiveStat(player, 'wis') * 4.5 + player.level * 4 + 30);
       recipient.hp = Math.min(maxH, recipient.hp + heal);
-      recipient.session.sendLine(`{GSoothing forest vitality from NATURE'S MEND restores ${heal} HP! (${recipient.hp}/${maxH} HP){x`);
+      recipient.session.sendLine(
+        `{GSoothing forest vitality from NATURE'S MEND restores ${heal} HP! (${recipient.hp}/${maxH} HP){x`,
+      );
       room.broadcast(`Emerald leaves swirl gently around ${recipient.name}.`, recipient.characterId);
     },
   },
-  'volley': {
+  volley: {
     name: 'volley',
     classes: ['RANGER'],
     minLevel: 30,
@@ -315,7 +357,10 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     execute(player, _target, room) {
       const dmg = scaledClassDamage(player, 'dex', 1.85, 30);
       player.session.sendLine('{GYou unleash a blinding VOLLEY across every enemy in the room!{x');
-      room.broadcast(`${player.name} rains a deadly volley of projectiles across the room!`, player.characterId);
+      room.broadcast(
+        `${player.name} rains a deadly volley of projectiles across the room!`,
+        player.characterId,
+      );
       for (const mob of Array.from(room.mobs.values())) {
         if (mob.hp <= 0) continue;
         mob.hp -= dmg;
@@ -357,8 +402,13 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'dex', 4.45, 155, mob);
       mob.hp -= dmg;
-      player.session.sendLine(`{G*** APEX PREDATOR! Your lightning-fast barrage shreds ${mob.shortDesc} for ${dmg} damage! ***{x`);
-      room.broadcast(`${player.name} unleashes a relentless APEX PREDATOR barrage upon ${mob.shortDesc}!`, player.characterId);
+      player.session.sendLine(
+        `{G*** APEX PREDATOR! Your lightning-fast barrage shreds ${mob.shortDesc} for ${dmg} damage! ***{x`,
+      );
+      room.broadcast(
+        `${player.name} unleashes a relentless APEX PREDATOR barrage upon ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
 
@@ -379,7 +429,10 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const dmg = scaledClassDamage(player, 'dex', 1.45, 9, mob);
       mob.hp -= dmg;
       player.session.sendLine(`{CYour focused PALM STRIKE impacts ${mob.shortDesc} for ${dmg} damage!{x`);
-      room.broadcast(`${player.name} strikes ${mob.shortDesc} with a thunderous open palm!`, player.characterId);
+      room.broadcast(
+        `${player.name} strikes ${mob.shortDesc} with a thunderous open palm!`,
+        player.characterId,
+      );
     },
   },
   'mend chi': {
@@ -441,7 +494,9 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
         isDebuff: false,
         durationSeconds: 180,
       });
-      player.session.sendLine('{WYour chi crystallizes into an impenetrable IRON BODY (+35 AC, Sanctuary, Haste)!{x');
+      player.session.sendLine(
+        '{WYour chi crystallizes into an impenetrable IRON BODY (+35 AC, Sanctuary, Haste)!{x',
+      );
       room.broadcast(`A crystalline aura of pure chi surrounds ${player.name}!`, player.characterId);
     },
   },
@@ -453,13 +508,19 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     waitTicks: 7,
     targetType: 'OFFENSIVE',
     element: 'PHYSICAL',
-    description: 'Apex Monk Technique: Strike an enemy’s vital meridian point for catastrophic chi rupture damage.',
+    description:
+      'Apex Monk Technique: Strike an enemy’s vital meridian point for catastrophic chi rupture damage.',
     execute(player, target, room) {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'dex', 4.55, 160, mob);
       mob.hp -= dmg;
-      player.session.sendLine(`{Y*** TOUCH OF DEATH! You shatter ${mob.shortDesc}'s vital meridian for ${dmg} catastrophic damage! ***{x`);
-      room.broadcast(`${player.name} delivers the legendary TOUCH OF DEATH to ${mob.shortDesc}!`, player.characterId);
+      player.session.sendLine(
+        `{Y*** TOUCH OF DEATH! You shatter ${mob.shortDesc}'s vital meridian for ${dmg} catastrophic damage! ***{x`,
+      );
+      room.broadcast(
+        `${player.name} delivers the legendary TOUCH OF DEATH to ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
 
@@ -495,7 +556,10 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     execute(player, _target, room) {
       const dmg = scaledClassDamage(player, 'int', 2.05, 34);
       player.session.sendLine('{MYou unleash a blinding PRISM SPRAY of chromatic rays across the chamber!{x');
-      room.broadcast(`Dazzling beams of multi-colored light erupt from ${player.name}'s hands!`, player.characterId);
+      room.broadcast(
+        `Dazzling beams of multi-colored light erupt from ${player.name}'s hands!`,
+        player.characterId,
+      );
       for (const mob of Array.from(room.mobs.values())) {
         if (mob.hp <= 0) continue;
         mob.hp -= dmg;
@@ -519,11 +583,18 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
         isDebuff: false,
         durationSeconds: 180,
       });
-      player.session.sendLine('{Y*** TIME STOP! Reality crystallizes around your enemies while you accelerate! ***{x');
+      player.session.sendLine(
+        '{Y*** TIME STOP! Reality crystallizes around your enemies while you accelerate! ***{x',
+      );
       room.broadcast(`Time ripples violently around ${player.name}!`, player.characterId);
       for (const mob of Array.from(room.mobs.values())) {
         if (mob.hp <= 0) continue;
-        AffectManager.applyToMob(mob, { type: 'STUN', label: 'Temporal Stasis', isDebuff: true, durationSeconds: 6 });
+        AffectManager.applyToMob(mob, {
+          type: 'STUN',
+          label: 'Temporal Stasis',
+          isDebuff: true,
+          durationSeconds: 6,
+        });
       }
     },
   },
@@ -542,8 +613,13 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       mob.hp -= dmg;
       const maxM = ItemStats.getEffectiveMaxMana(player);
       player.mana = Math.min(maxM, player.mana + Math.floor(maxM * 0.5));
-      player.session.sendLine(`{M*** WISH OF POWER! Reality tears open, annihilating ${mob.shortDesc} for ${dmg} damage! ***{x`);
-      room.broadcast(`${player.name} reshapes reality with a WISH OF POWER against ${mob.shortDesc}!`, player.characterId);
+      player.session.sendLine(
+        `{M*** WISH OF POWER! Reality tears open, annihilating ${mob.shortDesc} for ${dmg} damage! ***{x`,
+      );
+      room.broadcast(
+        `${player.name} reshapes reality with a WISH OF POWER against ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
 
@@ -564,7 +640,10 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const dmg = scaledClassDamage(player, 'wis', 1.5, 10, mob);
       mob.hp -= dmg;
       player.session.sendLine(`{YYour EARTH SHOCK jolts ${mob.shortDesc} for ${dmg} shock damage!{x`);
-      room.broadcast(`${player.name} blasts ${mob.shortDesc} with a crack of earthen thunder!`, player.characterId);
+      room.broadcast(
+        `${player.name} blasts ${mob.shortDesc} with a crack of earthen thunder!`,
+        player.characterId,
+      );
     },
   },
   'healing rain': {
@@ -582,11 +661,13 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       for (const ally of room.players.values()) {
         const maxH = ItemStats.getEffectiveMaxHp(ally);
         ally.hp = Math.min(maxH, ally.hp + heal);
-        ally.session.sendLine(`  {G${player.name}'s Healing Rain restores ${heal} HP! (${ally.hp}/${maxH} HP){x`);
+        ally.session.sendLine(
+          `  {G${player.name}'s Healing Rain restores ${heal} HP! (${ally.hp}/${maxH} HP){x`,
+        );
       }
     },
   },
-  'bloodlust': {
+  bloodlust: {
     name: 'bloodlust',
     classes: ['SHAMAN'],
     minLevel: 50,
@@ -595,7 +676,9 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
     targetType: 'SELF_OR_ALLY',
     description: 'Unleash ancestral fury across all allies in the room (+10 Hit/Dam & Haste).',
     execute(player, _target, room) {
-      player.session.sendLine('{R*** BLOODLUST! Ancestral war-drums echo, empowering your entire party! ***{x');
+      player.session.sendLine(
+        '{R*** BLOODLUST! Ancestral war-drums echo, empowering your entire party! ***{x',
+      );
       room.broadcast(`${player.name} unleashes a primal roar of BLOODLUST!`, player.characterId);
       for (const ally of room.players.values()) {
         AffectManager.applyToPlayer(ally, {
@@ -610,7 +693,7 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       }
     },
   },
-  'stormstrike': {
+  stormstrike: {
     name: 'stormstrike',
     classes: ['SHAMAN'],
     minLevel: MAX_PLAYER_LEVEL,
@@ -623,15 +706,20 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const mob = target as LiveMob;
       const dmg = scaledClassDamage(player, 'wis', 4.5, 160, mob);
       mob.hp -= dmg;
-      player.session.sendLine(`{C*** STORMSTRIKE! Twin bolts of sky-fire and thunder obliterate ${mob.shortDesc} for ${dmg} damage! ***{x`);
-      room.broadcast(`${player.name} calls down a cataclysmic STORMSTRIKE upon ${mob.shortDesc}!`, player.characterId);
+      player.session.sendLine(
+        `{C*** STORMSTRIKE! Twin bolts of sky-fire and thunder obliterate ${mob.shortDesc} for ${dmg} damage! ***{x`,
+      );
+      room.broadcast(
+        `${player.name} calls down a cataclysmic STORMSTRIKE upon ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
 
   // =========================================================================
   // DRUID (Arch-Keeper of Nature — Levels 1 -> MAX_PLAYER_LEVEL)
   // =========================================================================
-  'wrath': {
+  wrath: {
     name: 'wrath',
     classes: ['DRUID'],
     minLevel: 1,
@@ -645,10 +733,13 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       const dmg = scaledClassDamage(player, 'wis', 1.5, 10, mob);
       mob.hp -= dmg;
       player.session.sendLine(`{YYour solar WRATH sears ${mob.shortDesc} for ${dmg} radiant damage!{x`);
-      room.broadcast(`${player.name} hurls a blazing lance of starlight at ${mob.shortDesc}!`, player.characterId);
+      room.broadcast(
+        `${player.name} hurls a blazing lance of starlight at ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
-  'rejuvenation': {
+  rejuvenation: {
     name: 'rejuvenation',
     classes: ['DRUID'],
     minLevel: 16,
@@ -668,11 +759,13 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
         durationSeconds: 180,
         acMod: 20,
       });
-      recipient.session.sendLine(`{GVerdant REJUVENATION restores ${heal} HP and hardens your skin (+20 AC)!{x`);
+      recipient.session.sendLine(
+        `{GVerdant REJUVENATION restores ${heal} HP and hardens your skin (+20 AC)!{x`,
+      );
       room.broadcast(`Swirling emerald blossoms restore ${recipient.name}.`, recipient.characterId);
     },
   },
-  'starfall': {
+  starfall: {
     name: 'starfall',
     classes: ['DRUID'],
     minLevel: 50,
@@ -707,15 +800,20 @@ export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
       mob.hp -= dmg;
       player.hp = ItemStats.getEffectiveMaxHp(player);
       player.mana = ItemStats.getEffectiveMaxMana(player);
-      player.session.sendLine(`{Y*** CELESTIAL ALIGNMENT! Astral fire obliterates ${mob.shortDesc} for ${dmg} damage and restores 100% HP/Mana! ***{x`);
-      room.broadcast(`${player.name} channels CELESTIAL ALIGNMENT upon ${mob.shortDesc}!`, player.characterId);
+      player.session.sendLine(
+        `{Y*** CELESTIAL ALIGNMENT! Astral fire obliterates ${mob.shortDesc} for ${dmg} damage and restores 100% HP/Mana! ***{x`,
+      );
+      room.broadcast(
+        `${player.name} channels CELESTIAL ALIGNMENT upon ${mob.shortDesc}!`,
+        player.characterId,
+      );
     },
   },
 };
 
 export function registerNewClassAbilityCommands(
   registry: CommandRegistry,
-  invokeAbility: (player: LivePlayer, rawArgs: string, world: import('../world/World.js').World) => void
+  invokeAbility: (player: LivePlayer, rawArgs: string, world: import('../world/World.js').World) => void,
 ): void {
-   registerActiveSkillCommands(registry, NEW_CLASS_ABILITIES, invokeAbility);
+  registerActiveSkillCommands(registry, NEW_CLASS_ABILITIES, invokeAbility);
 }

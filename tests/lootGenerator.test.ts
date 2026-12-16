@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestWorld } from './helpers/testFixtures.js';
 import { LootGenerator } from '../src/combat/LootGenerator.js';
+import { createTestMob, createTestWorld } from './helpers/testFixtures.js';
 
 describe('LootGenerator (Per-Mob Drops & Ascended Scaling)', () => {
   it('rolls 100% guaranteed LOOT_<id>_100 drops and scales stats when SCALED_LVL_X is present', () => {
@@ -26,6 +26,6 @@ describe('LootGenerator (Per-Mob Drops & Ascended Scaling)', () => {
     expect(drops.length).toBe(1);
     expect(drops[0].shortDesc).toContain('[Ascended Lvl 30]');
     expect(drops[0].properties.minLevel).toBe(30);
-    expect((drops[0].properties.hitroll as number)).toBeGreaterThan(2);
+    expect(drops[0].properties.hitroll as number).toBeGreaterThan(2);
   });
 });

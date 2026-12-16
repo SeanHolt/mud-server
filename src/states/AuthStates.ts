@@ -1,20 +1,20 @@
-import { scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { accounts } from "../db/schema.js";
-import { ClientSession } from "../network/ClientSession.js";
-import { ConnectionState, SessionRouter } from "./ConnectionState.js";
-import { CharacterSelectState } from "./CharacterStates.js";
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/index.js';
+import { accounts } from '../db/schema.js';
+import { ClientSession } from '../network/ClientSession.js';
+import { CharacterSelectState } from './CharacterStates.js';
+import { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(password, salt, 64).toString("hex");
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${hash}`;
 }
 
 function verifyPassword(password: string, stored: string): boolean {
-  const [salt, key] = stored.split(":");
-  const keyBuffer = Buffer.from(key, "hex");
+  const [salt, key] = stored.split(':');
+  const keyBuffer = Buffer.from(key, 'hex');
   const derivedKey = scryptSync(password, salt, 64);
   return timingSafeEqual(keyBuffer, derivedKey);
 }
@@ -23,40 +23,28 @@ export class LoginUsernameState implements ConnectionState {
   constructor(private router: SessionRouter) {}
 
   public enter(session: ClientSession): void {
-    session.sendLine("\r\n{Y=== Welcome to the Realm ==={x");
-    session.send("Enter your account username: ");
+    session.sendLine('\r\n{Y=== Welcome to the Realm ==={x');
+    session.send('Enter your account username: ');
   }
 
-  public async handleInput(
-    session: ClientSession,
-    input: string,
-  ): Promise<void> {
+  public async handleInput(session: ClientSession, input: string): Promise<void> {
     const username = input.trim().toLowerCase();
     if (!username) {
-      session.send("Enter your account username: ");
+      session.send('Enter your account username: ');
       return;
     }
 
     if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-      session.sendLine("{RUsername must be 3-20 alphanumeric characters.{x");
-      session.send("Enter your account username: ");
+      session.sendLine('{RUsername must be 3-20 alphanumeric characters.{x');
+      session.send('Enter your account username: ');
       return;
     }
 
-    const [existing] = await db
-      .select()
-      .from(accounts)
-      .where(eq(accounts.username, username));
+    const [existing] = await db.select().from(accounts).where(eq(accounts.username, username));
     if (existing) {
-      this.router.setState(
-        session,
-        new LoginPasswordState(this.router, existing),
-      );
+      this.router.setState(session, new LoginPasswordState(this.router, existing));
     } else {
-      this.router.setState(
-        session,
-        new RegisterPasswordState(this.router, username),
-      );
+      this.router.setState(session, new RegisterPasswordState(this.router, username));
     }
   }
 }
@@ -77,20 +65,17 @@ class LoginPasswordState implements ConnectionState {
     session.sendLine();
 
     if (!verifyPassword(input, this.account.passwordHash)) {
-      session.sendLine("{RInvalid password.{x");
+      session.sendLine('{RInvalid password.{x');
       this.router.setState(session, new LoginUsernameState(this.router));
       return;
     }
     if (this.account.isBanned) {
-      session.sendLine("{RThis account has been banned from the realm.{x");
+      session.sendLine('{RThis account has been banned from the realm.{x');
       session.disconnect();
       return;
     }
     session.accountId = this.account.id;
-    this.router.setState(
-      session,
-      new CharacterSelectState(this.router, this.account),
-    );
+    this.router.setState(session, new CharacterSelectState(this.router, this.account));
   }
 }
 
@@ -102,22 +87,17 @@ class RegisterPasswordState implements ConnectionState {
 
   public enter(session: ClientSession): void {
     session.setEcho(false);
-    session.send(
-      `Creating new account {G${this.username}{x. Choose a password (min 6 chars): `,
-    );
+    session.send(`Creating new account {G${this.username}{x. Choose a password (min 6 chars): `);
   }
 
-  public async handleInput(
-    session: ClientSession,
-    input: string,
-  ): Promise<void> {
+  public async handleInput(session: ClientSession, input: string): Promise<void> {
     session.setEcho(true);
     session.sendLine();
 
     if (input.length < 6) {
-      session.sendLine("{RPassword must be at least 6 characters.{x");
+      session.sendLine('{RPassword must be at least 6 characters.{x');
       session.setEcho(false);
-      session.send("Choose a password: ");
+      session.send('Choose a password: ');
       return;
     }
 
@@ -130,10 +110,7 @@ class RegisterPasswordState implements ConnectionState {
       .returning();
 
     session.accountId = created.id;
-    session.sendLine("{GAccount created!{x");
-    this.router.setState(
-      session,
-      new CharacterSelectState(this.router, created),
-    );
+    session.sendLine('{GAccount created!{x');
+    this.router.setState(session, new CharacterSelectState(this.router, created));
   }
 }

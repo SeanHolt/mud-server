@@ -68,7 +68,12 @@ export class RelicManager {
 
   public static syncWeaponStatsToRelic(item: LiveItem, level: number, weaponName: string): void {
     const p = item.properties;
-    const baseDice = typeof p.relicBaseDice === 'string' ? p.relicBaseDice : (typeof p.damageDice === 'string' ? p.damageDice : '2d6+4');
+    const baseDice =
+      typeof p.relicBaseDice === 'string'
+        ? p.relicBaseDice
+        : typeof p.damageDice === 'string'
+          ? p.damageDice
+          : '2d6+4';
     p.relicBaseDice = baseDice;
 
     const match = /^(\d+)d(\d+)([+-]\d+)?$/i.exec(baseDice.trim());
@@ -82,8 +87,18 @@ export class RelicManager {
       p.damageDice = `${baseCount + extraDice}d${sides}${totalBonus >= 0 ? `+${totalBonus}` : totalBonus}`;
     }
 
-    const baseHit = typeof p.relicBaseHitroll === 'number' ? p.relicBaseHitroll : (typeof p.hitroll === 'number' ? p.hitroll : 0);
-    const baseDam = typeof p.relicBaseDamroll === 'number' ? p.relicBaseDamroll : (typeof p.damroll === 'number' ? p.damroll : 0);
+    const baseHit =
+      typeof p.relicBaseHitroll === 'number'
+        ? p.relicBaseHitroll
+        : typeof p.hitroll === 'number'
+          ? p.hitroll
+          : 0;
+    const baseDam =
+      typeof p.relicBaseDamroll === 'number'
+        ? p.relicBaseDamroll
+        : typeof p.damroll === 'number'
+          ? p.damroll
+          : 0;
     p.relicBaseHitroll = baseHit;
     p.relicBaseDamroll = baseDam;
 
@@ -119,7 +134,7 @@ export class RelicManager {
       }
 
       player.session.sendLine(
-        `\r\n{M*** RELIC AWAKENING! ${player.relic.weaponName} has ascended to Tier ${player.relic.level}/${MAX_RELIC_LEVEL}! (+1 Relic Perk Point — type \`relic\`) ***{x`
+        `\r\n{M*** RELIC AWAKENING! ${player.relic.weaponName} has ascended to Tier ${player.relic.level}/${MAX_RELIC_LEVEL}! (+1 Relic Perk Point — type \`relic\`) ***{x`,
       );
     }
   }

@@ -1,118 +1,95 @@
-import { CommandRegistry } from "./CommandRegistry.js";
-import {
-  awardProfessionExp,
-  getProfessionExpForNextLevel,
-  GUILD_INFO,
-  GUILD_RECIPES,
-  GuildRecipeDef,
-  isRecipeKnownByPlayer,
-  MATERIALS,
-  ProfessionKey,
-} from "../world/ProfessionCatalog.js";
-import { PlayerPersistence } from "../db/PlayerPersistence.js";
-import { LiveItem, LivePlayer } from "../world/Entities.js";
-import { World } from "../world/World.js";
+import { PlayerPersistence } from '../db/PlayerPersistence.js';
+import { LiveItem, LivePlayer } from '../world/Entities.js';
 import {
   findInventoryItem,
   findInventoryItemWithIndex,
   findRoomPlayer,
   isAtServiceHub,
-} from "../world/PlayerUtils.js";
+} from '../world/PlayerUtils.js';
+import {
+  awardProfessionExp,
+  GUILD_INFO,
+  GUILD_RECIPES,
+  GuildRecipeDef,
+  getProfessionExpForNextLevel,
+  isRecipeKnownByPlayer,
+  MATERIALS,
+  ProfessionKey,
+} from '../world/ProfessionCatalog.js';
+import { World } from '../world/World.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 const MAX_ENHANCEMENTS_PER_ITEM = 3;
 
-function isAtGuildHall(
-  player: LivePlayer,
-  world: World,
-  requiredStation?: string,
-): boolean {
-  const flags = ["SAFE", "FORGE", "ALCHEMY"];
-  if (requiredStation && !flags.includes(requiredStation))
-    flags.push(requiredStation);
+function isAtGuildHall(player: LivePlayer, world: World, requiredStation?: string): boolean {
+  const flags = ['SAFE', 'FORGE', 'ALCHEMY'];
+  if (requiredStation && !flags.includes(requiredStation)) flags.push(requiredStation);
   return isAtServiceHub(player, world, flags);
 }
 
-export function grantMaterial(
-  player: LivePlayer,
-  materialKey: string,
-  qty: number,
-): void {
+export function grantMaterial(player: LivePlayer, materialKey: string, qty: number): void {
   if (qty <= 0 || !(materialKey in MATERIALS)) return;
   const cur = player.materials.get(materialKey) ?? 0;
   player.materials.set(materialKey, cur + qty);
   const matName = MATERIALS[materialKey].name;
-  player.session.sendLine(
-    `{C[Reagent] +${qty}x ${matName} added to your material pouch.{x`,
-  );
+  player.session.sendLine(`{C[Reagent] +${qty}x ${matName} added to your material pouch.{x`);
 }
 
-export function applyUpgradeToItem(
-  item: LiveItem,
-  recipe: GuildRecipeDef,
-): void {
+export function applyUpgradeToItem(item: LiveItem, recipe: GuildRecipeDef): void {
   const b = recipe.bonus;
   const p = item.properties;
 
   const addStat = (key: string, val?: number) => {
     if (!val) return;
-    const prev = typeof p[key] === "number" ? (p[key] as number) : 0;
+    const prev = typeof p[key] === 'number' ? (p[key] as number) : 0;
     p[key] = prev + val;
   };
 
-  addStat("ac", b.ac);
-  addStat("hitroll", b.hitroll);
-  addStat("damroll", b.damroll);
-  addStat("str", b.str);
-  addStat("dex", b.dex);
-  addStat("con", b.con);
-  addStat("int", b.int);
-  addStat("wis", b.wis);
-  addStat("maxHp", b.maxHp);
-  addStat("maxMana", b.maxMana);
+  addStat('ac', b.ac);
+  addStat('hitroll', b.hitroll);
+  addStat('damroll', b.damroll);
+  addStat('str', b.str);
+  addStat('dex', b.dex);
+  addStat('con', b.con);
+  addStat('int', b.int);
+  addStat('wis', b.wis);
+  addStat('maxHp', b.maxHp);
+  addStat('maxMana', b.maxMana);
 
-  if (b.procSpell && item.itemType === "WEAPON") {
+  if (b.procSpell && item.itemType === 'WEAPON') {
     p.procSpell = b.procSpell;
     p.procChance = b.procChance ?? 20;
   }
 
   if (b.wearAffect) {
-    const existing = Array.isArray(p.wearAffects)
-      ? [...(p.wearAffects as string[])]
-      : [];
+    const existing = Array.isArray(p.wearAffects) ? [...(p.wearAffects as string[])] : [];
     if (!existing.includes(b.wearAffect)) existing.push(b.wearAffect);
     p.wearAffects = existing;
   }
 
-  const prevCount =
-    typeof p.enhancementCount === "number" ? p.enhancementCount : 0;
+  const prevCount = typeof p.enhancementCount === 'number' ? p.enhancementCount : 0;
   const nextCount = prevCount + 1;
   p.enhancementCount = nextCount;
 
-  const cleanBase = item.shortDesc.replace(/\s*\{G\[\+\d+\]\{x$/, "");
+  const cleanBase = item.shortDesc.replace(/\s*\{G\[\+\d+\]\{x$/, '');
   item.shortDesc = `${cleanBase} {G[+${nextCount}]{x`;
 }
 
 export function registerProfessionCommands(registry: CommandRegistry): void {
   registry.register(
-    "guild",
+    'guild',
     async (player, args, world) => {
       const [subCmd, arg] = args.trim().split(/\s+/);
-      const action = (subCmd || "status").toLowerCase();
+      const action = (subCmd || 'status').toLowerCase();
 
-      if (action === "status") {
-        player.session.sendLine(
-          "\r\n{Y=== Crafting Guilds & Specialization ==={x",
-        );
+      if (action === 'status') {
+        player.session.sendLine('\r\n{Y=== Crafting Guilds & Specialization ==={x');
         if (!player.profession) {
-          player.session.sendLine(
-            "  Current Guild: {DNone (Characters may join 1 Crafting Guild){x\r\n",
-          );
+          player.session.sendLine('  Current Guild: {DNone (Characters may join 1 Crafting Guild){x\r\n');
           for (const [key, info] of Object.entries(GUILD_INFO) as Array<
             [ProfessionKey, (typeof GUILD_INFO)[ProfessionKey]]
           >) {
-            player.session.sendLine(
-              `  {G${key.padEnd(14)}{x - {W${info.title}{x: ${info.summary}`,
-            );
+            player.session.sendLine(`  {G${key.padEnd(14)}{x - {W${info.title}{x: ${info.summary}`);
           }
           player.session.sendLine(
             '\r\nType "guild join <blacksmithing|enchanting|alchemy|artificing>" at Town Square (#1).',
@@ -122,13 +99,11 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
 
         const info = GUILD_INFO[player.profession.profession];
         const nextXp = getProfessionExpForNextLevel(player.profession.level);
-        player.session.sendLine(
-          `  Guild        : {G${info.title}{x (${player.profession.profession})`,
-        );
+        player.session.sendLine(`  Guild        : {G${info.title}{x (${player.profession.profession})`);
         player.session.sendLine(
           `  Rank / Level : {YLevel ${player.profession.level}/100{x (XP: ${player.profession.exp}/${nextXp})`,
         );
-        player.session.sendLine("\r\n  {CKnown Recipes:{x");
+        player.session.sendLine('\r\n  {CKnown Recipes:{x');
 
         const guildRecipes = Object.values(GUILD_RECIPES).filter(
           (r) => r.profession === player.profession!.profession,
@@ -136,28 +111,26 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
         for (const r of guildRecipes) {
           const known = isRecipeKnownByPlayer(player, r);
           const badge = known
-            ? "{G[KNOWN]  {x"
-            : r.source === "VENDOR"
+            ? '{G[KNOWN]  {x'
+            : r.source === 'VENDOR'
               ? `{Y[${r.vendorGoldCost}g]{x`
-              : "{M[BOSS]   {x";
+              : '{M[BOSS]   {x';
           const matList = Object.entries(r.materials)
             .map(([k, q]) => `${q}x ${MATERIALS[k]?.name ?? k}`)
-            .join(", ");
+            .join(', ');
           player.session.sendLine(
             `    ${badge} {W${r.key.padEnd(20)}{x (Lvl ${r.requiredProfLevel}) - ${r.name}`,
           );
-          player.session.sendLine(
-            `             Requires: ${matList} -> ${r.description}`,
-          );
+          player.session.sendLine(`             Requires: ${matList} -> ${r.description}`);
         }
 
         player.session.sendLine(
-          "\r\nCommands: enhance <recipeKey> <item> | salvage <item> | guild buy <recipeKey> | guild leave",
+          '\r\nCommands: enhance <recipeKey> <item> | salvage <item> | guild buy <recipeKey> | guild leave',
         );
         return;
       }
 
-      if (action === "join") {
+      if (action === 'join') {
         if (player.profession) {
           player.session.sendLine(
             `{RYou are already a member of ${GUILD_INFO[player.profession.profession].title}. Use "guild leave" first.{x`,
@@ -165,16 +138,12 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
           return;
         }
         if (!isAtGuildHall(player, world)) {
-          player.session.sendLine(
-            "Visit Town Square (#1) or a Forge/Alchemy Hall to join a Crafting Guild.",
-          );
+          player.session.sendLine('Visit Town Square (#1) or a Forge/Alchemy Hall to join a Crafting Guild.');
           return;
         }
-        const chosen = (arg || "").toUpperCase() as ProfessionKey;
+        const chosen = (arg || '').toUpperCase() as ProfessionKey;
         if (!(chosen in GUILD_INFO)) {
-          player.session.sendLine(
-            "Valid guilds: blacksmithing, enchanting, alchemy, artificing.",
-          );
+          player.session.sendLine('Valid guilds: blacksmithing, enchanting, alchemy, artificing.');
           return;
         }
 
@@ -186,12 +155,12 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
         return;
       }
 
-      if (action === "leave") {
+      if (action === 'leave') {
         if (!player.profession) {
-          player.session.sendLine("You do not belong to a Crafting Guild.");
+          player.session.sendLine('You do not belong to a Crafting Guild.');
           return;
         }
-        if ((arg || "").toLowerCase() !== "confirm") {
+        if ((arg || '').toLowerCase() !== 'confirm') {
           player.session.sendLine(
             `{YLeaving ${GUILD_INFO[player.profession.profession].title} will reset your profession rank to 0. Type "guild leave confirm" to proceed.{x`,
           );
@@ -200,43 +169,37 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
         player.profession = null;
         player.knownRecipes.clear();
         await PlayerPersistence.savePlayer(player);
-        player.session.sendLine(
-          "{YYou have resigned from your Crafting Guild.{x",
-        );
+        player.session.sendLine('{YYou have resigned from your Crafting Guild.{x');
         return;
       }
 
-      if (action === "buy") {
+      if (action === 'buy') {
         if (!player.profession) {
-          player.session.sendLine(
-            "Join a Crafting Guild first (guild join <name>).",
-          );
+          player.session.sendLine('Join a Crafting Guild first (guild join <name>).');
           return;
         }
         if (!isAtGuildHall(player, world)) {
           player.session.sendLine(
-            "Visit Town Square (#1) or a Forge/Alchemy Hall to purchase Guild Recipes.",
+            'Visit Town Square (#1) or a Forge/Alchemy Hall to purchase Guild Recipes.',
           );
           return;
         }
-        const key = (arg || "").toLowerCase();
+        const key = (arg || '').toLowerCase();
         const recipe = GUILD_RECIPES[key];
         if (!recipe || recipe.profession !== player.profession.profession) {
-          player.session.sendLine(
-            `No vendor recipe matching '${arg || ""}' for your guild.`,
-          );
+          player.session.sendLine(`No vendor recipe matching '${arg || ''}' for your guild.`);
           return;
         }
-        if (recipe.source !== "VENDOR") {
+        if (recipe.source !== 'VENDOR') {
           player.session.sendLine(
-            recipe.source === "AUTO"
-              ? "That recipe is learned automatically once you reach its required profession level."
-              : "{MThat rare schematic cannot be bought — it drops exclusively from Raid, Dungeon, and Rift bosses!{x",
+            recipe.source === 'AUTO'
+              ? 'That recipe is learned automatically once you reach its required profession level.'
+              : '{MThat rare schematic cannot be bought — it drops exclusively from Raid, Dungeon, and Rift bosses!{x',
           );
           return;
         }
         if (player.knownRecipes.has(recipe.key)) {
-          player.session.sendLine("You already know that recipe.");
+          player.session.sendLine('You already know that recipe.');
           return;
         }
         if (player.gold < recipe.vendorGoldCost) {
@@ -256,55 +219,48 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       }
 
       player.session.sendLine(
-        "Usage: guild | guild join <name> | guild buy <recipeKey> | guild leave confirm",
+        'Usage: guild | guild join <name> | guild buy <recipeKey> | guild leave confirm',
       );
     },
-    ["profession", "prof"],
-    { category: "Crafting" },
+    ['profession', 'prof'],
+    { category: 'Crafting' },
   );
   registry.register(
-    "materials",
+    'materials',
     (player) => {
-      player.session.sendLine(
-        "\r\n{Y=== Crafting Reagent & Material Pouch ==={x",
-      );
-      const entries = Array.from(player.materials.entries()).filter(
-        ([, q]) => q > 0,
-      );
+      player.session.sendLine('\r\n{Y=== Crafting Reagent & Material Pouch ==={x');
+      const entries = Array.from(player.materials.entries()).filter(([, q]) => q > 0);
       if (entries.length === 0) {
         player.session.sendLine(
-          "  Your reagent pouch is empty. Slay monsters or salvage <item> to collect materials!",
+          '  Your reagent pouch is empty. Slay monsters or salvage <item> to collect materials!',
         );
         return;
       }
 
       for (const [key, qty] of entries) {
         const def = MATERIALS[key];
-        const color =
-          def?.rarity === "EPIC" ? "{M" : def?.rarity === "RARE" ? "{C" : "{W";
+        const color = def?.rarity === 'EPIC' ? '{M' : def?.rarity === 'RARE' ? '{C' : '{W';
         player.session.sendLine(
           `  ${color}${String(qty).padStart(3)}x ${key.padEnd(16)}{x - ${def ? `${def.name}: ${def.description}` : key}`,
         );
       }
       player.session.sendLine(
-        "\r\nTrade reagents to crafters with: trademat <materialKey> <amount> <player>",
+        '\r\nTrade reagents to crafters with: trademat <materialKey> <amount> <player>',
       );
     },
-    ["mats", "reagents"],
-    { category: "Crafting" },
+    ['mats', 'reagents'],
+    { category: 'Crafting' },
   );
 
   registry.register(
-    "trademat",
+    'trademat',
     async (player, args, world) => {
       const [matKeyRaw, qtyStr, targetKw] = args.trim().split(/\s+/);
-      const matKey = (matKeyRaw || "").toLowerCase();
-      const qty = Number.parseInt(qtyStr ?? "", 10);
+      const matKey = (matKeyRaw || '').toLowerCase();
+      const qty = Number.parseInt(qtyStr ?? '', 10);
 
       if (!matKey || Number.isNaN(qty) || qty <= 0 || !targetKw) {
-        player.session.sendLine(
-          "Usage: trademat <materialKey> <amount> <playerName>",
-        );
+        player.session.sendLine('Usage: trademat <materialKey> <amount> <playerName>');
         return;
       }
 
@@ -315,9 +271,7 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       }
 
       const room = world.rooms.get(player.roomId);
-      const recipient = room
-        ? findRoomPlayer(room, targetKw, player.characterId)
-        : undefined;
+      const recipient = room ? findRoomPlayer(room, targetKw, player.characterId) : undefined;
 
       if (!recipient || recipient.characterId === player.characterId) {
         player.session.sendLine("They aren't here.");
@@ -326,87 +280,64 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
 
       player.materials.set(matKey, owned - qty);
       if (owned - qty <= 0) player.materials.delete(matKey);
-      recipient.materials.set(
-        matKey,
-        (recipient.materials.get(matKey) ?? 0) + qty,
-      );
+      recipient.materials.set(matKey, (recipient.materials.get(matKey) ?? 0) + qty);
 
       await PlayerPersistence.savePlayer(player);
       await PlayerPersistence.savePlayer(recipient);
 
       const name = MATERIALS[matKey]?.name ?? matKey;
-      player.session.sendLine(
-        `{GYou hand ${qty}x ${name} to ${recipient.name}.{x`,
-      );
-      recipient.session.sendLine(
-        `{G${player.name} hands you ${qty}x ${name}.{x`,
-      );
+      player.session.sendLine(`{GYou hand ${qty}x ${name} to ${recipient.name}.{x`);
+      recipient.session.sendLine(`{G${player.name} hands you ${qty}x ${name}.{x`);
     },
     [],
-    { category: "Crafting" },
+    { category: 'Crafting' },
   );
 
   registry.register(
-    "salvage",
+    'salvage',
     async (player, args, world) => {
       if (!args) {
-        player.session.sendLine(
-          "Salvage which weapon or armor piece in your inventory?",
-        );
+        player.session.sendLine('Salvage which weapon or armor piece in your inventory?');
         return;
       }
       if (!isAtGuildHall(player, world)) {
-        player.session.sendLine(
-          "Visit Town Square (#1), a Forge, or an Alchemy Lab to salvage gear.",
-        );
+        player.session.sendLine('Visit Town Square (#1), a Forge, or an Alchemy Lab to salvage gear.');
         return;
       }
 
       const kw = args.trim().toLowerCase();
       const found = findInventoryItemWithIndex(player, kw);
       if (!found) {
-        player.session.sendLine(
-          "You aren't carrying anything matching that name.",
-        );
+        player.session.sendLine("You aren't carrying anything matching that name.");
         return;
       }
 
       const { item, index: itemIdx } = found;
-      if (item.itemType !== "WEAPON" && item.itemType !== "ARMOR") {
-        player.session.sendLine(
-          "Only weapons and armor can be salvaged for materials.",
-        );
+      if (item.itemType !== 'WEAPON' && item.itemType !== 'ARMOR') {
+        player.session.sendLine('Only weapons and armor can be salvaged for materials.');
         return;
       }
       if (item.properties.bound) {
-        player.session.sendLine(
-          `{R${item.shortDesc} is soulbound and cannot be salvaged.{x`,
-        );
+        player.session.sendLine(`{R${item.shortDesc} is soulbound and cannot be salvaged.{x`);
         return;
       }
 
       player.inventory.splice(itemIdx, 1);
 
-      const minLvl =
-        typeof item.properties.minLevel === "number"
-          ? item.properties.minLevel
-          : 1;
+      const minLvl = typeof item.properties.minLevel === 'number' ? item.properties.minLevel : 1;
       const isMagic = Boolean(
         item.properties.wearSpell ||
-        item.properties.procSpell ||
-        (Array.isArray(item.properties.wearAffects) &&
-          item.properties.wearAffects.length > 0),
+          item.properties.procSpell ||
+          (Array.isArray(item.properties.wearAffects) && item.properties.wearAffects.length > 0),
       );
 
-      player.session.sendLine(
-        `{YYou break down ${item.shortDesc} into raw crafting components:{x`,
-      );
-      if (isMagic || player.profession?.profession === "ENCHANTING") {
-        grantMaterial(player, "arcane_dust", 1 + Math.floor(minLvl / 8));
-        if (minLvl >= 15) grantMaterial(player, "astral_shard", 1);
+      player.session.sendLine(`{YYou break down ${item.shortDesc} into raw crafting components:{x`);
+      if (isMagic || player.profession?.profession === 'ENCHANTING') {
+        grantMaterial(player, 'arcane_dust', 1 + Math.floor(minLvl / 8));
+        if (minLvl >= 15) grantMaterial(player, 'astral_shard', 1);
       } else {
-        grantMaterial(player, "iron_ingot", 1 + Math.floor(minLvl / 8));
-        if (minLvl >= 18) grantMaterial(player, "wyrm_scale", 1);
+        grantMaterial(player, 'iron_ingot', 1 + Math.floor(minLvl / 8));
+        if (minLvl >= 18) grantMaterial(player, 'wyrm_scale', 1);
       }
 
       if (player.profession) {
@@ -414,51 +345,38 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       }
       await PlayerPersistence.savePlayer(player);
     },
-    ["disenchant"],
-    { category: "Crafting" },
+    ['disenchant'],
+    { category: 'Crafting' },
   );
   registry.register(
-    "learn",
+    'learn',
     async (player, args) => {
       if (!args) {
-        player.session.sendLine(
-          "Learn which schematic scroll from your inventory?",
-        );
+        player.session.sendLine('Learn which schematic scroll from your inventory?');
         return;
       }
       if (!player.profession) {
-        player.session.sendLine(
-          "Join a Crafting Guild (guild join <name>) before studying schematics.",
-        );
+        player.session.sendLine('Join a Crafting Guild (guild join <name>) before studying schematics.');
         return;
       }
 
       const kw = args.trim().toLowerCase();
       const found = findInventoryItemWithIndex(player, kw);
       if (!found) {
-        player.session.sendLine(
-          "You aren't carrying any schematic scroll matching that name.",
-        );
+        player.session.sendLine("You aren't carrying any schematic scroll matching that name.");
         return;
       }
 
       const { item: scroll, index: idx } = found;
       if (idx === -1) {
-        player.session.sendLine(
-          "You aren't carrying any schematic matching that name.",
-        );
+        player.session.sendLine("You aren't carrying any schematic matching that name.");
         return;
       }
 
-      const recipeKey =
-        typeof scroll.properties.recipeKey === "string"
-          ? scroll.properties.recipeKey
-          : "";
+      const recipeKey = typeof scroll.properties.recipeKey === 'string' ? scroll.properties.recipeKey : '';
       const recipe = GUILD_RECIPES[recipeKey];
       if (!recipe) {
-        player.session.sendLine(
-          "That item is not a readable crafting schematic.",
-        );
+        player.session.sendLine('That item is not a readable crafting schematic.');
         return;
       }
       if (recipe.profession !== player.profession.profession) {
@@ -468,7 +386,7 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
         return;
       }
       if (player.knownRecipes.has(recipe.key)) {
-        player.session.sendLine("You already know this schematic!");
+        player.session.sendLine('You already know this schematic!');
         return;
       }
 
@@ -480,22 +398,20 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       );
     },
     [],
-    { category: "Crafting" },
+    { category: 'Crafting' },
   );
 
   registry.register(
-    "enhance",
+    'enhance',
     async (player, args, world) => {
       if (!player.profession) {
-        player.session.sendLine(
-          "Join a Crafting Guild first (guild join <name>).",
-        );
+        player.session.sendLine('Join a Crafting Guild first (guild join <name>).');
         return;
       }
 
       const [recipeKeyRaw, ...itemRest] = args.trim().split(/\s+/);
-      const recipeKey = (recipeKeyRaw || "").toLowerCase();
-      const itemKw = itemRest.join(" ").trim().toLowerCase();
+      const recipeKey = (recipeKeyRaw || '').toLowerCase();
+      const itemKw = itemRest.join(' ').trim().toLowerCase();
 
       if (!recipeKey) {
         player.session.sendLine(
@@ -514,9 +430,7 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
 
       const station = GUILD_INFO[player.profession.profession].stationFlag;
       if (!isAtGuildHall(player, world, station)) {
-        player.session.sendLine(
-          `Visit Town Square (#1) or a ${station} station to perform this work.`,
-        );
+        player.session.sendLine(`Visit Town Square (#1) or a ${station} station to perform this work.`);
         return;
       }
 
@@ -530,15 +444,12 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
         }
       }
 
-      if (recipe.upgradeType === "ELIXIR") {
+      if (recipe.upgradeType === 'ELIXIR') {
         const basePotion =
-          Array.from(world.itemPrototypes.values()).find(
-            (it) => it.itemType === "CONSUMABLE",
-          ) ?? Array.from(world.itemPrototypes.values())[0];
+          Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'CONSUMABLE') ??
+          Array.from(world.itemPrototypes.values())[0];
         if (!basePotion) {
-          player.session.sendLine(
-            "{RNo base consumable template exists in the world database.{x",
-          );
+          player.session.sendLine('{RNo base consumable template exists in the world database.{x');
           return;
         }
 
@@ -553,7 +464,7 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
           keywords: `elixir draught ${recipe.key}`,
           shortDesc: `{C${recipe.name}{x`,
           longDesc: `A masterfully distilled alchemical draught (${recipe.description}).`,
-          itemType: "CONSUMABLE",
+          itemType: 'CONSUMABLE',
           wearSlot: null,
           properties: {
             healHp: recipe.bonus.elixirHealHp ?? 250,
@@ -564,9 +475,7 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
 
         awardProfessionExp(player, recipe.expGain);
         await PlayerPersistence.savePlayer(player);
-        player.session.sendLine(
-          `{G*** You distill ${recipe.name} and place it in your pack! ***{x`,
-        );
+        player.session.sendLine(`{G*** You distill ${recipe.name} and place it in your pack! ***{x`);
         return;
       }
 
@@ -583,13 +492,13 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
         );
         return;
       }
-      if (targetItem.itemType !== "WEAPON" && targetItem.itemType !== "ARMOR") {
-        player.session.sendLine("Only weapons and armor can be enhanced.");
+      if (targetItem.itemType !== 'WEAPON' && targetItem.itemType !== 'ARMOR') {
+        player.session.sendLine('Only weapons and armor can be enhanced.');
         return;
       }
 
       const curEnhancements =
-        typeof targetItem.properties.enhancementCount === "number"
+        typeof targetItem.properties.enhancementCount === 'number'
           ? targetItem.properties.enhancementCount
           : 0;
       if (curEnhancements >= MAX_ENHANCEMENTS_PER_ITEM) {
@@ -609,11 +518,9 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       awardProfessionExp(player, recipe.expGain);
       await PlayerPersistence.savePlayer(player);
 
-      player.session.sendLine(
-        `{G*** Success! You apply '${recipe.name}' to ${targetItem.shortDesc}! ***{x`,
-      );
+      player.session.sendLine(`{G*** Success! You apply '${recipe.name}' to ${targetItem.shortDesc}! ***{x`);
     },
-    ["temper"],
-    { category: "Crafting" },
+    ['temper'],
+    { category: 'Crafting' },
   );
 }

@@ -1,13 +1,13 @@
-import http from 'node:http';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
+import http from 'node:http';
 import { desc, eq } from 'drizzle-orm';
+import { AuditLogger } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
-import { accounts, characters } from '../db/schema.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
+import { accounts } from '../db/schema.js';
+import { FeatureFlags } from '../engine/FeatureFlags.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { World } from '../world/World.js';
-import { AuditLogger } from '../db/AuditLogger.js';
-import { FeatureFlags } from '../engine/FeatureFlags.js';
 
 function verifyPassword(password: string, stored: string): boolean {
   const [salt, key] = stored.split(':');
@@ -33,7 +33,9 @@ async function authenticateAdmin(req: http.IncomingMessage): Promise<string | nu
 function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let raw = '';
-    req.on('data', (chunk) => { raw += chunk; });
+    req.on('data', (chunk) => {
+      raw += chunk;
+    });
     req.on('end', () => {
       try {
         resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
@@ -51,7 +53,7 @@ function sendJson(res: http.ServerResponse, status: number, payload: unknown): v
 }
 
 export class AdminApiHandler {
-  constructor(private world: World) { }
+  constructor(private world: World) {}
 
   public async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
     const url = req.url ?? '';
@@ -74,8 +76,12 @@ export class AdminApiHandler {
       for (const room of this.world.rooms.values()) {
         totalLiveMobs += room.mobs.size;
         const fighters = [
-          ...Array.from(room.players.values()).filter((p) => p.targetId).map((p) => `${p.name} (Player)`),
-          ...Array.from(room.mobs.values()).filter((m) => m.targetId).map((m) => `${m.shortDesc} (Mob)`),
+          ...Array.from(room.players.values())
+            .filter((p) => p.targetId)
+            .map((p) => `${p.name} (Player)`),
+          ...Array.from(room.mobs.values())
+            .filter((m) => m.targetId)
+            .map((m) => `${m.shortDesc} (Mob)`),
         ];
         if (fighters.length > 0) {
           activeCombats.push({ roomId: room.id, roomTitle: room.title, participants: fighters });
@@ -179,7 +185,9 @@ export class AdminApiHandler {
         player.targetId = undefined;
         player.roomId = destRoom.id;
         destRoom.players.set(player.characterId, player);
-        player.session.sendLine(`\r\n{YYou have been transferred to ${destRoom.title} by an administrator.{x`);
+        player.session.sendLine(
+          `\r\n{YYou have been transferred to ${destRoom.title} by an administrator.{x`,
+        );
       } else if (action === 'kick') {
         await PlayerPersistence.savePlayer(player);
         player.session.sendLine('\r\n{RYou have been disconnected by an administrator.{x');

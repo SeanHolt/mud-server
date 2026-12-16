@@ -1,22 +1,22 @@
-import { randomUUID } from "node:crypto";
-import { db } from "../db/index.js";
+import { randomUUID } from 'node:crypto';
+import { db } from '../db/index.js';
 import {
-  zones,
-  roomTemplates,
-  mobTemplates,
-  itemTemplates,
-  scripts,
-  quests,
-  recipes,
-  SetTierConfig,
-  equipmentSets,
   dungeonTemplates,
+  equipmentSets,
+  itemTemplates,
+  mobTemplates,
+  quests,
   RoomSpawnRecord,
+  recipes,
   roomSpawns,
-} from "../db/schema.js";
-import { Room } from "./Room.js";
-import { LiveItem, LiveMob, LivePlayer } from "./Entities.js";
-import { syncEquipmentSetsFromWorld } from "./EquipmentSets.js";
+  roomTemplates,
+  SetTierConfig,
+  scripts,
+  zones,
+} from '../db/schema.js';
+import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
+import { syncEquipmentSetsFromWorld } from './EquipmentSets.js';
+import { Room } from './Room.js';
 
 export type MobTemplate = typeof mobTemplates.$inferSelect;
 export type ItemTemplate = typeof itemTemplates.$inferSelect;
@@ -27,7 +27,7 @@ export type RecipeRecord = typeof recipes.$inferSelect;
 export type DungeonTemplate = typeof dungeonTemplates.$inferSelect;
 
 export interface ZoneSpawnEntry {
-  kind: "MOB" | "ITEM";
+  kind: 'MOB' | 'ITEM';
   templateId: number;
   roomId: number;
   maxRoom?: number | null;
@@ -57,7 +57,7 @@ export class World {
     for (const sp of this.roomSpawns.values()) {
       const room = this.rooms.get(sp.roomId);
       if (!room) continue;
-      const kind = sp.kind === "ITEM" ? "ITEM" : "MOB";
+      const kind = sp.kind === 'ITEM' ? 'ITEM' : 'MOB';
       const list = this.spawnsByZone.get(room.zoneId) ?? [];
       list.push({
         kind,
@@ -82,10 +82,7 @@ export class World {
         mob.longDesc = proto.longDesc;
         mob.level = proto.level;
         mob.maxHp = proto.maxHp;
-        mob.hp = Math.max(
-          1,
-          Math.min(proto.maxHp, Math.round(proto.maxHp * hpRatio)),
-        );
+        mob.hp = Math.max(1, Math.min(proto.maxHp, Math.round(proto.maxHp * hpRatio)));
         mob.damageDice = proto.damageDice;
         mob.expReward = proto.expReward;
         mob.goldReward = proto.goldReward;
@@ -211,25 +208,16 @@ export class World {
 
     for (const r of this.rooms.values()) {
       for (const m of r.mobs.values()) {
-        worldMobCounts.set(
-          m.templateId,
-          (worldMobCounts.get(m.templateId) ?? 0) + 1,
-        );
+        worldMobCounts.set(m.templateId, (worldMobCounts.get(m.templateId) ?? 0) + 1);
       }
       for (const it of r.items) {
         if (it.templateId > 0) {
-          worldItemCounts.set(
-            it.templateId,
-            (worldItemCounts.get(it.templateId) ?? 0) + 1,
-          );
+          worldItemCounts.set(it.templateId, (worldItemCounts.get(it.templateId) ?? 0) + 1);
         }
         if (it.contents) {
           for (const inner of it.contents) {
             if (inner.templateId > 0) {
-              worldItemCounts.set(
-                inner.templateId,
-                (worldItemCounts.get(inner.templateId) ?? 0) + 1,
-              );
+              worldItemCounts.set(inner.templateId, (worldItemCounts.get(inner.templateId) ?? 0) + 1);
             }
           }
         }
@@ -245,22 +233,18 @@ export class World {
       worldItemCounts: Map<number, number>;
     },
   ): number {
-    if (
-      this.spawnsByZone.size === 0 &&
-      (this.mobPrototypes.size > 0 || this.itemPrototypes.size > 0)
-    ) {
+    if (this.spawnsByZone.size === 0 && (this.mobPrototypes.size > 0 || this.itemPrototypes.size > 0)) {
       this.rebuildSpawnIndex();
     }
     const entries = this.spawnsByZone.get(zoneId) ?? [];
-    const { worldMobCounts, worldItemCounts } =
-      sharedCounts ?? this.computeLiveWorldCounts();
+    const { worldMobCounts, worldItemCounts } = sharedCounts ?? this.computeLiveWorldCounts();
     let spawnedCount = 0;
 
     for (const entry of entries) {
       const room = this.rooms.get(entry.roomId);
       if (!room) continue;
 
-      if (entry.kind === "MOB") {
+      if (entry.kind === 'MOB') {
         const proto = this.mobPrototypes.get(entry.templateId);
         if (!proto) continue;
 
@@ -269,9 +253,7 @@ export class World {
         const curWorldCount = worldMobCounts.get(proto.id) ?? 0;
         if (worldLimit !== null && curWorldCount >= worldLimit) continue;
 
-        const curRoomCount = Array.from(room.mobs.values()).filter(
-          (m) => m.templateId === proto.id,
-        ).length;
+        const curRoomCount = Array.from(room.mobs.values()).filter((m) => m.templateId === proto.id).length;
         if (curRoomCount >= roomLimit) continue;
 
         const mob: LiveMob = {
@@ -301,9 +283,7 @@ export class World {
         const curWorldCount = worldItemCounts.get(proto.id) ?? 0;
         if (worldLimit !== null && curWorldCount >= worldLimit) continue;
 
-        const curRoomCount = room.items.filter(
-          (it) => it.templateId === proto.id,
-        ).length;
+        const curRoomCount = room.items.filter((it) => it.templateId === proto.id).length;
         if (curRoomCount >= roomLimit) continue;
 
         room.items.push({
@@ -326,24 +306,17 @@ export class World {
   }
 
   public resetDueZones(): number[] {
-    if (
-      this.spawnsByZone.size === 0 &&
-      (this.mobPrototypes.size > 0 || this.itemPrototypes.size > 0)
-    ) {
+    if (this.spawnsByZone.size === 0 && (this.mobPrototypes.size > 0 || this.itemPrototypes.size > 0)) {
       this.rebuildSpawnIndex();
     }
     const now = Date.now();
     const sharedCounts = this.computeLiveWorldCounts();
     const resetZoneIds: number[] = [];
 
-    const allZoneIds = new Set<number>([
-      ...this.zones.keys(),
-      ...this.spawnsByZone.keys(),
-    ]);
+    const allZoneIds = new Set<number>([...this.zones.keys(), ...this.spawnsByZone.keys()]);
     for (const zoneId of allZoneIds) {
       const zoneMeta = this.zones.get(zoneId);
-      const intervalMs =
-        Math.max(1, zoneMeta?.resetIntervalMinutes ?? 15) * 60_000;
+      const intervalMs = Math.max(1, zoneMeta?.resetIntervalMinutes ?? 15) * 60_000;
       const lastReset = this.zoneLastResetAt.get(zoneId) ?? 0;
       if (now - lastReset >= intervalMs) {
         this.resetZone(zoneId, sharedCounts);
@@ -356,10 +329,7 @@ export class World {
   public resetWorld(): void {
     this.rebuildSpawnIndex();
     const sharedCounts = this.computeLiveWorldCounts();
-    const allZoneIds = new Set<number>([
-      ...this.zones.keys(),
-      ...this.spawnsByZone.keys(),
-    ]);
+    const allZoneIds = new Set<number>([...this.zones.keys(), ...this.spawnsByZone.keys()]);
     for (const zoneId of allZoneIds) {
       this.resetZone(zoneId, sharedCounts);
     }

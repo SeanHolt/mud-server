@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Immortal wizhelp Command', () => {
   it('lists primary builderOnly commands without aliases and blocks regular players', async () => {

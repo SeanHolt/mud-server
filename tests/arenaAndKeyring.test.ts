@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { ArenaManager } from '../src/combat/ArenaManager.js';
 import { addKeyToKeyring, hasKeyForDoor } from '../src/commands/KeyringCommands.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Arena Duels & Player Keyring', () => {
   it('handles challenge, acceptance, stake escrow, and spectator wagers', () => {

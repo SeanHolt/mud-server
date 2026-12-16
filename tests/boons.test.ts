@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
-import { BoonManager } from '../src/world/BoonManager.js';
-import { CommandRegistry } from '../src/commands/CommandRegistry.js';
 import { registerBoonCommands } from '../src/commands/BoonCommands.js';
+import { CommandRegistry } from '../src/commands/CommandRegistry.js';
+import { BoonManager } from '../src/world/BoonManager.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Immortal Bestowable Timed Boons', () => {
   it('grants realm-wide and personal boons and lists them via boons command', async () => {

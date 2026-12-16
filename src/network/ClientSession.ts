@@ -1,8 +1,8 @@
-import { EventEmitter } from "node:events";
-import { AnsiFormatter } from "./AnsiFormatter.js";
-import { sprintf } from "../utils/sprintf.js";
+import { EventEmitter } from 'node:events';
+import { sprintf } from '../utils/sprintf.js';
+import { AnsiFormatter } from './AnsiFormatter.js';
 
-export type ProtocolType = "TELNET" | "WEBSOCKET";
+export type ProtocolType = 'TELNET' | 'WEBSOCKET';
 
 export interface TransportAdapter {
   write(data: string): void;
@@ -20,8 +20,9 @@ export class ClientSession extends EventEmitter {
   private transport: TransportAdapter;
   public terminalWidth = 80;
   public terminalHeight = 24;
-  public clientName = "unknown";
+  public clientName = 'unknown';
   public gmcpEnabled = false;
+  public gmcpSupports: Set<string> | null = null;
   public isQuietMode = false;
   public missedMessages: string[] = [];
   private pagedQueue: string[] = [];
@@ -32,29 +33,56 @@ export class ClientSession extends EventEmitter {
     this.protocol = protocol;
     this.transport = transport;
   }
+  public setGmcpSupports(modules: string[]): void {
+    this.gmcpSupports = new Set(modules.map((m) => m.trim().split(/\s+/)[0].toLowerCase()).filter(Boolean));
+  }
+
+  public addGmcpSupports(modules: string[]): void {
+    if (!this.gmcpSupports) this.gmcpSupports = new Set();
+    for (const m of modules) {
+      const pkg = m.trim().split(/\s+/)[0].toLowerCase();
+      if (pkg) this.gmcpSupports.add(pkg);
+    }
+  }
+
+  public removeGmcpSupports(modules: string[]): void {
+    if (!this.gmcpSupports) return;
+    for (const m of modules) {
+      const pkg = m.trim().split(/\s+/)[0].toLowerCase();
+      if (pkg) this.gmcpSupports.delete(pkg);
+    }
+  }
+
+  public supportsGmcpPackage(pkg: string): boolean {
+    if (!this.gmcpSupports) return true; // Default allow until Core.Supports.Set narrows it
+    const lower = pkg.toLowerCase();
+    if (lower.startsWith('core.')) return true;
+    for (const sub of this.gmcpSupports) {
+      if (lower === sub || lower.startsWith(`${sub}.`)) return true;
+    }
+    return false;
+  }
   public sendGmcp(pkg: string, data: unknown): void {
-    if (
-      this.protocol === "TELNET" &&
-      this.gmcpEnabled &&
-      this.transport.writeRaw
-    ) {
-      const payload = Buffer.from(`${pkg} ${JSON.stringify(data)}`, "utf8");
+    if (!this.supportsGmcpPackage(pkg)) return;
+    if (this.protocol === 'TELNET' && this.gmcpEnabled && this.transport.writeRaw) {
+      const payload =
+        data === undefined ? Buffer.from(pkg, 'utf8') : Buffer.from(`${pkg} ${JSON.stringify(data)}`, 'utf8');
       const packet = Buffer.concat([
         Buffer.from([0xff, 0xfa, 0xc9]), // IAC SB GMCP (201)
         payload,
         Buffer.from([0xff, 0xf0]), // IAC SE
       ]);
       this.transport.writeRaw(packet);
-    } else if (this.protocol === "WEBSOCKET") {
+    } else if (this.protocol === 'WEBSOCKET') {
       // Optional: WebSocket clients can also receive structured GMCP frames if desired
-      this.emit("gmcpOut", { pkg, data });
+      this.emit('gmcpOut', { pkg, data });
     }
   }
 
   public send(text: string, bypassQuiet = false): void {
     const formatted = AnsiFormatter.format(text, this.colorEnabled);
     if (this.isQuietMode && !bypassQuiet) {
-      const cleaned = formatted.replace(/^\r?\n+/, "").trimEnd();
+      const cleaned = formatted.replace(/^\r?\n+/, '').trimEnd();
       if (cleaned) {
         this.missedMessages.push(cleaned);
         if (this.missedMessages.length > 100) this.missedMessages.shift();
@@ -68,12 +96,8 @@ export class ClientSession extends EventEmitter {
     this.send(sprintf(template, ...args), false);
   }
 
-  public sendLine(
-    text = "",
-    bypassQuietOrArg?: boolean | unknown,
-    ...restArgs: unknown[]
-  ): void {
-    if (typeof bypassQuietOrArg === "boolean" && restArgs.length === 0) {
+  public sendLine(text = '', bypassQuietOrArg?: boolean | unknown, ...restArgs: unknown[]): void {
+    if (typeof bypassQuietOrArg === 'boolean' && restArgs.length === 0) {
       this.send(`${text}\r\n`, bypassQuietOrArg);
       return;
     }
@@ -123,7 +147,7 @@ export class ClientSession extends EventEmitter {
     if (this.pagedQueue.length === 0) return false;
 
     const cmd = rawInput.trim().toLowerCase();
-    if (cmd === "q" || cmd === "quit" || cmd === "stop") {
+    if (cmd === 'q' || cmd === 'quit' || cmd === 'stop') {
       const skipped = this.pagedQueue.length;
       this.pagedQueue = [];
       this.sendLine(`{Y[Pager stopped — ${skipped} line(s) skipped]{x`);
@@ -148,7 +172,7 @@ export class ClientSession extends EventEmitter {
     const trimmed = rawLine.trim();
     if (trimmed.length === 0) {
       if (this.hasPendingPage()) {
-        this.commandQueue.push("");
+        this.commandQueue.push('');
       }
       return;
     }
@@ -158,14 +182,14 @@ export class ClientSession extends EventEmitter {
     const isFreeTextOrAlias =
       this.isQuietMode ||
       lower.startsWith("'") ||
-      lower.startsWith(":") ||
+      lower.startsWith(':') ||
       /^(say|ooc|gossip|tell|reply|gtell|gt|ctell|cc|shout|yell|emote|pose|alias|note|mail|clan\s+motd)\b/.test(
         lower,
       );
 
-    if (!isFreeTextOrAlias && trimmed.includes(";")) {
+    if (!isFreeTextOrAlias && trimmed.includes(';')) {
       const parts = trimmed
-        .split(";")
+        .split(';')
         .map((part) => part.trim())
         .filter((part) => part.length > 0);
       for (const part of parts) {
@@ -182,7 +206,7 @@ export class ClientSession extends EventEmitter {
   }
   public setEcho(enabled: boolean): void {
     // Telnet IAC WILL ECHO (255, 251, 1) hides client local echo; IAC WONT ECHO (255, 252, 1) restores it
-    if (this.protocol === "TELNET" && this.transport.writeRaw) {
+    if (this.protocol === 'TELNET' && this.transport.writeRaw) {
       this.transport.writeRaw(Buffer.from([0xff, enabled ? 0xfc : 0xfb, 0x01]));
     }
   }

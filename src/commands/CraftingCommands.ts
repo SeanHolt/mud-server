@@ -1,6 +1,6 @@
-import { CommandRegistry } from './CommandRegistry.js';
 import { LivePlayer } from '../world/Entities.js';
-import { World, RecipeRecord } from '../world/World.js';
+import { RecipeRecord } from '../world/World.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 const roomGatherCooldowns: Map<number, number> = new Map();
 
@@ -24,9 +24,14 @@ export function registerCraftingCommands(registry: CommandRegistry): void {
       const resultProto = world.itemPrototypes.get(r.resultItemId);
       const station = r.stationFlag ? ` [{CRequires: ${r.stationFlag}{x]` : '';
       const ingText = r.ingredients
-        .map((ing) => `${ing.count}x ${world.itemPrototypes.get(ing.itemTemplateId)?.shortDesc ?? `Item #${ing.itemTemplateId}`}`)
+        .map(
+          (ing) =>
+            `${ing.count}x ${world.itemPrototypes.get(ing.itemTemplateId)?.shortDesc ?? `Item #${ing.itemTemplateId}`}`,
+        )
         .join(', ');
-      player.session.sendLine(`  [{G#${r.id}{x] {W${r.name}{x -> ${resultProto?.shortDesc ?? 'Unknown'} (Lvl ${r.minLevel})${station}`);
+      player.session.sendLine(
+        `  [{G#${r.id}{x] {W${r.name}{x -> ${resultProto?.shortDesc ?? 'Unknown'} (Lvl ${r.minLevel})${station}`,
+      );
       player.session.sendLine(`       Needs: ${ingText || 'Nothing'}`);
     }
   });
@@ -99,44 +104,48 @@ export function registerCraftingCommands(registry: CommandRegistry): void {
     room.broadcast(`${player.name} crafts ${resultProto.shortDesc}.`, player.characterId);
   });
 
-  registry.register('gather', (player, _args, world) => {
-    const room = world.rooms.get(player.roomId);
-    if (!room) return;
+  registry.register(
+    'gather',
+    (player, _args, world) => {
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
 
-    const gatherFlag = room.flags.find((f) => f.startsWith('GATHER_'));
-    if (!gatherFlag) {
-      player.session.sendLine('There are no raw materials to gather here.');
-      return;
-    }
+      const gatherFlag = room.flags.find((f) => f.startsWith('GATHER_'));
+      if (!gatherFlag) {
+        player.session.sendLine('There are no raw materials to gather here.');
+        return;
+      }
 
-    const now = Date.now();
-    const readyAt = roomGatherCooldowns.get(room.id) ?? 0;
-    if (now < readyAt) {
-      const secs = Math.ceil((readyAt - now) / 1000);
-      player.session.sendLine(`The resources here are depleted. Try again in ${secs}s.`);
-      return;
-    }
+      const now = Date.now();
+      const readyAt = roomGatherCooldowns.get(room.id) ?? 0;
+      if (now < readyAt) {
+        const secs = Math.ceil((readyAt - now) / 1000);
+        player.session.sendLine(`The resources here are depleted. Try again in ${secs}s.`);
+        return;
+      }
 
-    const itemId = Number.parseInt(gatherFlag.slice(7), 10);
-    const proto = world.itemPrototypes.get(itemId);
-    if (!proto) {
-      player.session.sendLine('Nothing useful turns up.');
-      return;
-    }
+      const itemId = Number.parseInt(gatherFlag.slice(7), 10);
+      const proto = world.itemPrototypes.get(itemId);
+      if (!proto) {
+        player.session.sendLine('Nothing useful turns up.');
+        return;
+      }
 
-    roomGatherCooldowns.set(room.id, now + 30_000);
-    player.waitTicks = 6;
-    player.inventory.push({
-      templateId: proto.id,
-      keywords: proto.keywords,
-      shortDesc: proto.shortDesc,
-      longDesc: proto.longDesc,
-      itemType: proto.itemType,
-      wearSlot: proto.wearSlot,
-      properties: { ...proto.properties },
-    });
+      roomGatherCooldowns.set(room.id, now + 30_000);
+      player.waitTicks = 6;
+      player.inventory.push({
+        templateId: proto.id,
+        keywords: proto.keywords,
+        shortDesc: proto.shortDesc,
+        longDesc: proto.longDesc,
+        itemType: proto.itemType,
+        wearSlot: proto.wearSlot,
+        properties: { ...proto.properties },
+      });
 
-    player.session.sendLine(`{GYou gather ${proto.shortDesc}!{x`);
-    room.broadcast(`${player.name} gathers ${proto.shortDesc}.`, player.characterId);
-  }, ['mine', 'forage']);
+      player.session.sendLine(`{GYou gather ${proto.shortDesc}!{x`);
+      room.broadcast(`${player.name} gathers ${proto.shortDesc}.`, player.characterId);
+    },
+    ['mine', 'forage'],
+  );
 }

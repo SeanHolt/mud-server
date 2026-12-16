@@ -1,5 +1,5 @@
 const ANSI_MAP: Record<string, string> = {
-  '{x': '\x1b[0m',    // Reset
+  '{x': '\x1b[0m', // Reset
   '{d': '\x1b[0;30m', // Dark Gray / Black
   '{r': '\x1b[0;31m', // Dark Red
   '{g': '\x1b[0;32m', // Dark Green

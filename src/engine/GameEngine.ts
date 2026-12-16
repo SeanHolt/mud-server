@@ -1,20 +1,20 @@
-import { CommandRegistry } from "../commands/CommandRegistry.js";
-import { LivePlayer } from "../world/Entities.js";
-import { World } from "../world/World.js";
-import { CombatManager } from "../combat/CombatManager.js";
-import { PlayerPersistence } from "../db/PlayerPersistence.js";
-import { RegenManager } from "./RegenManager.js";
-import { NpcAiManager } from "./NpcAiManager.js";
-import { ItemStats } from "../world/ItemStats.js";
-import { AtmosphereManager } from "./AtmosphereManager.js";
-import { formatPlayerPrompt } from "../commands/PromptCommands.js";
-import { TALENT_NODES } from "../combat/Talents.js";
-import { getExpForNextLevel } from "../combat/CombatManager.js";
-import { ABILITIES, CharacterClass } from "../combat/Skills.js";
-import { getRetainedSkills } from "../commands/RemortCommands.js";
-import { getSkillProficiency } from "../commands/TrainPracticeCommands.js";
-import { ClanManager } from "../world/ClanManager.js";
+import { CombatManager, getExpForNextLevel } from '../combat/CombatManager.js';
+import { ABILITIES, CharacterClass } from '../combat/Skills.js';
+import { TALENT_NODES } from '../combat/Talents.js';
+import { CommandRegistry } from '../commands/CommandRegistry.js';
+import { formatPlayerPrompt } from '../commands/PromptCommands.js';
+import { getRetainedSkills } from '../commands/RemortCommands.js';
+import { getSkillProficiency } from '../commands/TrainPracticeCommands.js';
+import { PlayerPersistence } from '../db/PlayerPersistence.js';
+import { GmcpEmitter } from '../network/GmcpEmitter.js';
 import { AdminLogManager } from '../world/AdminLogManager.js';
+import { ClanManager } from '../world/ClanManager.js';
+import { LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
+import { World } from '../world/World.js';
+import { AtmosphereManager } from './AtmosphereManager.js';
+import { NpcAiManager } from './NpcAiManager.js';
+import { RegenManager } from './RegenManager.js';
 
 export class GameEngine {
   private tickCount = 0;
@@ -37,15 +37,11 @@ export class GameEngine {
   }
 
   public addPlayerToWorld(player: LivePlayer): void {
-    const startRoom =
-      this.world.rooms.get(player.roomId) ?? this.world.rooms.get(1);
+    const startRoom = this.world.rooms.get(player.roomId) ?? this.world.rooms.get(1);
     if (startRoom) {
       player.roomId = startRoom.id;
       startRoom.players.set(player.characterId, player);
-      startRoom.broadcast(
-        `${player.name} appears in a flash of light.`,
-        player.characterId,
-      );
+      startRoom.broadcast(`${player.name} appears in a flash of light.`, player.characterId);
     }
     this.world.players.set(player.characterId, player);
     this.commands.handleLook(player, this.world);
@@ -57,11 +53,9 @@ export class GameEngine {
     const effMaxHp = ItemStats.getEffectiveMaxHp(player);
     const effMaxMana = ItemStats.getEffectiveMaxMana(player);
     const currentRoom = this.world.rooms.get(player.roomId);
-    const activeMob = player.targetId
-      ? currentRoom?.mobs.get(player.targetId)
-      : undefined;
+    const activeMob = player.targetId ? currentRoom?.mobs.get(player.targetId) : undefined;
 
-    player.session.sendGmcp("Char.Vitals", {
+    player.session.sendGmcp('Char.Vitals', {
       name: player.name,
       level: player.level,
       characterClass: player.characterClass,
@@ -74,14 +68,16 @@ export class GameEngine {
       gold: player.gold,
       exp: player.exp,
       nextExp: getExpForNextLevel(player.level),
+      nl: Math.max(0, getExpForNextLevel(player.level) - player.exp),
       target: activeMob
         ? {
-            name: activeMob.shortDesc.replace(/\{[a-zA-Z]/g, ""),
+            name: activeMob.shortDesc.replace(/\{[a-zA-Z]/g, ''),
             level: activeMob.level,
             hp: activeMob.hp,
             maxHp: activeMob.maxHp,
           }
         : null,
+      mercenary: GmcpEmitter.getMercenaryGmcpSummary(player),
       talentPoints: player.talentPoints,
       talents: Object.values(TALENT_NODES).map((n) => ({
         key: n.key,
@@ -100,8 +96,7 @@ export class GameEngine {
     const unlockedAbilities = Object.values(ABILITIES)
       .filter(
         (a) =>
-          (a.classes.includes(player.characterClass as CharacterClass) &&
-            player.level >= a.minLevel) ||
+          (a.classes.includes(player.characterClass as CharacterClass) && player.level >= a.minLevel) ||
           retained.has(a.name),
       )
       .map((a) => ({
@@ -113,28 +108,27 @@ export class GameEngine {
         description: a.description,
       }));
 
-    player.session.sendGmcp("Char.Abilities", {
+    player.session.sendGmcp('Char.Abilities', {
       practices: player.practices,
       abilities: unlockedAbilities,
-      aliases: Array.from(player.aliases.entries()).map(
-        ([name, expansion]) => ({ name, expansion }),
-      ),
+      aliases: Array.from(player.aliases.entries()).map(([name, expansion]) => ({ name, expansion })),
     });
     if (player.clan) {
       const designs = await ClanManager.getClanDesigns(player.clan.clanId);
-      player.session.sendGmcp("Char.Clan", {
+      player.session.sendGmcp('Char.Clan', {
         inClan: true,
         clanId: player.clan.clanId,
         clanName: player.clan.clanName,
         clanTag: player.clan.clanTag,
         rank: player.clan.rank,
-        inClanHall:
-          player.roomId === ClanManager.getClanHallRoomId(player.clan.clanId),
+        inClanHall: player.roomId === ClanManager.getClanHallRoomId(player.clan.clanId),
         designs,
       });
     } else {
-      player.session.sendGmcp("Char.Clan", { inClan: false });
+      player.session.sendGmcp('Char.Clan', { inClan: false });
     }
+    GmcpEmitter.emitCharStatusAndBase(player);
+    GmcpEmitter.emitCharItemsList(player);
 
     player.session.send(formatPlayerPrompt(player, this.world));
   }
@@ -159,10 +153,7 @@ export class GameEngine {
         }
         if (!nextCmd.trim()) continue;
         await this.commands.execute(player, nextCmd, this.world);
-        if (
-          this.world.players.has(player.characterId) &&
-          !player.session.hasPendingPage()
-        ) {
+        if (this.world.players.has(player.characterId) && !player.session.hasPendingPage()) {
           this.sendPrompt(player);
         }
       }
@@ -170,9 +161,7 @@ export class GameEngine {
 
     // Combat round every 2 seconds (8 ticks @ 250ms)
     if (this.tickCount % 8 === 0) {
-      await CombatManager.processCombatRound(this.world, (p) =>
-        this.sendPrompt(p),
-      );
+      await CombatManager.processCombatRound(this.world, (p) => this.sendPrompt(p));
     }
     // NPC AI behavior every 3 seconds (12 ticks @ 250ms)
     if (this.tickCount % 12 === 0) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTestWorld } from './helpers/testFixtures.js';
 import { Room } from '../src/world/Room.js';
+import { createTestWorld } from './helpers/testFixtures.js';
 
 describe('Zone Reset World & Room Spawn Limits', () => {
   it('enforces maxWorld and maxRoom limits for mobs and floor items on resetWorld()', () => {

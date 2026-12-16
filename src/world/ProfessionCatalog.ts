@@ -10,17 +10,62 @@ export interface MaterialDef {
 }
 
 export const MATERIALS: Record<string, MaterialDef> = {
-  iron_ingot:     { key: 'iron_ingot', name: 'Forged Iron Ingot', rarity: 'COMMON', description: 'Smelted metal bar salvaged from mundane weapons and armor.' },
-  arcane_dust:    { key: 'arcane_dust', name: 'Arcane Dust', rarity: 'COMMON', description: 'Shimmering residue extracted by disenchanting magical gear.' },
-  wild_herb:      { key: 'wild_herb', name: 'Moonpetal Herb', rarity: 'COMMON', description: 'Potent restorative flora gathered from slain beasts and woodland creatures.' },
-  rough_gem:      { key: 'rough_gem', name: 'Uncut Quartz Crystal', rarity: 'COMMON', description: 'Raw crystalline shard used for runic socket carving.' },
+  iron_ingot: {
+    key: 'iron_ingot',
+    name: 'Forged Iron Ingot',
+    rarity: 'COMMON',
+    description: 'Smelted metal bar salvaged from mundane weapons and armor.',
+  },
+  arcane_dust: {
+    key: 'arcane_dust',
+    name: 'Arcane Dust',
+    rarity: 'COMMON',
+    description: 'Shimmering residue extracted by disenchanting magical gear.',
+  },
+  wild_herb: {
+    key: 'wild_herb',
+    name: 'Moonpetal Herb',
+    rarity: 'COMMON',
+    description: 'Potent restorative flora gathered from slain beasts and woodland creatures.',
+  },
+  rough_gem: {
+    key: 'rough_gem',
+    name: 'Uncut Quartz Crystal',
+    rarity: 'COMMON',
+    description: 'Raw crystalline shard used for runic socket carving.',
+  },
 
-  wyrm_scale:     { key: 'wyrm_scale', name: 'Hardened Wyrm Scale', rarity: 'RARE', description: 'Heat-forged scale dropped by drakes, bosses, and elite monsters.' },
-  astral_shard:   { key: 'astral_shard', name: 'Astral Essence Shard', rarity: 'RARE', description: 'Condensed planar energy salvaged from high-level equipment or bosses.' },
-  shadow_ichor:   { key: 'shadow_ichor', name: 'Abyssal Shadow Ichor', rarity: 'RARE', description: 'Dark alchemical catalyst harvested from undead and rift guardians.' },
-  starlight_ruby: { key: 'starlight_ruby', name: 'Starlight Ruby', rarity: 'RARE', description: 'Flawless crimson gemstone prized by master artificers.' },
+  wyrm_scale: {
+    key: 'wyrm_scale',
+    name: 'Hardened Wyrm Scale',
+    rarity: 'RARE',
+    description: 'Heat-forged scale dropped by drakes, bosses, and elite monsters.',
+  },
+  astral_shard: {
+    key: 'astral_shard',
+    name: 'Astral Essence Shard',
+    rarity: 'RARE',
+    description: 'Condensed planar energy salvaged from high-level equipment or bosses.',
+  },
+  shadow_ichor: {
+    key: 'shadow_ichor',
+    name: 'Abyssal Shadow Ichor',
+    rarity: 'RARE',
+    description: 'Dark alchemical catalyst harvested from undead and rift guardians.',
+  },
+  starlight_ruby: {
+    key: 'starlight_ruby',
+    name: 'Starlight Ruby',
+    rarity: 'RARE',
+    description: 'Flawless crimson gemstone prized by master artificers.',
+  },
 
-  void_core:      { key: 'void_core', name: 'Heart of the Abyss', rarity: 'EPIC', description: 'Pulsing core dropped exclusively by Raid, Dungeon, and Rift bosses.' },
+  void_core: {
+    key: 'void_core',
+    name: 'Heart of the Abyss',
+    rarity: 'EPIC',
+    description: 'Pulsing core dropped exclusively by Raid, Dungeon, and Rift bosses.',
+  },
 };
 
 export type RecipeSource = 'AUTO' | 'VENDOR' | 'BOSS_DROP';
@@ -74,7 +119,8 @@ export const GUILD_INFO: Record<ProfessionKey, { title: string; stationFlag: str
   ARTIFICING: {
     title: 'Runic Artificers Syndicate',
     stationFlag: 'FORGE',
-    summary: 'Cuts Starlight Gems and binds permanent Wear Affects (Haste, Sanctuary, Infravision) onto gear.',
+    summary:
+      'Cuts Starlight Gems and binds permanent Wear Affects (Haste, Sanctuary, Infravision) onto gear.',
   },
 };
 
@@ -266,7 +312,7 @@ export function awardProfessionExp(player: LivePlayer, expAmount: number): void 
     player.profession.exp -= getProfessionExpForNextLevel(player.profession.level);
     player.profession.level += 1;
     player.session.sendLine(
-      `\r\n{G*** PROFESSION LEVEL UP! Your ${GUILD_INFO[player.profession.profession].title} rank is now Level ${player.profession.level}! ***{x`
+      `\r\n{G*** PROFESSION LEVEL UP! Your ${GUILD_INFO[player.profession.profession].title} rank is now Level ${player.profession.level}! ***{x`,
     );
   }
 }

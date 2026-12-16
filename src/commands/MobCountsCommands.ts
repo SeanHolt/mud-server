@@ -1,6 +1,6 @@
-import { CommandRegistry } from './CommandRegistry.js';
-import { requireBuilder, sendLinesPaged } from '../world/PlayerUtils.js';
 import { sprintf } from '../utils/sprintf.js';
+import { requireBuilder, sendLinesPaged } from '../world/PlayerUtils.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 export function registerMobCountsCommands(registry: CommandRegistry): void {
   registry.register(
@@ -44,7 +44,16 @@ export function registerMobCountsCommands(registry: CommandRegistry): void {
       const sortedMobIds = Array.from(mobIds).sort((a, b) => a - b);
       const lines: string[] = [
         `\r\n{Y=== Zone #${zone.id} (${zone.name}) Mob Spawn Counts ==={x`,
-        sprintf('  %-7s | %-28s | %-5s | %-7s | %-8s | %-8s | %s', 'Mob ID', 'Mob Name', 'Lvl', 'Points', 'PerRoom', 'PerZone', 'Live'),
+        sprintf(
+          '  %-7s | %-28s | %-5s | %-7s | %-8s | %-8s | %s',
+          'Mob ID',
+          'Mob Name',
+          'Lvl',
+          'Points',
+          'PerRoom',
+          'PerZone',
+          'Live',
+        ),
         '  ' + '-'.repeat(84),
       ];
 
@@ -91,8 +100,8 @@ export function registerMobCountsCommands(registry: CommandRegistry): void {
             spawnPointCount,
             maxPerRoom,
             perZoneLoad,
-            liveNow
-          )
+            liveNow,
+          ),
         );
       }
 
@@ -103,8 +112,8 @@ export function registerMobCountsCommands(registry: CommandRegistry): void {
           sortedMobIds.length,
           totalSpawnPoints,
           totalZoneLoad,
-          totalLive
-        )
+          totalLive,
+        ),
       );
 
       sendLinesPaged(player, lines);
@@ -114,7 +123,8 @@ export function registerMobCountsCommands(registry: CommandRegistry): void {
       category: 'OLC / Admin',
       builderOnly: true,
       usage: 'mobcounts [zoneId]',
-      description: 'Lists all mobs in the current (or specified) zone with spawn point counts, per-room max, per-zone max, and live counts.',
-    }
+      description:
+        'Lists all mobs in the current (or specified) zone with spawn point counts, per-room max, per-zone max, and live counts.',
+    },
   );
 }

@@ -1,18 +1,22 @@
 import { eq } from 'drizzle-orm';
+import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
+import { CharacterClass } from '../combat/Skills.js';
+import { getRemortCount } from '../commands/RemortCommands.js';
+import { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
-import { characterDungeonLockouts } from '../db/schema.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
+import { characterDungeonLockouts } from '../db/schema.js';
+import { LivePlayer } from '../world/Entities.js';
+import { PlayerRace, RACES } from '../world/Races.js';
 import { SessionRouter } from './ConnectionState.js';
 import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
-import { AuditTargetType } from '../db/AuditLogger.js';
-import { LivePlayer } from '../world/Entities.js';
-import { CharacterClass } from '../combat/Skills.js';
-import { PlayerRace, RACES } from '../world/Races.js';
-import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
-import { getRemortCount } from '../commands/RemortCommands.js';
 
 export class PlayerEditState extends MenuOlcState {
-  constructor(router: SessionRouter, adminPlayer: LivePlayer, private target: LivePlayer) {
+  constructor(
+    router: SessionRouter,
+    adminPlayer: LivePlayer,
+    private target: LivePlayer,
+  ) {
     super(router, adminPlayer);
   }
 
@@ -20,7 +24,11 @@ export class PlayerEditState extends MenuOlcState {
     return `OLC Player Editor [${this.target.name} — Char #${this.target.characterId}]`;
   }
 
-  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+  protected getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  } {
     return {
       targetType: 'PLAYER',
       targetId: this.target.characterId,
@@ -69,7 +77,7 @@ export class PlayerEditState extends MenuOlcState {
                 const race = raceRaw.toUpperCase() as PlayerRace;
                 if (race in RACES) this.target.flags['race'] = race;
               }
-            }
+            },
           ),
       },
       {
@@ -77,21 +85,17 @@ export class PlayerEditState extends MenuOlcState {
         label: 'Level & Remort Tier',
         valuePreview: () => `Level ${this.target.level} | Remort ${getRemortCount(this.target)}`,
         onSelect: () =>
-          this.promptValue(
-            this.player.session,
-            `Enter "<level 1-${MAX_PLAYER_LEVEL}> [remortTier]"`,
-            (v) => {
-              const [lvlStr, remStr] = v.split(/\s+/);
-              const lvl = Number.parseInt(lvlStr ?? '', 10);
-              if (!Number.isNaN(lvl) && lvl >= 1 && lvl <= MAX_PLAYER_LEVEL) {
-                this.target.level = lvl;
-              }
-              if (remStr !== undefined) {
-                const rem = Number.parseInt(remStr, 10);
-                if (!Number.isNaN(rem) && rem >= 0) this.target.flags['remortCount'] = rem;
-              }
+          this.promptValue(this.player.session, `Enter "<level 1-${MAX_PLAYER_LEVEL}> [remortTier]"`, (v) => {
+            const [lvlStr, remStr] = v.split(/\s+/);
+            const lvl = Number.parseInt(lvlStr ?? '', 10);
+            if (!Number.isNaN(lvl) && lvl >= 1 && lvl <= MAX_PLAYER_LEVEL) {
+              this.target.level = lvl;
             }
-          ),
+            if (remStr !== undefined) {
+              const rem = Number.parseInt(remStr, 10);
+              if (!Number.isNaN(rem) && rem >= 0) this.target.flags['remortCount'] = rem;
+            }
+          }),
       },
       {
         key: '3',
@@ -126,7 +130,8 @@ export class PlayerEditState extends MenuOlcState {
       {
         key: '5',
         label: 'Trains / Pracs / TP',
-        valuePreview: () => `Trains: ${this.target.trains} | Practices: ${this.target.practices} | Talent Pts: ${this.target.talentPoints}`,
+        valuePreview: () =>
+          `Trains: ${this.target.trains} | Practices: ${this.target.practices} | Talent Pts: ${this.target.talentPoints}`,
         onSelect: () =>
           this.promptValue(this.player.session, 'Enter "<trains> <practices> <talentPoints>"', (v) => {
             const [t, p, tp] = v.split(/\s+/).map(Number);
@@ -153,19 +158,30 @@ export class PlayerEditState extends MenuOlcState {
       {
         key: '7',
         label: 'Base Max Vitals',
-        valuePreview: () => `MaxHP: ${this.target.maxHp} | MaxMana: ${this.target.maxMana} | MaxMoves: ${this.target.maxMoves}`,
+        valuePreview: () =>
+          `MaxHP: ${this.target.maxHp} | MaxMana: ${this.target.maxMana} | MaxMoves: ${this.target.maxMoves}`,
         onSelect: () =>
           this.promptValue(this.player.session, 'Enter "<maxHp> <maxMana> <maxMoves>"', (v) => {
             const [hp, mp, mv] = v.split(/\s+/).map(Number);
-            if (hp >= 1) { this.target.maxHp = hp; this.target.hp = hp; }
-            if (mp >= 0) { this.target.maxMana = mp; this.target.mana = mp; }
-            if (mv >= 1) { this.target.maxMoves = mv; this.target.moves = mv; }
+            if (hp >= 1) {
+              this.target.maxHp = hp;
+              this.target.hp = hp;
+            }
+            if (mp >= 0) {
+              this.target.maxMana = mp;
+              this.target.mana = mp;
+            }
+            if (mv >= 1) {
+              this.target.maxMoves = mv;
+              this.target.moves = mv;
+            }
           }),
       },
       {
         key: '8',
         label: 'Current Room ID',
-        valuePreview: () => `#${this.target.roomId} (${this.router.world.rooms.get(this.target.roomId)?.title ?? 'Unknown'})`,
+        valuePreview: () =>
+          `#${this.target.roomId} (${this.router.world.rooms.get(this.target.roomId)?.title ?? 'Unknown'})`,
         onSelect: () =>
           this.promptValue(this.player.session, 'Destination Room ID', (v) => {
             const destId = Number.parseInt(v, 10);
@@ -182,7 +198,9 @@ export class PlayerEditState extends MenuOlcState {
         label: 'Clear Dungeon Lockouts',
         valuePreview: () => 'Reset all active dungeon/raid cooldowns for this player',
         onSelect: async () => {
-          await db.delete(characterDungeonLockouts).where(eq(characterDungeonLockouts.characterId, this.target.characterId));
+          await db
+            .delete(characterDungeonLockouts)
+            .where(eq(characterDungeonLockouts.characterId, this.target.characterId));
           this.player.session.sendLine(`{GCleared all dungeon/raid lockouts for ${this.target.name}.{x`);
           this.enter(this.player.session);
         },

@@ -8,7 +8,8 @@ const DEFAULT_TRIGGERS = [
     isRegex: true,
     enabled: false,
     mode: 'script',
-    action: "const hp = Number($1), maxHp = Number($2);\nif (maxHp > 0 && hp / maxHp < 0.35) {\n  send(\"cast 'heal'\");\n}",
+    action:
+      'const hp = Number($1), maxHp = Number($2);\nif (maxHp > 0 && hp / maxHp < 0.35) {\n  send("cast \'heal\'");\n}',
   },
   {
     id: 'trg_sanctuary_fade',
@@ -52,7 +53,10 @@ function stripAnsi(raw) {
 export function processIncomingOutputForTriggers(rawText) {
   if (!sendCmdFn || triggers.length === 0) return;
 
-  const lines = stripAnsi(rawText).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = stripAnsi(rawText)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (lines.length === 0) return;
 
   const now = Date.now();
@@ -102,8 +106,13 @@ function executeTriggerAction(trg, line, matches) {
         matches[2] ?? '',
         matches[3] ?? '',
         matches[4] ?? '',
-        (cmd) => { if (typeof cmd === 'string' && cmd.trim()) sendCmdFn(cmd.trim()); },
-        (msg) => { if (appendLocalFn && typeof msg === 'string') appendLocalFn(`\x1b[1;35m[Trigger:${trg.name}] ${msg}\x1b[0m\r\n`); }
+        (cmd) => {
+          if (typeof cmd === 'string' && cmd.trim()) sendCmdFn(cmd.trim());
+        },
+        (msg) => {
+          if (appendLocalFn && typeof msg === 'string')
+            appendLocalFn(`\x1b[1;35m[Trigger:${trg.name}] ${msg}\x1b[0m\r\n`);
+        },
       );
     } catch (err) {
       if (appendLocalFn) appendLocalFn(`\x1b[1;31m[Trigger Error: ${trg.name}] ${err.message}\x1b[0m\r\n`);
@@ -131,7 +140,8 @@ export function initTriggersModal(sendCommandCallback, appendOutputCallback) {
     modal = document.createElement('div');
     modal.id = 'triggers-modal';
     modal.className = 'modal-backdrop';
-    modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(2,6,23,0.84); backdrop-filter:blur(3px); z-index:9999; align-items:center; justify-content:center; padding:16px;';
+    modal.style.cssText =
+      'display:none; position:fixed; inset:0; background:rgba(2,6,23,0.84); backdrop-filter:blur(3px); z-index:9999; align-items:center; justify-content:center; padding:16px;';
     modal.innerHTML = `
       <div class="modal-card" style="background:#111827; color:#e2e8f0; border:1px solid #334155; border-radius:10px; padding:18px; box-shadow:0 20px 50px rgba(0,0,0,0.75); max-width:720px; width:92%; max-height:85vh; overflow-y:auto;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -179,7 +189,8 @@ export function initTriggersModal(sendCommandCallback, appendOutputCallback) {
     }
     for (const trg of triggers) {
       const row = document.createElement('div');
-      row.style.cssText = 'background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;';
+      row.style.cssText =
+        'background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;';
       row.innerHTML = `
         <div style="min-width:0; flex:1;">
           <div style="font-weight:600; color:${trg.enabled ? '#4ade80' : '#94a3b8'};">
@@ -202,7 +213,11 @@ export function initTriggersModal(sendCommandCallback, appendOutputCallback) {
     const toggleId = e.target.getAttribute('data-trg-toggle');
     if (toggleId) {
       const t = triggers.find((x) => x.id === toggleId);
-      if (t) { t.enabled = !t.enabled; saveTriggers(); renderListFn(); }
+      if (t) {
+        t.enabled = !t.enabled;
+        saveTriggers();
+        renderListFn();
+      }
       return;
     }
     const editId = e.target.getAttribute('data-trg-edit');

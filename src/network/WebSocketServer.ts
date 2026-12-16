@@ -1,11 +1,11 @@
-import { WebSocketServer as WSServer, WebSocket } from 'ws';
 import { randomUUID } from 'node:crypto';
+import { WebSocket, WebSocketServer as WSServer } from 'ws';
 import { ClientSession } from './ClientSession.js';
 
 export class WebSocketServer {
   private wss?: WSServer;
 
-  constructor(private onNewSession: (session: ClientSession) => void) { }
+  constructor(private onNewSession: (session: ClientSession) => void) {}
 
   public listen(port: number): void {
     this.wss = new WSServer({ port });

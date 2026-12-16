@@ -1,33 +1,62 @@
 import { eq } from 'drizzle-orm';
+import { BOSS_ABILITY_OPTIONS } from '../combat/BossMechanics.js';
+import { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
-import { mobTemplates, itemTemplates, equipmentSets } from '../db/schema.js';
+import { equipmentSets, itemTemplates, mobTemplates } from '../db/schema.js';
+import { LivePlayer } from '../world/Entities.js';
+import { syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
+import { ItemTemplate, MobTemplate } from '../world/World.js';
 import { SessionRouter } from './ConnectionState.js';
 import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
-import { LivePlayer } from '../world/Entities.js';
-import { MobTemplate, ItemTemplate } from '../world/World.js';
-import { AuditTargetType } from '../db/AuditLogger.js';
-import { syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
-import { BOSS_ABILITY_OPTIONS } from '../combat/BossMechanics.js';
 
 const MOB_BEHAVIOR_OPTIONS = [
-  'SENTINEL', 'WANDER', 'AGGRESSIVE', 'ASSIST', 'SHOPKEEPER',
-  'WEAK_FIRE', 'WEAK_ICE', 'WEAK_LIGHTNING', 'WEAK_HOLY', 'WEAK_SHADOW', 'WEAK_PHYSICAL',
-  'RES_FIRE', 'RES_ICE', 'RES_LIGHTNING', 'RES_HOLY', 'RES_SHADOW', 'RES_PHYSICAL', 'GUILDMASTER',
+  'SENTINEL',
+  'WANDER',
+  'AGGRESSIVE',
+  'ASSIST',
+  'SHOPKEEPER',
+  'WEAK_FIRE',
+  'WEAK_ICE',
+  'WEAK_LIGHTNING',
+  'WEAK_HOLY',
+  'WEAK_SHADOW',
+  'WEAK_PHYSICAL',
+  'RES_FIRE',
+  'RES_ICE',
+  'RES_LIGHTNING',
+  'RES_HOLY',
+  'RES_SHADOW',
+  'RES_PHYSICAL',
+  'GUILDMASTER',
 ];
 const MOB_ELEMENT_OPTIONS = [
-  'WEAK_FIRE', 'RES_FIRE',
-  'WEAK_ICE', 'RES_ICE',
-  'WEAK_LIGHTNING', 'RES_LIGHTNING',
-  'WEAK_HOLY', 'RES_HOLY',
-  'WEAK_SHADOW', 'RES_SHADOW',
-  'WEAK_PHYSICAL', 'RES_PHYSICAL',
+  'WEAK_FIRE',
+  'RES_FIRE',
+  'WEAK_ICE',
+  'RES_ICE',
+  'WEAK_LIGHTNING',
+  'RES_LIGHTNING',
+  'WEAK_HOLY',
+  'RES_HOLY',
+  'WEAK_SHADOW',
+  'RES_SHADOW',
+  'WEAK_PHYSICAL',
+  'RES_PHYSICAL',
 ];
 
 export class MobEditState extends MenuOlcState {
-  constructor(router: SessionRouter, player: LivePlayer, private mob: MobTemplate) {
+  constructor(
+    router: SessionRouter,
+    player: LivePlayer,
+    private mob: MobTemplate,
+  ) {
     super(router, player);
   }
-  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+  protected getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  } {
     return {
       targetType: 'MOB',
       targetId: this.mob.id,
@@ -45,23 +74,63 @@ export class MobEditState extends MenuOlcState {
 
   protected getEntries(): MenuEntry[] {
     return [
-      { key: '1', label: 'Keywords', valuePreview: () => this.mob.keywords, onSelect: () => this.promptValue(this.player.session, 'Keywords', (v) => { this.mob.keywords = v; }) },
-      { key: '2', label: 'Short Desc', valuePreview: () => this.mob.shortDesc, onSelect: () => this.promptValue(this.player.session, 'Short Description', (v) => { this.mob.shortDesc = v; }) },
-      { key: '3', label: 'Long Desc', valuePreview: () => this.mob.longDesc.slice(0, 44), onSelect: () => this.editMultiline(this.player.session, 'Mob Long Description', this.mob.longDesc, (t) => { this.mob.longDesc = t; }) },
       {
-        key: '4', label: 'Level & Max HP', valuePreview: () => `Lvl ${this.mob.level} / ${this.mob.maxHp} HP`, onSelect: () => this.promptValue(this.player.session, 'Enter "<level> <maxHp>" (e.g. 5 140)', (v) => {
-          const [lvl, hp] = v.split(/\s+/).map(Number);
-          if (lvl > 0) this.mob.level = lvl;
-          if (hp > 0) this.mob.maxHp = hp;
-        })
+        key: '1',
+        label: 'Keywords',
+        valuePreview: () => this.mob.keywords,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Keywords', (v) => {
+            this.mob.keywords = v;
+          }),
       },
-      { key: '5', label: 'Damage Dice', valuePreview: () => this.mob.damageDice, onSelect: () => this.promptValue(this.player.session, 'Damage Dice (e.g. 2d6+3)', (v) => { this.mob.damageDice = v; }) },
       {
-        key: '6', label: 'XP & Gold Reward', valuePreview: () => `${this.mob.expReward} XP / ${this.mob.goldReward} Gold`, onSelect: () => this.promptValue(this.player.session, 'Enter "<exp> <gold>" (e.g. 120 35)', (v) => {
-          const [xp, gp] = v.split(/\s+/).map(Number);
-          if (!Number.isNaN(xp)) this.mob.expReward = Math.max(0, xp);
-          if (!Number.isNaN(gp)) this.mob.goldReward = Math.max(0, gp);
-        })
+        key: '2',
+        label: 'Short Desc',
+        valuePreview: () => this.mob.shortDesc,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Short Description', (v) => {
+            this.mob.shortDesc = v;
+          }),
+      },
+      {
+        key: '3',
+        label: 'Long Desc',
+        valuePreview: () => this.mob.longDesc.slice(0, 44),
+        onSelect: () =>
+          this.editMultiline(this.player.session, 'Mob Long Description', this.mob.longDesc, (t) => {
+            this.mob.longDesc = t;
+          }),
+      },
+      {
+        key: '4',
+        label: 'Level & Max HP',
+        valuePreview: () => `Lvl ${this.mob.level} / ${this.mob.maxHp} HP`,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter "<level> <maxHp>" (e.g. 5 140)', (v) => {
+            const [lvl, hp] = v.split(/\s+/).map(Number);
+            if (lvl > 0) this.mob.level = lvl;
+            if (hp > 0) this.mob.maxHp = hp;
+          }),
+      },
+      {
+        key: '5',
+        label: 'Damage Dice',
+        valuePreview: () => this.mob.damageDice,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Damage Dice (e.g. 2d6+3)', (v) => {
+            this.mob.damageDice = v;
+          }),
+      },
+      {
+        key: '6',
+        label: 'XP & Gold Reward',
+        valuePreview: () => `${this.mob.expReward} XP / ${this.mob.goldReward} Gold`,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter "<exp> <gold>" (e.g. 120 35)', (v) => {
+            const [xp, gp] = v.split(/\s+/).map(Number);
+            if (!Number.isNaN(xp)) this.mob.expReward = Math.max(0, xp);
+            if (!Number.isNaN(gp)) this.mob.goldReward = Math.max(0, gp);
+          }),
       },
       {
         key: '7',
@@ -74,7 +143,7 @@ export class MobEditState extends MenuOlcState {
                 !f.startsWith('LOOT_') &&
                 !f.startsWith('WEAK_') &&
                 !f.startsWith('RES_') &&
-                !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+                !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
             )
             .join(', ')}]`,
         onSelect: () =>
@@ -89,7 +158,7 @@ export class MobEditState extends MenuOlcState {
                   !f.startsWith('LOOT_') &&
                   !f.startsWith('WEAK_') &&
                   !f.startsWith('RES_') &&
-                  !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+                  !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               ),
             (next) => {
               const preserved = this.mob.aiFlags.filter(
@@ -98,25 +167,37 @@ export class MobEditState extends MenuOlcState {
                   f.startsWith('LOOT_') ||
                   f.startsWith('WEAK_') ||
                   f.startsWith('RES_') ||
-                  (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+                  (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               );
               this.mob.aiFlags = [...next, ...preserved];
-            }
+            },
           ),
       },
       {
-        key: '8', label: 'Shop Stock IDs', valuePreview: () => this.mob.aiFlags.filter((f) => f.startsWith('SHOP_')).map((f) => f.slice(5)).join(', ') || 'None', onSelect: () => this.promptValue(this.player.session, 'Enter item IDs to toggle in shop (e.g. 1 2 3)', (v) => {
-          for (const token of v.split(/\s+/)) {
-            const id = Number.parseInt(token, 10);
-            if (Number.isNaN(id)) continue;
-            const tag = `SHOP_${id}`;
-            if (this.mob.aiFlags.includes(tag)) this.mob.aiFlags = this.mob.aiFlags.filter((f) => f !== tag);
-            else this.mob.aiFlags.push(tag);
-          }
-          if (this.mob.aiFlags.some((f) => f.startsWith('SHOP_')) && !this.mob.aiFlags.includes('SHOPKEEPER')) {
-            this.mob.aiFlags.push('SHOPKEEPER');
-          }
-        })
+        key: '8',
+        label: 'Shop Stock IDs',
+        valuePreview: () =>
+          this.mob.aiFlags
+            .filter((f) => f.startsWith('SHOP_'))
+            .map((f) => f.slice(5))
+            .join(', ') || 'None',
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter item IDs to toggle in shop (e.g. 1 2 3)', (v) => {
+            for (const token of v.split(/\s+/)) {
+              const id = Number.parseInt(token, 10);
+              if (Number.isNaN(id)) continue;
+              const tag = `SHOP_${id}`;
+              if (this.mob.aiFlags.includes(tag))
+                this.mob.aiFlags = this.mob.aiFlags.filter((f) => f !== tag);
+              else this.mob.aiFlags.push(tag);
+            }
+            if (
+              this.mob.aiFlags.some((f) => f.startsWith('SHOP_')) &&
+              !this.mob.aiFlags.includes('SHOPKEEPER')
+            ) {
+              this.mob.aiFlags.push('SHOPKEEPER');
+            }
+          }),
       },
       {
         key: '9',
@@ -146,7 +227,7 @@ export class MobEditState extends MenuOlcState {
                 const clamped = Math.min(100, Math.max(1, chance));
                 this.mob.aiFlags.push(`LOOT_${itemId}_${clamped}`);
               }
-            }
+            },
           ),
       },
       {
@@ -161,9 +242,11 @@ export class MobEditState extends MenuOlcState {
             MOB_ELEMENT_OPTIONS,
             () => this.mob.aiFlags.filter((f) => f.startsWith('WEAK_') || f.startsWith('RES_')),
             (next) => {
-              const preserved = this.mob.aiFlags.filter((f) => !f.startsWith('WEAK_') && !f.startsWith('RES_'));
+              const preserved = this.mob.aiFlags.filter(
+                (f) => !f.startsWith('WEAK_') && !f.startsWith('RES_'),
+              );
               this.mob.aiFlags = [...preserved, ...next];
-            }
+            },
           ),
       },
       {
@@ -179,23 +262,29 @@ export class MobEditState extends MenuOlcState {
             () => this.mob.aiFlags.filter((f) => (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)),
             (next) => {
               const preserved = this.mob.aiFlags.filter(
-                (f) => !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f)
+                (f) => !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               );
               this.mob.aiFlags = [...preserved, ...next];
-            }
+            },
           ),
       },
-
-
     ];
   }
 }
 
 export class ItemEditState extends MenuOlcState {
-  constructor(router: SessionRouter, player: LivePlayer, private item: ItemTemplate) {
+  constructor(
+    router: SessionRouter,
+    player: LivePlayer,
+    private item: ItemTemplate,
+  ) {
     super(router, player);
   }
-  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+  protected getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  } {
     return {
       targetType: 'ITEM',
       targetId: this.item.id,
@@ -213,14 +302,43 @@ export class ItemEditState extends MenuOlcState {
 
   protected getEntries(): MenuEntry[] {
     return [
-      { key: '1', label: 'Keywords', valuePreview: () => this.item.keywords, onSelect: () => this.promptValue(this.player.session, 'Keywords', (v) => { this.item.keywords = v; }) },
-      { key: '2', label: 'Short Desc', valuePreview: () => this.item.shortDesc, onSelect: () => this.promptValue(this.player.session, 'Short Description', (v) => { this.item.shortDesc = v; }) },
-      { key: '3', label: 'Long Desc', valuePreview: () => this.item.longDesc.slice(0, 44), onSelect: () => this.editMultiline(this.player.session, 'Item Ground Description', this.item.longDesc, (t) => { this.item.longDesc = t; }) },
       {
-        key: '4', label: 'Item Type', valuePreview: () => this.item.itemType, onSelect: () => this.promptValue(this.player.session, 'Type (WEAPON|ARMOR|CONSUMABLE|CONTAINER|KEY|MISC)', (v) => {
-          const up = v.toUpperCase() as ItemTemplate['itemType'];
-          if (['WEAPON', 'ARMOR', 'CONSUMABLE', 'CONTAINER', 'KEY', 'MISC'].includes(up)) this.item.itemType = up;
-        })
+        key: '1',
+        label: 'Keywords',
+        valuePreview: () => this.item.keywords,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Keywords', (v) => {
+            this.item.keywords = v;
+          }),
+      },
+      {
+        key: '2',
+        label: 'Short Desc',
+        valuePreview: () => this.item.shortDesc,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Short Description', (v) => {
+            this.item.shortDesc = v;
+          }),
+      },
+      {
+        key: '3',
+        label: 'Long Desc',
+        valuePreview: () => this.item.longDesc.slice(0, 44),
+        onSelect: () =>
+          this.editMultiline(this.player.session, 'Item Ground Description', this.item.longDesc, (t) => {
+            this.item.longDesc = t;
+          }),
+      },
+      {
+        key: '4',
+        label: 'Item Type',
+        valuePreview: () => this.item.itemType,
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Type (WEAPON|ARMOR|CONSUMABLE|CONTAINER|KEY|MISC)', (v) => {
+            const up = v.toUpperCase() as ItemTemplate['itemType'];
+            if (['WEAPON', 'ARMOR', 'CONSUMABLE', 'CONTAINER', 'KEY', 'MISC'].includes(up))
+              this.item.itemType = up;
+          }),
       },
       {
         key: '5',
@@ -232,50 +350,94 @@ export class ItemEditState extends MenuOlcState {
             'Slot (LIGHT, HEAD, NECK, BODY, BACK, WAIST, ARMS, HANDS, WRIST_L, WRIST_R, FINGER_L, FINGER_R, LEGS, FEET, WIELD, SHIELD, or "none")',
             (v) => {
               const up = v.trim().toUpperCase();
-              const valid = ['LIGHT', 'HEAD', 'NECK', 'BODY', 'BACK', 'WAIST', 'ARMS', 'HANDS', 'WRIST_L', 'WRIST_R', 'FINGER_L', 'FINGER_R', 'LEGS', 'FEET', 'WIELD', 'SHIELD'];
+              const valid = [
+                'LIGHT',
+                'HEAD',
+                'NECK',
+                'BODY',
+                'BACK',
+                'WAIST',
+                'ARMS',
+                'HANDS',
+                'WRIST_L',
+                'WRIST_R',
+                'FINGER_L',
+                'FINGER_R',
+                'LEGS',
+                'FEET',
+                'WIELD',
+                'SHIELD',
+              ];
               if (up === 'NONE') {
                 this.item.wearSlot = null;
               } else if (valid.includes(up)) {
                 this.item.wearSlot = up;
               }
-            }
+            },
           ),
       },
       {
-        key: '6', label: 'Stat / Value Prop', valuePreview: () => JSON.stringify(this.item.properties), onSelect: () => this.promptValue(this.player.session, 'Enter "<key> <val|none>" (damageDice, ac, hitroll, damroll, str, dex, con, int, wis, maxHp, maxMana, healHp, healMana, capacity, keyId, value)', (v) => {
-          const [k, ...rest] = v.split(/\s+/);
-          const raw = rest.join(' ');
-          if (!k || !raw) return;
-          const next = { ...this.item.properties };
-          if (raw.toLowerCase() === 'none') delete next[k];
-          else if (!Number.isNaN(Number(raw))) next[k] = Number(raw);
-          else next[k] = raw;
-          this.item.properties = next;
-        })
+        key: '6',
+        label: 'Stat / Value Prop',
+        valuePreview: () => JSON.stringify(this.item.properties),
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<key> <val|none>" (damageDice, ac, hitroll, damroll, str, dex, con, int, wis, maxHp, maxMana, healHp, healMana, capacity, keyId, value)',
+            (v) => {
+              const [k, ...rest] = v.split(/\s+/);
+              const raw = rest.join(' ');
+              if (!k || !raw) return;
+              const next = { ...this.item.properties };
+              if (raw.toLowerCase() === 'none') delete next[k];
+              else if (!Number.isNaN(Number(raw))) next[k] = Number(raw);
+              else next[k] = raw;
+              this.item.properties = next;
+            },
+          ),
       },
       {
-        key: '7', label: 'Wear Spell', valuePreview: () => String(this.item.properties.wearSpell ?? 'None'), onSelect: () => this.promptValue(this.player.session, 'Wear Spell (sanctuary|haste|infravision|detect invis|fly|none)', (v) => {
-          const next = { ...this.item.properties };
-          if (v.toLowerCase() === 'none') delete next.wearSpell;
-          else next.wearSpell = v.toLowerCase();
-          this.item.properties = next;
-        })
+        key: '7',
+        label: 'Wear Spell',
+        valuePreview: () => String(this.item.properties.wearSpell ?? 'None'),
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Wear Spell (sanctuary|haste|infravision|detect invis|fly|none)',
+            (v) => {
+              const next = { ...this.item.properties };
+              if (v.toLowerCase() === 'none') delete next.wearSpell;
+              else next.wearSpell = v.toLowerCase();
+              this.item.properties = next;
+            },
+          ),
       },
       {
-        key: '8', label: 'Weapon Proc', valuePreview: () => this.item.properties.procSpell ? `${this.item.properties.procSpell} (${this.item.properties.procChance ?? 15}%)` : 'None', onSelect: () => this.promptValue(this.player.session, 'Enter "<spell|none> [chance 1-75]" (e.g. fireball 20)', (v) => {
-          const next = { ...this.item.properties };
-          const parts = v.split(/\s+/);
-          if (parts[0].toLowerCase() === 'none') {
-            delete next.procSpell;
-            delete next.procChance;
-          } else {
-            const maybeNum = Number.parseInt(parts[parts.length - 1], 10);
-            const hasNum = !Number.isNaN(maybeNum) && parts.length >= 2;
-            next.procSpell = (hasNum ? parts.slice(0, -1).join(' ') : parts.join(' ')).toLowerCase();
-            next.procChance = Math.min(75, Math.max(1, hasNum ? maybeNum : 15));
-          }
-          this.item.properties = next;
-        })
+        key: '8',
+        label: 'Weapon Proc',
+        valuePreview: () =>
+          this.item.properties.procSpell
+            ? `${this.item.properties.procSpell} (${this.item.properties.procChance ?? 15}%)`
+            : 'None',
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<spell|none> [chance 1-75]" (e.g. fireball 20)',
+            (v) => {
+              const next = { ...this.item.properties };
+              const parts = v.split(/\s+/);
+              if (parts[0].toLowerCase() === 'none') {
+                delete next.procSpell;
+                delete next.procChance;
+              } else {
+                const maybeNum = Number.parseInt(parts[parts.length - 1], 10);
+                const hasNum = !Number.isNaN(maybeNum) && parts.length >= 2;
+                next.procSpell = (hasNum ? parts.slice(0, -1).join(' ') : parts.join(' ')).toLowerCase();
+                next.procChance = Math.min(75, Math.max(1, hasNum ? maybeNum : 15));
+              }
+              this.item.properties = next;
+            },
+          ),
       },
       {
         key: '9',
@@ -286,25 +448,21 @@ export class ItemEditState extends MenuOlcState {
           return `Min Lvl ${lvl} | ${boe}`;
         },
         onSelect: () =>
-          this.promptValue(
-            this.player.session,
-            'Enter "<minLevel> <boe|unbound>" (e.g. 15 boe)',
-            (v) => {
-              const [lvlStr, bindStr] = v.split(/\s+/);
-              const next = { ...this.item.properties };
-              const lvl = Number.parseInt(lvlStr ?? '', 10);
-              if (!Number.isNaN(lvl) && lvl >= 1) {
-                if (lvl === 1) delete next.minLevel;
-                else next.minLevel = lvl;
-              }
-              if (bindStr?.toLowerCase() === 'boe') {
-                next.bindOnEquip = true;
-              } else if (bindStr?.toLowerCase() === 'unbound') {
-                delete next.bindOnEquip;
-              }
-              this.item.properties = next;
+          this.promptValue(this.player.session, 'Enter "<minLevel> <boe|unbound>" (e.g. 15 boe)', (v) => {
+            const [lvlStr, bindStr] = v.split(/\s+/);
+            const next = { ...this.item.properties };
+            const lvl = Number.parseInt(lvlStr ?? '', 10);
+            if (!Number.isNaN(lvl) && lvl >= 1) {
+              if (lvl === 1) delete next.minLevel;
+              else next.minLevel = lvl;
             }
-          ),
+            if (bindStr?.toLowerCase() === 'boe') {
+              next.bindOnEquip = true;
+            } else if (bindStr?.toLowerCase() === 'unbound') {
+              delete next.bindOnEquip;
+            }
+            this.item.properties = next;
+          }),
       },
       {
         key: '10',
@@ -334,16 +492,21 @@ export class ItemEditState extends MenuOlcState {
                 return;
               }
               // Auto-create the set in PostgreSQL so builders can edit its tiers with `setedit`
-              const [created] = await db.insert(equipmentSets).values({
-                name: cleanName,
-                displayName: `{Y${cleanName}{x`,
-                tiers: [{ piecesRequired: 2, ac: 2, hitroll: 1, damroll: 1 }],
-              }).returning();
+              const [created] = await db
+                .insert(equipmentSets)
+                .values({
+                  name: cleanName,
+                  displayName: `{Y${cleanName}{x`,
+                  tiers: [{ piecesRequired: 2, ac: 2, hitroll: 1, damroll: 1 }],
+                })
+                .returning();
               this.router.world.equipmentSets.set(created.name.toLowerCase(), created);
               syncEquipmentSetsFromWorld(this.router.world);
               this.item.setName = created.name;
-              this.player.session.sendLine(`{GCreated new equipment set '${created.name}' (#${created.id}). Use 'setedit ${created.id}' to customize tiers!{x`);
-            }
+              this.player.session.sendLine(
+                `{GCreated new equipment set '${created.name}' (#${created.id}). Use 'setedit ${created.id}' to customize tiers!{x`,
+              );
+            },
           ),
       },
     ];

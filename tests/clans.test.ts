@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { ClanManager } from '../src/world/ClanManager.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Clans, Clan Halls, Stat-Budget Forge & Gear Confiscation', () => {
   it('enforces level-scaled stat budgets and dice limits on custom clan gear', () => {
@@ -79,7 +79,7 @@ describe('Clans, Clan Halls, Stat-Budget Forge & Gear Confiscation', () => {
     const { world } = createTestWorld();
     const hall = ClanManager.ensureClanHallRoom(
       { id: 3, name: 'Astral Order', tag: 'ASTRAL', motd: 'Stars guide us.' },
-      world
+      world,
     );
     expect(hall.id).toBe(-50003);
     expect(hall.flags).toContain('SAFE');

@@ -1,14 +1,11 @@
-import { CommandRegistry } from "./CommandRegistry.js";
-import { LiveItem, LivePlayer } from "../world/Entities.js";
-import { World } from "../world/World.js";
-import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from "../world/EquipmentSets.js";
-import { addKeyToKeyring } from "./KeyringCommands.js";
-import { groupItemsForDisplay } from "../world/ItemStacker.js";
+import { LiveItem, LivePlayer } from '../world/Entities.js';
+import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from '../world/EquipmentSets.js';
+import { groupItemsForDisplay } from '../world/ItemStacker.js';
+import { World } from '../world/World.js';
+import { CommandRegistry } from './CommandRegistry.js';
+import { addKeyToKeyring } from './KeyringCommands.js';
 
-function matchKeyword(
-  items: LiveItem[],
-  keyword: string,
-): LiveItem | undefined {
+function matchKeyword(items: LiveItem[], keyword: string): LiveItem | undefined {
   const kw = keyword.toLowerCase();
   return items.find((i) =>
     i.keywords
@@ -18,11 +15,7 @@ function matchKeyword(
   );
 }
 
-function findContainer(
-  player: LivePlayer,
-  keyword: string,
-  world: World,
-): LiveItem | undefined {
+function findContainer(player: LivePlayer, keyword: string, world: World): LiveItem | undefined {
   const room = world.rooms.get(player.roomId);
   const candidates: LiveItem[] = [
     ...player.inventory,
@@ -34,10 +27,10 @@ function findContainer(
 
 export function registerContainerCommands(registry: CommandRegistry): void {
   registry.register(
-    "examine",
+    'examine',
     (player, args, world) => {
       if (!args) {
-        player.session.sendLine("Examine what?");
+        player.session.sendLine('Examine what?');
         return;
       }
 
@@ -49,9 +42,7 @@ export function registerContainerCommands(registry: CommandRegistry): void {
 
       player.session.sendLine(`\r\n{Y${target.shortDesc}{x`);
       player.session.sendLine(`  ${target.longDesc}`);
-      player.session.sendLine(
-        `  Type: {C${target.itemType}{x | Slot: {C${target.wearSlot ?? "NONE"}{x`,
-      );
+      player.session.sendLine(`  Type: {C${target.itemType}{x | Slot: {C${target.wearSlot ?? 'NONE'}{x`);
       if (typeof target.properties.minLevel === 'number' && target.properties.minLevel > 1) {
         player.session.sendLine(`  Required Level: {Y${target.properties.minLevel}{x`);
       }
@@ -63,7 +54,9 @@ export function registerContainerCommands(registry: CommandRegistry): void {
       if (target.setName) {
         const def = getEquipmentSetDef(target.setName);
         const wornCount = getEquippedSetCounts(player).get(target.setName.trim().toLowerCase())?.count ?? 0;
-        player.session.sendLine(`  Equipment Set: ${def ? def.displayName : `{Y${target.setName}{x`} (${wornCount} equipped)`);
+        player.session.sendLine(
+          `  Equipment Set: ${def ? def.displayName : `{Y${target.setName}{x`} (${wornCount} equipped)`,
+        );
         if (def) {
           for (const tier of def.tiers) {
             const active = wornCount >= tier.piecesRequired ? '{G[ACTIVE]{x' : '{D[LOCKED]{x';
@@ -73,47 +66,38 @@ export function registerContainerCommands(registry: CommandRegistry): void {
       }
       const p = target.properties;
       const statParts: string[] = [];
-      if (typeof p.damageDice === "string")
-        statParts.push(`Damage: ${p.damageDice}`);
-      if (typeof p.ac === "number") statParts.push(`AC: +${p.ac}`);
-      if (typeof p.hitroll === "number")
-        statParts.push(`Hitroll: +${p.hitroll}`);
-      if (typeof p.damroll === "number")
-        statParts.push(`Damroll: +${p.damroll}`);
-      if (typeof p.str === "number") statParts.push(`STR: +${p.str}`);
-      if (typeof p.dex === "number") statParts.push(`DEX: +${p.dex}`);
-      if (typeof p.con === "number") statParts.push(`CON: +${p.con}`);
-      if (typeof p.int === "number") statParts.push(`INT: +${p.int}`);
-      if (typeof p.wis === "number") statParts.push(`WIS: +${p.wis}`);
-      if (typeof p.maxHp === "number") statParts.push(`MaxHP: +${p.maxHp}`);
-      if (typeof p.maxMana === "number")
-        statParts.push(`MaxMana: +${p.maxMana}`);
+      if (typeof p.damageDice === 'string') statParts.push(`Damage: ${p.damageDice}`);
+      if (typeof p.ac === 'number') statParts.push(`AC: +${p.ac}`);
+      if (typeof p.hitroll === 'number') statParts.push(`Hitroll: +${p.hitroll}`);
+      if (typeof p.damroll === 'number') statParts.push(`Damroll: +${p.damroll}`);
+      if (typeof p.str === 'number') statParts.push(`STR: +${p.str}`);
+      if (typeof p.dex === 'number') statParts.push(`DEX: +${p.dex}`);
+      if (typeof p.con === 'number') statParts.push(`CON: +${p.con}`);
+      if (typeof p.int === 'number') statParts.push(`INT: +${p.int}`);
+      if (typeof p.wis === 'number') statParts.push(`WIS: +${p.wis}`);
+      if (typeof p.maxHp === 'number') statParts.push(`MaxHP: +${p.maxHp}`);
+      if (typeof p.maxMana === 'number') statParts.push(`MaxMana: +${p.maxMana}`);
       if (statParts.length > 0) {
-        player.session.sendLine(`  Stats: {G${statParts.join(", ")}{x`);
+        player.session.sendLine(`  Stats: {G${statParts.join(', ')}{x`);
       }
 
-
-      if (typeof p.wearSpell === "string") {
+      if (typeof p.wearSpell === 'string') {
         player.session.sendLine(`  Wear Spell: {M${p.wearSpell}{x`);
       }
       if (Array.isArray(p.wearAffects) && p.wearAffects.length > 0) {
-        player.session.sendLine(
-          `  Wear Affects: {M${p.wearAffects.join(", ")}{x`,
-        );
+        player.session.sendLine(`  Wear Affects: {M${p.wearAffects.join(', ')}{x`);
       }
-      if (typeof p.procSpell === "string") {
-        player.session.sendLine(
-          `  Weapon Proc: {R${p.procSpell} (${p.procChance ?? 15}% chance){x`,
-        );
+      if (typeof p.procSpell === 'string') {
+        player.session.sendLine(`  Weapon Proc: {R${p.procSpell} (${p.procChance ?? 15}% chance){x`);
       }
 
-      if (target.itemType === "CONTAINER") {
-        player.session.sendLine("{CContents:{x");
+      if (target.itemType === 'CONTAINER') {
+        player.session.sendLine('{CContents:{x');
         const hasGold = (target.gold ?? 0) > 0;
         const items = target.contents ?? [];
 
         if (!hasGold && items.length === 0) {
-          player.session.sendLine("  Nothing.");
+          player.session.sendLine('  Nothing.');
           return;
         }
         if (hasGold) {
@@ -126,15 +110,13 @@ export function registerContainerCommands(registry: CommandRegistry): void {
         }
       }
     },
-    ["exam", "exa", "lookin"],
+    ['exam', 'exa', 'lookin'],
   );
 
-  registry.register("put", (player, args, world) => {
+  registry.register('put', (player, args, world) => {
     const parts = args.trim().split(/\s+/);
     if (parts.length < 2) {
-      player.session.sendLine(
-        "Put what in what? (Usage: put <item> <container>)",
-      );
+      player.session.sendLine('Put what in what? (Usage: put <item> <container>)');
       return;
     }
 
@@ -150,7 +132,7 @@ export function registerContainerCommands(registry: CommandRegistry): void {
     }
 
     const container = findContainer(player, containerKw, world);
-    if (!container || container.itemType !== "CONTAINER") {
+    if (!container || container.itemType !== 'CONTAINER') {
       player.session.sendLine("You don't see a container like that.");
       return;
     }
@@ -159,29 +141,22 @@ export function registerContainerCommands(registry: CommandRegistry): void {
       return;
     }
     if (!container.contents) container.contents = [];
-    const maxCap =
-      typeof container.properties.capacity === "number"
-        ? container.properties.capacity
-        : 10;
+    const maxCap = typeof container.properties.capacity === 'number' ? container.properties.capacity : 10;
     if (container.contents.length >= maxCap) {
-      player.session.sendLine(
-        `${container.shortDesc} is full (max ${maxCap} items).`,
-      );
+      player.session.sendLine(`${container.shortDesc} is full (max ${maxCap} items).`);
       return;
     }
     player.inventory = player.inventory.filter((i) => i !== item);
     if (!container.contents) container.contents = [];
     container.contents.push(item);
 
-    player.session.sendLine(
-      `You put ${item.shortDesc} into ${container.shortDesc}.`,
-    );
+    player.session.sendLine(`You put ${item.shortDesc} into ${container.shortDesc}.`);
   });
 
-  registry.register("loot", (player, args, world) => {
+  registry.register('loot', (player, args, world) => {
     const parts = args.trim().split(/\s+/);
     if (parts.length < 2) {
-      player.session.sendLine("Usage: loot <item|all> <container>");
+      player.session.sendLine('Usage: loot <item|all> <container>');
       return;
     }
     takeFromContainer(player, parts[0], parts[1], world);
@@ -195,23 +170,21 @@ export function takeFromContainer(
   world: World,
 ): void {
   const container = findContainer(player, containerKw, world);
-  if (!container || container.itemType !== "CONTAINER") {
+  if (!container || container.itemType !== 'CONTAINER') {
     player.session.sendLine("You don't see that container here.");
     return;
   }
 
   if (!container.contents) container.contents = [];
 
-  if (itemKw.toLowerCase() === "all") {
+  if (itemKw.toLowerCase() === 'all') {
     let tookAnything = false;
 
     if ((container.gold ?? 0) > 0) {
       const coins = container.gold!;
       player.gold += coins;
       container.gold = 0;
-      player.session.sendLine(
-        `{YYou take ${coins} gold coins from ${container.shortDesc}.{x`,
-      );
+      player.session.sendLine(`{YYou take ${coins} gold coins from ${container.shortDesc}.{x`);
       tookAnything = true;
     }
 
@@ -230,21 +203,17 @@ export function takeFromContainer(
     return;
   }
 
-  if (itemKw.toLowerCase() === "gold" && (container.gold ?? 0) > 0) {
+  if (itemKw.toLowerCase() === 'gold' && (container.gold ?? 0) > 0) {
     const coins = container.gold!;
     player.gold += coins;
     container.gold = 0;
-    player.session.sendLine(
-      `{YYou take ${coins} gold coins from ${container.shortDesc}.{x`,
-    );
+    player.session.sendLine(`{YYou take ${coins} gold coins from ${container.shortDesc}.{x`);
     return;
   }
 
   const found = matchKeyword(container.contents, itemKw);
   if (!found) {
-    player.session.sendLine(
-      `You don't see that inside ${container.shortDesc}.`,
-    );
+    player.session.sendLine(`You don't see that inside ${container.shortDesc}.`);
     return;
   }
 

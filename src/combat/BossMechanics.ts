@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { LiveMob, LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
 import { Room } from '../world/Room.js';
 import { World } from '../world/World.js';
-import { ItemStats } from '../world/ItemStats.js';
 import { AffectManager } from './Affects.js';
 
 export const BOSS_ABILITY_OPTIONS = [
@@ -46,8 +46,8 @@ export class BossMechanicsManager {
     mob: LiveMob,
     fighters: LivePlayer[],
     room: Room,
-    world: World,
-    onPlayerDeath: (victim: LivePlayer, killerMob: LiveMob, room: Room) => void
+    _: World,
+    onPlayerDeath: (victim: LivePlayer, killerMob: LiveMob, room: Room) => void,
   ): void {
     if (mob.hp <= 0 || fighters.length === 0) return;
 
@@ -59,20 +59,29 @@ export class BossMechanicsManager {
     ) {
       this.enragedMobs.add(mob.instanceId);
       room.broadcast(
-        `\r\n{R*** ${mob.shortDesc} lets out an earth-shaking roar and ENRAGES! (+35% Damage) ***{x`
+        `\r\n{R*** ${mob.shortDesc} lets out an earth-shaking roar and ENRAGES! (+35% Damage) ***{x`,
       );
     }
 
     // 2. FIRE_BREATH: Room-wide AoE fire blast every ~10 seconds (25% chance per round)
-    if (mob.aiFlags.includes('FIRE_BREATH') && Math.random() < 0.25 && this.isOffCooldown(mob, 'FIRE_BREATH', 10)) {
-      room.broadcast(`\r\n{R[BOSS] ${mob.shortDesc} inhales deeply and engulfs the room in a torrent of FIRE BREATH!{x`);
+    if (
+      mob.aiFlags.includes('FIRE_BREATH') &&
+      Math.random() < 0.25 &&
+      this.isOffCooldown(mob, 'FIRE_BREATH', 10)
+    ) {
+      room.broadcast(
+        `\r\n{R[BOSS] ${mob.shortDesc} inhales deeply and engulfs the room in a torrent of FIRE BREATH!{x`,
+      );
       for (const target of [...fighters]) {
         if (target.hp <= 0) continue;
         const baseDmg = mob.level * 4 + Math.floor(Math.random() * (mob.level * 3 + 10));
-        const hasSanc = ItemStats.hasAffect(target, 'SANCTUARY') || AffectManager.hasPlayerAffect(target, 'SANCTUARY');
+        const hasSanc =
+          ItemStats.hasAffect(target, 'SANCTUARY') || AffectManager.hasPlayerAffect(target, 'SANCTUARY');
         const dmg = Math.max(1, Math.floor(baseDmg * (hasSanc ? 0.5 : 1)));
         target.hp = Math.max(0, target.hp - dmg);
-        target.session.sendLine(`{RThe searing flames scorch you for ${dmg} fire damage! (${target.hp}/${ItemStats.getEffectiveMaxHp(target)} HP){x`);
+        target.session.sendLine(
+          `{RThe searing flames scorch you for ${dmg} fire damage! (${target.hp}/${ItemStats.getEffectiveMaxHp(target)} HP){x`,
+        );
         if (target.hp <= 0) {
           onPlayerDeath(target, mob, room);
         }
@@ -81,12 +90,17 @@ export class BossMechanicsManager {
     }
 
     // 3. FROST_NOVA: Room-wide AoE ice burst + CHILLED debuff every ~12 seconds
-    if (mob.aiFlags.includes('FROST_NOVA') && Math.random() < 0.25 && this.isOffCooldown(mob, 'FROST_NOVA', 12)) {
+    if (
+      mob.aiFlags.includes('FROST_NOVA') &&
+      Math.random() < 0.25 &&
+      this.isOffCooldown(mob, 'FROST_NOVA', 12)
+    ) {
       room.broadcast(`\r\n{C[BOSS] ${mob.shortDesc} unleashes a shattering FROST NOVA across the chamber!{x`);
       for (const target of [...fighters]) {
         if (target.hp <= 0) continue;
         const baseDmg = mob.level * 3 + Math.floor(Math.random() * (mob.level * 2 + 8));
-        const hasSanc = ItemStats.hasAffect(target, 'SANCTUARY') || AffectManager.hasPlayerAffect(target, 'SANCTUARY');
+        const hasSanc =
+          ItemStats.hasAffect(target, 'SANCTUARY') || AffectManager.hasPlayerAffect(target, 'SANCTUARY');
         const dmg = Math.max(1, Math.floor(baseDmg * (hasSanc ? 0.5 : 1)));
         target.hp = Math.max(0, target.hp - dmg);
         AffectManager.applyToPlayer(target, {
@@ -105,7 +119,11 @@ export class BossMechanicsManager {
     }
 
     // 4. LIFE_DRAIN: Siphons HP from primary target and heals the boss every ~8 seconds
-    if (mob.aiFlags.includes('LIFE_DRAIN') && Math.random() < 0.30 && this.isOffCooldown(mob, 'LIFE_DRAIN', 8)) {
+    if (
+      mob.aiFlags.includes('LIFE_DRAIN') &&
+      Math.random() < 0.3 &&
+      this.isOffCooldown(mob, 'LIFE_DRAIN', 8)
+    ) {
       const victim = fighters[Math.floor(Math.random() * fighters.length)];
       if (victim && victim.hp > 0) {
         const drain = Math.max(10, mob.level * 5 + Math.floor(Math.random() * 20));
@@ -116,7 +134,7 @@ export class BossMechanicsManager {
         victim.session.sendLine(`{M[BOSS] ${mob.shortDesc} drains ${drain} life force from your soul!{x`);
         room.broadcast(
           `{M[BOSS] ${mob.shortDesc} siphons crimson vitality from ${victim.name}, healing for ${healed} HP!{x`,
-          victim.characterId
+          victim.characterId,
         );
         if (victim.hp <= 0) {
           onPlayerDeath(victim, mob, room);

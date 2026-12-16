@@ -3,8 +3,21 @@ let clanTab = 'shop';
 let sendCmdFn = () => {};
 
 const WEAR_SLOTS = [
-  'WIELD', 'SHIELD', 'HEAD', 'NECK', 'BODY', 'BACK', 'WAIST',
-  'ARMS', 'HANDS', 'WRIST_L', 'WRIST_R', 'FINGER_L', 'FINGER_R', 'LEGS', 'FEET',
+  'WIELD',
+  'SHIELD',
+  'HEAD',
+  'NECK',
+  'BODY',
+  'BACK',
+  'WAIST',
+  'ARMS',
+  'HANDS',
+  'WRIST_L',
+  'WRIST_R',
+  'FINGER_L',
+  'FINGER_R',
+  'LEGS',
+  'FEET',
 ];
 
 export function initClanModal(sendCommand) {
@@ -62,7 +75,8 @@ export function renderClanModal() {
     rankEl.textContent = 'Not in a Clan';
     const msg = document.createElement('p');
     msg.className = 'empty-hint';
-    msg.textContent = 'You are not in a Clan yet. Use "clan list" or "clan create <TAG> <Name>" at Town Square (#1).';
+    msg.textContent =
+      'You are not in a Clan yet. Use "clan list" or "clan create <TAG> <Name>" at Town Square (#1).';
     body.appendChild(msg);
     return;
   }
@@ -97,7 +111,8 @@ export function renderClanModal() {
     if (designs.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'empty-hint';
-      empty.textContent = 'No custom Clan equipment designed yet. Officers can create gear in the Custom Gear Forge tab!';
+      empty.textContent =
+        'No custom Clan equipment designed yet. Officers can create gear in the Custom Gear Forge tab!';
       body.appendChild(empty);
       return;
     }
@@ -136,7 +151,9 @@ export function renderClanModal() {
         p.wis ? `WIS +${p.wis}` : '',
         p.maxHp ? `HP +${p.maxHp}` : '',
         p.maxMana ? `Mana +${p.maxMana}` : '',
-      ].filter(Boolean).join(' • ');
+      ]
+        .filter(Boolean)
+        .join(' • ');
 
       const desc = document.createElement('div');
       desc.className = 'sb-desc';
@@ -282,7 +299,7 @@ export function renderClanModal() {
   };
 
   [lvlInput, acInput, hitInput, damInput, strInput, dexInput, conInput, intInput, wisInput].forEach((el) =>
-    el.addEventListener('input', updateBudgetPreview)
+    el.addEventListener('input', updateBudgetPreview),
   );
   updateBudgetPreview();
 
@@ -315,7 +332,9 @@ export function renderClanModal() {
     if (Number(manaInput.value) > 0) specs.push(`mana=${Number(manaInput.value)}`);
 
     if (!latestClanData.inClanHall) sendCmdFn('clan hall');
-    sendCmdFn(`clan forge ${typeSelect.value} ${slotSelect.value} ${lvlInput.value} ${specs.join(',') || 'ac=1'} ${itemName}`);
+    sendCmdFn(
+      `clan forge ${typeSelect.value} ${slotSelect.value} ${lvlInput.value} ${specs.join(',') || 'ac=1'} ${itemName}`,
+    );
     clanTab = 'shop';
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer } from './helpers/testFixtures.js';
-import { MAX_RELIC_LEVEL, RelicManager } from '../src/world/RelicManager.js';
 import { LiveItem } from '../src/world/Entities.js';
+import { MAX_RELIC_LEVEL, RelicManager } from '../src/world/RelicManager.js';
+import { createTestPlayer } from './helpers/testFixtures.js';
 
 describe('Soul-Forged Relics & Living Evolving Weapons', () => {
   it('scales weapon dice, hitroll, damroll, and sets minLevel=1 on Relic sync', () => {

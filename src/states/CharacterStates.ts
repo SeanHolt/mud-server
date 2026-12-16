@@ -1,41 +1,45 @@
-import { eq } from "drizzle-orm";
-import { db } from "../db/index.js";
+import { eq } from 'drizzle-orm';
+import { CharacterClass, CLASS_CONFIG } from '../combat/Skills.js';
+import { notifyUnreadMail } from '../commands/BoardMailCommands.js';
+import { db } from '../db/index.js';
 import {
   accounts,
-  characterBestiary,
-  characters,
-  itemInstances,
-  itemTemplates,
   characterAliases,
-  characterMentorships,
-  characterTalents,
+  characterBestiary,
   characterKeyring,
-  characterSkills,
-  characterProfessions,
-  characterMaterials,
   characterKnownRecipes,
-  characterSkillEvolutions,
-  characterRelics,
+  characterMaterials,
+  characterMentorships,
+  characterMercenaries,
   characterMounts,
+  characterProfessions,
+  characterRelics,
+  characterSkillEvolutions,
+  characterSkills,
+  characterSpellbook,
+  characters,
+  characterTalents,
   clanMembers,
   clans,
-  characterSpellbook,
-} from "../db/schema.js";
-import { ClientSession } from "../network/ClientSession.js";
-import { ConnectionState, SessionRouter } from "./ConnectionState.js";
+  itemInstances,
+  itemTemplates,
+  mercenaryEquipment,
+} from '../db/schema.js';
+import { ClientSession } from '../network/ClientSession.js';
+import { ClanManager } from '../world/ClanManager.js';
 import {
   LiveItem,
+  LiveMercenary,
   LivePlayer,
+  MercenaryRole,
   PlayerClanInfo,
   PlayerMount,
   PlayerProfession,
   PlayerRelic,
-} from "../world/Entities.js";
-import { CharacterClass, CLASS_CONFIG } from "../combat/Skills.js";
-import { notifyUnreadMail } from "../commands/BoardMailCommands.js";
-import { PlayerRace, RACES } from "../world/Races.js";
-import { ClanManager } from "../world/ClanManager.js";
-import { createLiveItemFromPrototype } from "../world/PlayerUtils.js";
+} from '../world/Entities.js';
+import { createLiveItemFromPrototype } from '../world/PlayerUtils.js';
+import { PlayerRace, RACES } from '../world/Races.js';
+import { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 type AccountRow = typeof accounts.$inferSelect;
 type CharacterRow = typeof characters.$inferSelect;
@@ -49,49 +53,37 @@ export class CharacterSelectState implements ConnectionState {
   ) {}
 
   public async enter(session: ClientSession): Promise<void> {
-    this.chars = await db
-      .select()
-      .from(characters)
-      .where(eq(characters.accountId, this.account.id));
-    session.sendLine("\r\n{Y--- Your Characters ---{x");
+    this.chars = await db.select().from(characters).where(eq(characters.accountId, this.account.id));
+    session.sendLine('\r\n{Y--- Your Characters ---{x');
     this.chars.forEach((c, idx) => {
       session.sendLine(`  [{G${idx + 1}{x] ${c.name} (Level ${c.level})`);
     });
-    session.sendLine("  [{CN{x] Create a new character");
-    session.send("Select an option: ");
+    session.sendLine('  [{CN{x] Create a new character');
+    session.send('Select an option: ');
   }
 
-  public async handleInput(
-    session: ClientSession,
-    input: string,
-  ): Promise<void> {
+  public async handleInput(session: ClientSession, input: string): Promise<void> {
     const choice = input.trim().toLowerCase();
     if (!choice) {
-      session.send("Select an option: ");
+      session.send('Select an option: ');
       return;
     }
-    if (choice === "n") {
-      this.router.setState(
-        session,
-        new CharacterCreateNameState(this.router, this.account),
-      );
+    if (choice === 'n') {
+      this.router.setState(session, new CharacterCreateNameState(this.router, this.account));
       return;
     }
 
     const index = Number.parseInt(choice, 10) - 1;
     const selected = this.chars[index];
     if (!selected) {
-      session.send("Invalid choice. Select a number or [N]: ");
+      session.send('Invalid choice. Select a number or [N]: ');
       return;
     }
 
     await this.spawnPlayer(session, selected);
   }
 
-  private async spawnPlayer(
-    session: ClientSession,
-    charRow: CharacterRow,
-  ): Promise<void> {
+  private async spawnPlayer(session: ClientSession, charRow: CharacterRow): Promise<void> {
     const [
       ownedRows,
       bestiaryRows,
@@ -109,76 +101,36 @@ export class CharacterSelectState implements ConnectionState {
       mountRows,
       clanMembershipRows,
       spellbookRows,
+      mercRows,
     ] = await Promise.all([
       db
         .select({ instance: itemInstances, template: itemTemplates })
         .from(itemInstances)
-        .innerJoin(
-          itemTemplates,
-          eq(itemInstances.templateId, itemTemplates.id),
-        )
+        .innerJoin(itemTemplates, eq(itemInstances.templateId, itemTemplates.id))
         .where(eq(itemInstances.ownerCharacterId, charRow.id)),
-      db
-        .select()
-        .from(characterBestiary)
-        .where(eq(characterBestiary.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterAliases)
-        .where(eq(characterAliases.characterId, charRow.id)),
+      db.select().from(characterBestiary).where(eq(characterBestiary.characterId, charRow.id)),
+      db.select().from(characterAliases).where(eq(characterAliases.characterId, charRow.id)),
       db
         .select()
         .from(characterMentorships)
         .where(eq(characterMentorships.apprenticeCharacterId, charRow.id)),
-      db
-        .select()
-        .from(characterMentorships)
-        .where(eq(characterMentorships.mentorCharacterId, charRow.id)),
-      db
-        .select()
-        .from(characterTalents)
-        .where(eq(characterTalents.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterSkills)
-        .where(eq(characterSkills.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterSkillEvolutions)
-        .where(eq(characterSkillEvolutions.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterKeyring)
-        .where(eq(characterKeyring.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterProfessions)
-        .where(eq(characterProfessions.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterMaterials)
-        .where(eq(characterMaterials.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterKnownRecipes)
-        .where(eq(characterKnownRecipes.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterRelics)
-        .where(eq(characterRelics.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterMounts)
-        .where(eq(characterMounts.characterId, charRow.id)),
+      db.select().from(characterMentorships).where(eq(characterMentorships.mentorCharacterId, charRow.id)),
+      db.select().from(characterTalents).where(eq(characterTalents.characterId, charRow.id)),
+      db.select().from(characterSkills).where(eq(characterSkills.characterId, charRow.id)),
+      db.select().from(characterSkillEvolutions).where(eq(characterSkillEvolutions.characterId, charRow.id)),
+      db.select().from(characterKeyring).where(eq(characterKeyring.characterId, charRow.id)),
+      db.select().from(characterProfessions).where(eq(characterProfessions.characterId, charRow.id)),
+      db.select().from(characterMaterials).where(eq(characterMaterials.characterId, charRow.id)),
+      db.select().from(characterKnownRecipes).where(eq(characterKnownRecipes.characterId, charRow.id)),
+      db.select().from(characterRelics).where(eq(characterRelics.characterId, charRow.id)),
+      db.select().from(characterMounts).where(eq(characterMounts.characterId, charRow.id)),
       db
         .select({ member: clanMembers, clan: clans })
         .from(clanMembers)
         .innerJoin(clans, eq(clanMembers.clanId, clans.id))
         .where(eq(clanMembers.characterId, charRow.id)),
-      db
-        .select()
-        .from(characterSpellbook)
-        .where(eq(characterSpellbook.characterId, charRow.id)),
+      db.select().from(characterSpellbook).where(eq(characterSpellbook.characterId, charRow.id)),
+      db.select().from(characterMercenaries).where(eq(characterMercenaries.characterId, charRow.id)),
     ]);
 
     const inventory: LiveItem[] = [];
@@ -198,27 +150,22 @@ export class CharacterSelectState implements ConnectionState {
     }
 
     const bestiary = new Map<number, number>();
-    for (const row of bestiaryRows)
-      bestiary.set(row.mobTemplateId, row.killCount);
+    for (const row of bestiaryRows) bestiary.set(row.mobTemplateId, row.killCount);
 
     const aliases = new Map<string, string>();
     for (const row of aliasRows) aliases.set(row.aliasName, row.expansion);
 
     const asApprentice = apprenticeRows[0];
-    const mentorId =
-      asApprentice?.status === "ACTIVE" ? asApprentice.mentorCharacterId : null;
+    const mentorId = asApprentice?.status === 'ACTIVE' ? asApprentice.mentorCharacterId : null;
     const apprenticeIds = new Set<number>(
-      asMentorRows
-        .filter((r) => r.status === "ACTIVE")
-        .map((r) => r.apprenticeCharacterId),
+      asMentorRows.filter((r) => r.status === 'ACTIVE').map((r) => r.apprenticeCharacterId),
     );
 
     const talents = new Map<string, number>();
     for (const row of talentRows) talents.set(row.nodeKey, row.rank);
 
     const skillProficiency = new Map<string, number>();
-    for (const row of skillRows)
-      skillProficiency.set(row.skillName, row.proficiency);
+    for (const row of skillRows) skillProficiency.set(row.skillName, row.proficiency);
 
     const evolvedSkills = new Set<string>(evolvedRows.map((r) => r.skillName));
     const keyring = new Set<number>(keyringRows.map((r) => r.keyTemplateId));
@@ -226,7 +173,7 @@ export class CharacterSelectState implements ConnectionState {
     const profRow = profRows[0];
     const profession: PlayerProfession | null = profRow
       ? {
-          profession: profRow.profession as PlayerProfession["profession"],
+          profession: profRow.profession as PlayerProfession['profession'],
           level: profRow.level,
           exp: profRow.exp,
         }
@@ -267,7 +214,7 @@ export class CharacterSelectState implements ConnectionState {
           clanId: membership.clan.id,
           clanName: membership.clan.name,
           clanTag: membership.clan.tag,
-          rank: membership.member.rank as PlayerClanInfo["rank"],
+          rank: membership.member.rank as PlayerClanInfo['rank'],
         }
       : null;
 
@@ -276,6 +223,43 @@ export class CharacterSelectState implements ConnectionState {
       scribedSpells: new Set<string>(spellbookRow?.scribedSpells ?? []),
       memorizedSpells: new Set<string>(spellbookRow?.memorizedSpells ?? []),
     };
+    const mercenaries = new Map<MercenaryRole, LiveMercenary>();
+    if (mercRows.length > 0) {
+      const mercIds = mercRows.map((m) => m.id);
+      const allMercGear = await db
+        .select({ eqRow: mercenaryEquipment, template: itemTemplates })
+        .from(mercenaryEquipment)
+        .innerJoin(itemTemplates, eq(mercenaryEquipment.templateId, itemTemplates.id));
+
+      for (const m of mercRows) {
+        const role = m.role as MercenaryRole;
+        const eqMap: Record<string, LiveItem> = {};
+        for (const { eqRow, template } of allMercGear) {
+          if (eqRow.mercenaryId !== m.id || !mercIds.includes(eqRow.mercenaryId)) continue;
+          eqMap[eqRow.slot] = createLiveItemFromPrototype(
+            template,
+            eqRow.overrides,
+            eqRow.customName,
+            eqRow.id,
+          );
+        }
+        mercenaries.set(role, {
+          id: m.id,
+          role,
+          name: m.name,
+          level: m.level,
+          exp: m.exp,
+          hp: m.hp,
+          maxHp: m.maxHp,
+          mana: m.mana,
+          maxMana: m.maxMana,
+          stats: m.stats,
+          equipment: eqMap,
+          isSummoned: m.isSummoned,
+          isIncapacitated: m.isIncapacitated,
+        });
+      }
+    }
 
     const player: LivePlayer = {
       characterId: charRow.id,
@@ -325,9 +309,10 @@ export class CharacterSelectState implements ConnectionState {
       activeMountKey,
       clan,
       spellbook,
+      mercenaries,
     };
-    if (typeof player.flags["pref_color"] === "boolean") {
-      session.colorEnabled = player.flags["pref_color"];
+    if (typeof player.flags['pref_color'] === 'boolean') {
+      session.colorEnabled = player.flags['pref_color'];
     }
     session.characterId = player.characterId;
     session.isQuietMode = false;
@@ -346,29 +331,22 @@ class CharacterCreateNameState implements ConnectionState {
   ) {}
 
   public enter(session: ClientSession): void {
-    session.send("Enter your new character name (3-16 letters): ");
+    session.send('Enter your new character name (3-16 letters): ');
   }
 
-  public async handleInput(
-    session: ClientSession,
-    input: string,
-  ): Promise<void> {
+  public async handleInput(session: ClientSession, input: string): Promise<void> {
     const raw = input.trim();
     if (!/^[a-zA-Z]{3,16}$/.test(raw)) {
-      session.sendLine("{RName must be 3-16 letters only.{x");
-      session.send("Enter your new character name: ");
+      session.sendLine('{RName must be 3-16 letters only.{x');
+      session.send('Enter your new character name: ');
       return;
     }
 
-    const formattedName =
-      raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
-    const [existing] = await db
-      .select()
-      .from(characters)
-      .where(eq(characters.name, formattedName));
+    const formattedName = raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+    const [existing] = await db.select().from(characters).where(eq(characters.name, formattedName));
     if (existing) {
-      session.sendLine("{RThat character name is already taken.{x");
-      session.send("Choose another name: ");
+      session.sendLine('{RThat character name is already taken.{x');
+      session.send('Choose another name: ');
       return;
     }
 
@@ -380,10 +358,7 @@ class CharacterCreateNameState implements ConnectionState {
     });
 
     session.sendLine(`{GCharacter ${formattedName} created!{x`);
-    this.router.setState(
-      session,
-      new CharacterCreateRaceState(this.router, this.account, formattedName),
-    );
+    this.router.setState(session, new CharacterCreateRaceState(this.router, this.account, formattedName));
   }
 }
 class CharacterCreateRaceState implements ConnectionState {
@@ -399,35 +374,30 @@ class CharacterCreateRaceState implements ConnectionState {
     session.sendLine(`  {C[2]{x Elf      - ${RACES.ELF.description}`);
     session.sendLine(`  {Y[3]{x Dwarf    - ${RACES.DWARF.description}`);
     session.sendLine(`  {M[4]{x Halfling - ${RACES.HALFLING.description}`);
-    session.send("Select race (1-4): ");
+    session.send('Select race (1-4): ');
   }
 
   public handleInput(session: ClientSession, input: string): void {
     const map: Record<string, PlayerRace> = {
-      "1": "HUMAN",
-      human: "HUMAN",
-      "2": "ELF",
-      elf: "ELF",
-      "3": "DWARF",
-      dwarf: "DWARF",
-      "4": "HALFLING",
-      halfling: "HALFLING",
+      '1': 'HUMAN',
+      human: 'HUMAN',
+      '2': 'ELF',
+      elf: 'ELF',
+      '3': 'DWARF',
+      dwarf: 'DWARF',
+      '4': 'HALFLING',
+      halfling: 'HALFLING',
     };
     const chosen = map[input.trim().toLowerCase()];
     if (!chosen) {
-      session.sendLine("{RInvalid race selection.{x");
-      session.send("Select race (1-4): ");
+      session.sendLine('{RInvalid race selection.{x');
+      session.send('Select race (1-4): ');
       return;
     }
 
     this.router.setState(
       session,
-      new CharacterCreateClassState(
-        this.router,
-        this.account,
-        this.charName,
-        chosen,
-      ),
+      new CharacterCreateClassState(this.router, this.account, this.charName, chosen),
     );
   }
 }
@@ -437,79 +407,62 @@ class CharacterCreateClassState implements ConnectionState {
     private router: SessionRouter,
     private account: AccountRow,
     private charName: string,
-    private race: PlayerRace = "HUMAN",
+    private race: PlayerRace = 'HUMAN',
   ) {}
 
   public enter(session: ClientSession): void {
-    session.sendLine("\r\n{YChoose your class:{x");
+    session.sendLine('\r\n{YChoose your class:{x');
+    session.sendLine('  [{GW{x] Warrior     - High HP and brutal melee strikes (Bash, Cleave)');
     session.sendLine(
-      "  [{GW{x] Warrior     - High HP and brutal melee strikes (Bash, Cleave)",
+      '  [{CM{x] Mage        - Devastating spontaneous arcane spells (Magic Missile, Fireball)',
+    );
+    session.sendLine('  [{YC{x] Cleric      - Divine healing and radiant smites (Heal, Smite)');
+    session.sendLine('  [{MR{x] Rogue       - High dexterity and lethal openers (Backstab, Eviscerate)');
+    session.sendLine('  [{YP{x] Paladin     - Holy plate crusader with smites, auras & Lay on Hands');
+    session.sendLine('  [{MN{x] Necromancer - Dark life-siphoning caster with bone shields & plagues');
+    session.sendLine('  [{GR{x] Ranger      - Wilderness marksman & dual-blade hunter with nature mending');
+    session.sendLine(
+      '  [{CK{x] Monk        - High-evasion martial artist with rapid chi combos & palm strikes',
     );
     session.sendLine(
-      "  [{CM{x] Mage        - Devastating spontaneous arcane spells (Magic Missile, Fireball)",
+      '  [{CZ{x] Wizard      - Master scholar who scribes & memorizes spells into a Spellbook',
     );
     session.sendLine(
-      "  [{YC{x] Cleric      - Divine healing and radiant smites (Heal, Smite)",
+      '  [{YS{x] Shaman      - Totemic storm & spirit caller blending lightning, earth & totems',
     );
-    session.sendLine(
-      "  [{MR{x] Rogue       - High dexterity and lethal openers (Backstab, Eviscerate)",
-    );
-    session.sendLine(
-      "  [{YP{x] Paladin     - Holy plate crusader with smites, auras & Lay on Hands",
-    );
-    session.sendLine(
-      "  [{MN{x] Necromancer - Dark life-siphoning caster with bone shields & plagues",
-    );
-    session.sendLine(
-      "  [{GR{x] Ranger      - Wilderness marksman & dual-blade hunter with nature mending",
-    );
-    session.sendLine(
-      "  [{CK{x] Monk        - High-evasion martial artist with rapid chi combos & palm strikes",
-    );
-    session.sendLine(
-      "  [{CZ{x] Wizard      - Master scholar who scribes & memorizes spells into a Spellbook",
-    );
-    session.sendLine(
-      "  [{YS{x] Shaman      - Totemic storm & spirit caller blending lightning, earth & totems",
-    );
-    session.sendLine(
-      "  [{GD{x] Druid       - Nature shapeshifter wielding starfire, thorns & rejuvenation",
-    );
-    session.send("Select class [W/M/C/R/P/N/Ra/K/Z/S/D or full name]: ");
+    session.sendLine('  [{GD{x] Druid       - Nature shapeshifter wielding starfire, thorns & rejuvenation');
+    session.send('Select class [W/M/C/R/P/N/Ra/K/Z/S/D or full name]: ');
   }
 
-  public async handleInput(
-    session: ClientSession,
-    input: string,
-  ): Promise<void> {
+  public async handleInput(session: ClientSession, input: string): Promise<void> {
     const map: Record<string, CharacterClass> = {
-      w: "WARRIOR",
-      warrior: "WARRIOR",
-      m: "MAGE",
-      mage: "MAGE",
-      c: "CLERIC",
-      cleric: "CLERIC",
-      r: "ROGUE",
-      rogue: "ROGUE",
-      p: "PALADIN",
-      paladin: "PALADIN",
-      n: "NECROMANCER",
-      necromancer: "NECROMANCER",
-      ra: "RANGER",
-      ranger: "RANGER",
-      k: "MONK",
-      monk: "MONK",
-      z: "WIZARD",
-      wizard: "WIZARD",
-      s: "SHAMAN",
-      shaman: "SHAMAN",
-      d: "DRUID",
-      druid: "DRUID",
+      w: 'WARRIOR',
+      warrior: 'WARRIOR',
+      m: 'MAGE',
+      mage: 'MAGE',
+      c: 'CLERIC',
+      cleric: 'CLERIC',
+      r: 'ROGUE',
+      rogue: 'ROGUE',
+      p: 'PALADIN',
+      paladin: 'PALADIN',
+      n: 'NECROMANCER',
+      necromancer: 'NECROMANCER',
+      ra: 'RANGER',
+      ranger: 'RANGER',
+      k: 'MONK',
+      monk: 'MONK',
+      z: 'WIZARD',
+      wizard: 'WIZARD',
+      s: 'SHAMAN',
+      shaman: 'SHAMAN',
+      d: 'DRUID',
+      druid: 'DRUID',
     };
     const chosen = map[input.trim().toLowerCase()];
     if (!chosen) {
       session.send(
-        "Invalid choice. Enter class name (Warrior, Mage, Cleric, Rogue, Paladin, Necromancer, Ranger, Monk, Wizard, Shaman, Druid): ",
+        'Invalid choice. Enter class name (Warrior, Mage, Cleric, Rogue, Paladin, Necromancer, Ranger, Monk, Wizard, Shaman, Druid): ',
       );
       return;
     }
@@ -528,13 +481,8 @@ class CharacterCreateClassState implements ConnectionState {
       flags: { race: this.race },
     });
 
-    session.sendLine(
-      `{G${this.charName} the ${RACES[this.race].name} ${cfg.label} has been created!{x`,
-    );
-    this.router.setState(
-      session,
-      new CharacterSelectState(this.router, this.account),
-    );
+    session.sendLine(`{G${this.charName} the ${RACES[this.race].name} ${cfg.label} has been created!{x`);
+    this.router.setState(session, new CharacterSelectState(this.router, this.account));
   }
 }
 
@@ -543,7 +491,7 @@ export class PlayingState implements ConnectionState {
 
   public enter(session: ClientSession): void {
     session.isQuietMode = false;
-    session.sendLine("{G[Returned to game]{x");
+    session.sendLine('{G[Returned to game]{x');
 
     if (session.missedMessages.length > 0) {
       session.sendLine(

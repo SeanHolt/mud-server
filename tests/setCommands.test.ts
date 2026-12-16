@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
 import { registerSetCommands } from '../src/commands/SetCommands.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Equipment Set Inspection Commands (sets & setinfo)', () => {
   it('lists member item templates, wear slots, equipped status, and tier bonuses via setinfo', async () => {

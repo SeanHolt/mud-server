@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
-import { AdminLogManager } from '../src/world/AdminLogManager.js';
-import { CommandRegistry } from '../src/commands/CommandRegistry.js';
 import { registerAdminLogCommands } from '../src/commands/AdminLogCommands.js';
+import { CommandRegistry } from '../src/commands/CommandRegistry.js';
+import { AdminLogManager } from '../src/world/AdminLogManager.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Admin Log Channel & Filtering', () => {
   it('streams live logs only to subscribed ADMIN/BUILDER sessions and respects category filters', async () => {

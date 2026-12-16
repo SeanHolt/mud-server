@@ -1,15 +1,20 @@
-import { ClientSession } from '../network/ClientSession.js';
-import { ConnectionState, SessionRouter } from './ConnectionState.js';
-import { PlayingState } from './CharacterStates.js';
-import { LivePlayer } from '../world/Entities.js';
 import { AuditLogger, AuditTargetType } from '../db/AuditLogger.js';
+import { ClientSession } from '../network/ClientSession.js';
+import { LivePlayer } from '../world/Entities.js';
+import { PlayingState } from './CharacterStates.js';
+import { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 export type MenuInputMode =
   | { kind: 'MAIN' }
-
   | { kind: 'PROMPT'; promptText: string; onSubmit: (val: string) => Promise<void> | void }
   | { kind: 'MULTILINE'; label: string; lines: string[]; onSave: (text: string) => Promise<void> | void }
-  | { kind: 'FLAGS'; label: string; options: string[]; getFlags: () => string[]; setFlags: (next: string[]) => Promise<void> | void };
+  | {
+      kind: 'FLAGS';
+      label: string;
+      options: string[];
+      getFlags: () => string[];
+      setFlags: (next: string[]) => Promise<void> | void;
+    };
 
 export interface MenuEntry {
   key: string;
@@ -21,7 +26,10 @@ export interface MenuEntry {
 export abstract class MenuOlcState implements ConnectionState {
   protected mode: MenuInputMode = { kind: 'MAIN' };
 
-  constructor(protected router: SessionRouter, protected player: LivePlayer) { }
+  constructor(
+    protected router: SessionRouter,
+    protected player: LivePlayer,
+  ) {}
 
   protected abstract getTitle(): string;
   protected abstract getEntries(): MenuEntry[];
@@ -54,18 +62,29 @@ export abstract class MenuOlcState implements ConnectionState {
     this.mode = { kind: 'MAIN' };
     session.sendLine(`\r\n{Y=== ${this.getTitle()} ==={x`);
     for (const entry of this.getEntries()) {
-      session.sendLine(`  {G[${entry.key.padStart(2)}]{x ${entry.label.padEnd(18)}: {W${entry.valuePreview()}{x`);
+      session.sendLine(
+        `  {G[${entry.key.padStart(2)}]{x ${entry.label.padEnd(18)}: {W${entry.valuePreview()}{x`,
+      );
     }
     session.sendLine(`  {R[ 0]{x Exit Editor`);
     session.send('Select option: ');
   }
 
-  protected promptValue(session: ClientSession, promptText: string, onSubmit: (val: string) => Promise<void> | void): void {
+  protected promptValue(
+    session: ClientSession,
+    promptText: string,
+    onSubmit: (val: string) => Promise<void> | void,
+  ): void {
     this.mode = { kind: 'PROMPT', promptText, onSubmit };
     session.send(`${promptText}: `);
   }
 
-  protected editMultiline(session: ClientSession, label: string, currentText: string, onSave: (text: string) => Promise<void> | void): void {
+  protected editMultiline(
+    session: ClientSession,
+    label: string,
+    currentText: string,
+    onSave: (text: string) => Promise<void> | void,
+  ): void {
     const lines = currentText ? currentText.split('\n') : [];
     this.mode = { kind: 'MULTILINE', label, lines, onSave };
     session.sendLine(`\r\n{C--- Editing ${label} ---{x`);
@@ -79,7 +98,7 @@ export abstract class MenuOlcState implements ConnectionState {
     label: string,
     options: string[],
     getFlags: () => string[],
-    setFlags: (next: string[]) => Promise<void> | void
+    setFlags: (next: string[]) => Promise<void> | void,
   ): void {
     this.mode = { kind: 'FLAGS', label, options, getFlags, setFlags };
     this.renderFlagsMenu(session);
@@ -88,7 +107,9 @@ export abstract class MenuOlcState implements ConnectionState {
   private renderFlagsMenu(session: ClientSession): void {
     if (this.mode.kind !== 'FLAGS') return;
     const active = new Set(this.mode.getFlags().map((f) => f.toUpperCase()));
-    session.sendLine(`\r\n{C--- Toggle ${this.mode.label} (type numbers separated by space, or 0 to return) ---{x`);
+    session.sendLine(
+      `\r\n{C--- Toggle ${this.mode.label} (type numbers separated by space, or 0 to return) ---{x`,
+    );
     this.mode.options.forEach((opt, idx) => {
       const mark = active.has(opt.toUpperCase()) ? '{G[X]{x' : '{D[ ]{x';
       session.sendLine(`  {Y${String(idx + 1).padStart(2)}.{x ${mark} ${opt}`);

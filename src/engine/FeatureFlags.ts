@@ -20,16 +20,28 @@ interface FeatureMeta {
 }
 
 export const FEATURE_CATALOG: Record<FeatureKey, FeatureMeta> = {
-  SCRIPTS:       { defaultEnabled: true, description: 'Sandboxed QuickJS custom triggers (ON_ENTER, ON_SAY, ON_USE, etc.)' },
-  MARKET:        { defaultEnabled: true, description: 'Player-run Consignment Bazaar (market, consign, collect)' },
-  REMORT:        { defaultEnabled: true, description: 'Level 50 Prestige / Remort ascension (remort)' },
-  CRAFTING:      { defaultEnabled: true, description: 'Resource gathering & item crafting (gather, craft)' },
-  HOUSING:       { defaultEnabled: true, description: 'Player housing purchases & storage chests (buyhouse, chest)' },
-  BOARD_MAIL:    { defaultEnabled: true, description: 'Bulletin boards & offline player mail (note, mail)' },
-  WEATHER_CLOCK: { defaultEnabled: true, description: 'In-game 24-hour Day/Night cycle & dynamic weather shifts' },
-  WEB_BUILDER:   { defaultEnabled: true, description: 'Web Visual World Builder REST API (/api/builder/*)' },
-  PLAYER_COMBAT: { defaultEnabled: true, description: 'Player-initiated combat & offensive spells (kill, cast)' },
-  NEW_ACCOUNTS:  { defaultEnabled: true, description: 'New player account registration at login screen' },
+  SCRIPTS: {
+    defaultEnabled: true,
+    description: 'Sandboxed QuickJS custom triggers (ON_ENTER, ON_SAY, ON_USE, etc.)',
+  },
+  MARKET: { defaultEnabled: true, description: 'Player-run Consignment Bazaar (market, consign, collect)' },
+  REMORT: { defaultEnabled: true, description: 'Level 50 Prestige / Remort ascension (remort)' },
+  CRAFTING: { defaultEnabled: true, description: 'Resource gathering & item crafting (gather, craft)' },
+  HOUSING: {
+    defaultEnabled: true,
+    description: 'Player housing purchases & storage chests (buyhouse, chest)',
+  },
+  BOARD_MAIL: { defaultEnabled: true, description: 'Bulletin boards & offline player mail (note, mail)' },
+  WEATHER_CLOCK: {
+    defaultEnabled: true,
+    description: 'In-game 24-hour Day/Night cycle & dynamic weather shifts',
+  },
+  WEB_BUILDER: { defaultEnabled: true, description: 'Web Visual World Builder REST API (/api/builder/*)' },
+  PLAYER_COMBAT: {
+    defaultEnabled: true,
+    description: 'Player-initiated combat & offensive spells (kill, cast)',
+  },
+  NEW_ACCOUNTS: { defaultEnabled: true, description: 'New player account registration at login screen' },
 };
 
 export class FeatureFlags {
@@ -70,7 +82,12 @@ export class FeatureFlags {
       .where(eq(serverFeatures.key, key));
   }
 
-  public static getAll(): Array<{ key: FeatureKey; enabled: boolean; envForcedOff: boolean; description: string }> {
+  public static getAll(): Array<{
+    key: FeatureKey;
+    enabled: boolean;
+    envForcedOff: boolean;
+    description: string;
+  }> {
     return (Object.keys(FEATURE_CATALOG) as FeatureKey[]).map((key) => ({
       key,
       enabled: this.isEnabled(key),

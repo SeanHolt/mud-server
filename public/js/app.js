@@ -1,8 +1,8 @@
 import { ansiToHtml } from './ansi.js';
-import { handleGmcpPacket, renderConstellation } from './hud.js';
-import { initSpellbookModal } from './modals.js';
 import { initChatAndAudio, processIncomingOutputForChat } from './chat.js';
 import { initClanModal } from './clanModal.js';
+import { handleGmcpPacket, renderConstellation } from './hud.js';
+import { initSpellbookModal } from './modals.js';
 import { initTriggersModal, openTriggersModal, processIncomingOutputForTriggers } from './triggers.js';
 
 const terminal = document.getElementById('terminal');

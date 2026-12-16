@@ -1,16 +1,16 @@
-import "dotenv/config";
-import { World } from "./world/World.js";
-import { CommandRegistry } from "./commands/CommandRegistry.js";
-import { GameEngine } from "./engine/GameEngine.js";
-import { SessionRouter } from "./states/ConnectionState.js";
-import { LoginUsernameState } from "./states/AuthStates.js";
-import { TelnetServer } from "./network/TelnetServer.js";
-import { WebSocketServer } from "./network/WebSocketServer.js";
-import { ClientSession } from "./network/ClientSession.js";
-import { registerOlcCommands } from "./commands/OlcCommands.js";
-import { WebClientServer } from "./network/WebClientServer.js";
-import { FeatureFlags } from "./engine/FeatureFlags.js";
-import { RiftManager } from "./world/RiftGenerator.js";
+import 'dotenv/config';
+import { CommandRegistry } from './commands/CommandRegistry.js';
+import { registerOlcCommands } from './commands/OlcCommands.js';
+import { FeatureFlags } from './engine/FeatureFlags.js';
+import { GameEngine } from './engine/GameEngine.js';
+import { ClientSession } from './network/ClientSession.js';
+import { TelnetServer } from './network/TelnetServer.js';
+import { WebClientServer } from './network/WebClientServer.js';
+import { WebSocketServer } from './network/WebSocketServer.js';
+import { LoginUsernameState } from './states/AuthStates.js';
+import { SessionRouter } from './states/ConnectionState.js';
+import { RiftManager } from './world/RiftGenerator.js';
+import { World } from './world/World.js';
 
 async function bootstrap() {
   await FeatureFlags.load();
@@ -29,14 +29,14 @@ async function bootstrap() {
   const handleNewSession = (session: ClientSession) => {
     router.setState(session, new LoginUsernameState(router));
 
-    session.on("input", (line: string) => {
+    session.on('input', (line: string) => {
       if (!router.isPlaying(session)) {
         session.commandQueue.length = 0;
         router.handleInput(session, line);
       }
     });
 
-    session.on("disconnect", async () => {
+    session.on('disconnect', async () => {
       if (session.characterId) {
         const player = world.players.get(session.characterId);
         if (player) {
@@ -46,10 +46,7 @@ async function bootstrap() {
           }
           const room = world.rooms.get(player.roomId);
           room?.players.delete(player.characterId);
-          room?.broadcast(
-            `${player.name} loses their link to the realm.`,
-            player.characterId,
-          );
+          room?.broadcast(`${player.name} loses their link to the realm.`, player.characterId);
           world.players.delete(player.characterId);
         }
       }
@@ -68,6 +65,6 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  console.error("Fatal startup error:", err);
+  console.error('Fatal startup error:', err);
   process.exit(1);
 });

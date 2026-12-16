@@ -2,9 +2,9 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
+import type { ExportedCharacterSeed } from '../commands/CharExportCommands.js';
 import { db, pool } from './index.js';
 import { characters, itemInstances, itemTemplates } from './schema.js';
-import type { ExportedCharacterSeed } from '../commands/CharExportCommands.js';
 
 export async function restoreAllExportedCharacterGear(): Promise<void> {
   const exportDir = path.resolve(process.cwd(), 'src', 'db', 'exports');
@@ -24,10 +24,7 @@ export async function restoreAllExportedCharacterGear(): Promise<void> {
       if (!jsonMatch) continue;
 
       const snap = JSON.parse(jsonMatch[1]) as ExportedCharacterSeed;
-      const [charRow] = await db
-        .select()
-        .from(characters)
-        .where(eq(characters.name, snap.name));
+      const [charRow] = await db.select().from(characters).where(eq(characters.name, snap.name));
       if (!charRow) continue;
 
       await db.delete(itemInstances).where(eq(itemInstances.ownerCharacterId, charRow.id));

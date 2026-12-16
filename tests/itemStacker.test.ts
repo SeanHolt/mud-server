@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { LiveItem } from '../src/world/Entities.js';
 import { groupItemsForDisplay } from '../src/world/ItemStacker.js';
-import { LiveItem } from '../src/world/Entities.js';
 
 describe('Inventory & Room Item Stacking (groupItemsForDisplay)', () => {
   it('stacks identical items with matching templateId, shortDesc, and properties', () => {

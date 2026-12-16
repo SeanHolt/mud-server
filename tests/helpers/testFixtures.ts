@@ -1,7 +1,7 @@
-import { LiveItem, LiveMob, LivePlayer } from '../../src/world/Entities.js';
+import { ClientSession } from '../../src/network/ClientSession.js';
+import { LiveMob, LivePlayer } from '../../src/world/Entities.js';
 import { Room } from '../../src/world/Room.js';
 import { World } from '../../src/world/World.js';
-import { ClientSession } from '../../src/network/ClientSession.js';
 
 export function createMockSession(): ClientSession & { sentLines: string[] } {
   const sentLines: string[] = [];
@@ -79,6 +79,7 @@ export function createTestPlayer(overrides: Partial<LivePlayer> = {}): LivePlaye
     activeMountKey: null,
     clan: null,
     spellbook: { scribedSpells: new Set(), memorizedSpells: new Set() },
+    mercenaries: new Map(),
     ...overrides,
   };
 }

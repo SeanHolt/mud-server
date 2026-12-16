@@ -1,5 +1,5 @@
-import { CommandRegistry } from './CommandRegistry.js';
 import { AdminLogCategory, AdminLogManager } from '../world/AdminLogManager.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 const ALL_CATEGORIES: AdminLogCategory[] = [
   'SYSTEM',
@@ -29,9 +29,11 @@ export function registerAdminLogCommands(registry: CommandRegistry): void {
         player.session.sendLine('\r\n{M=== Immortal Admin Log Channel ==={x');
         player.session.sendLine(`  Live Stream : ${enabled ? '{GENABLED{x' : '{RDISABLED{x'}`);
         player.session.sendLine(
-          `  Categories  : ${ALL_CATEGORIES.map((c) => (muted.has(c) ? `{D${c}(muted){x` : `{C${c}{x`)).join(', ')}`
+          `  Categories  : ${ALL_CATEGORIES.map((c) => (muted.has(c) ? `{D${c}(muted){x` : `{C${c}{x`)).join(', ')}`,
         );
-        player.session.sendLine('  Commands    : `adminlog on|off`, `adminlog tail [count] [category]`, `adminlog filter <category>`');
+        player.session.sendLine(
+          '  Commands    : `adminlog on|off`, `adminlog tail [count] [category]`, `adminlog filter <category>`',
+        );
         return;
       }
 
@@ -57,7 +59,7 @@ export function registerAdminLogCommands(registry: CommandRegistry): void {
         player.session.sendLine(
           nowMuted
             ? `{Y[AdminLog] Muted ${cat} events on your live feed.{x`
-            : `{G[AdminLog] Unmuted ${cat} events on your live feed.{x`
+            : `{G[AdminLog] Unmuted ${cat} events on your live feed.{x`,
         );
         return;
       }
@@ -87,7 +89,8 @@ export function registerAdminLogCommands(registry: CommandRegistry): void {
       category: 'OLC / Admin',
       builderOnly: true,
       usage: 'adminlog [on|off|status|tail [count] [category]|filter <category>]',
-      description: 'Toggles live server event streaming on the Admin Log channel and views recent system/combat/boss/economy logs.',
-    }
+      description:
+        'Toggles live server event streaming on the Admin Log channel and views recent system/combat/boss/economy logs.',
+    },
   );
 }

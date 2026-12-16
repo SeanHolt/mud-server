@@ -70,7 +70,12 @@ export class BoonManager {
   private static globalBoons = new Map<BoonKey, ActiveBoon>();
   private static playerBoons = new Map<number, Map<BoonKey, ActiveBoon>>();
 
-  public static grantGlobalBoon(key: BoonKey, durationMinutes: number, grantedBy: string, world?: World): ActiveBoon {
+  public static grantGlobalBoon(
+    key: BoonKey,
+    durationMinutes: number,
+    grantedBy: string,
+    world?: World,
+  ): ActiveBoon {
     const expiresAt = Date.now() + Math.max(1, durationMinutes) * 60_000;
     const entry: ActiveBoon = { key, expiresAt, grantedBy };
     this.globalBoons.set(key, entry);
@@ -79,14 +84,19 @@ export class BoonManager {
       const def = BOON_CATALOG[key];
       for (const p of world.players.values()) {
         p.session.sendLine(
-          `\r\n{Y*** [DIVINE BESTOWAL] ${grantedBy} has blessed the entire realm with ${def.label.toUpperCase()} for ${durationMinutes} minute(s)! ***{x`
+          `\r\n{Y*** [DIVINE BESTOWAL] ${grantedBy} has blessed the entire realm with ${def.label.toUpperCase()} for ${durationMinutes} minute(s)! ***{x`,
         );
       }
     }
     return entry;
   }
 
-  public static grantPlayerBoon(player: LivePlayer, key: BoonKey, durationMinutes: number, grantedBy: string): ActiveBoon {
+  public static grantPlayerBoon(
+    player: LivePlayer,
+    key: BoonKey,
+    durationMinutes: number,
+    grantedBy: string,
+  ): ActiveBoon {
     const expiresAt = Date.now() + Math.max(1, durationMinutes) * 60_000;
     const entry: ActiveBoon = { key, expiresAt, grantedBy };
     const map = this.playerBoons.get(player.characterId) ?? new Map<BoonKey, ActiveBoon>();
@@ -95,7 +105,7 @@ export class BoonManager {
 
     const def = BOON_CATALOG[key];
     player.session.sendLine(
-      `\r\n{Y*** [DIVINE BESTOWAL] ${grantedBy} has blessed you with ${def.label.toUpperCase()} for ${durationMinutes} minute(s)! ***{x`
+      `\r\n{Y*** [DIVINE BESTOWAL] ${grantedBy} has blessed you with ${def.label.toUpperCase()} for ${durationMinutes} minute(s)! ***{x`,
     );
     return entry;
   }
@@ -126,7 +136,9 @@ export class BoonManager {
     return false;
   }
 
-  public static getActiveBoonsForPlayer(player: LivePlayer): Array<ActiveBoon & { scope: 'REALM' | 'PERSONAL' }> {
+  public static getActiveBoonsForPlayer(
+    player: LivePlayer,
+  ): Array<ActiveBoon & { scope: 'REALM' | 'PERSONAL' }> {
     const now = Date.now();
     const results: Array<ActiveBoon & { scope: 'REALM' | 'PERSONAL' }> = [];
 

@@ -1,22 +1,24 @@
-import { eq, sql } from "drizzle-orm";
-import { db } from "./index.js";
+import { eq, sql } from 'drizzle-orm';
+import { LivePlayer } from '../world/Entities.js';
+import { db } from './index.js';
 import {
-  characterBestiary,
-  characters,
-  itemInstances,
   characterAliases,
-  characterTalents,
+  characterBestiary,
   characterKeyring,
-  characterSkills,
-  characterProfessions,
-  characterMaterials,
   characterKnownRecipes,
-  characterSkillEvolutions,
-  characterRelics,
+  characterMaterials,
+  characterMercenaries,
   characterMounts,
+  characterProfessions,
+  characterRelics,
+  characterSkillEvolutions,
+  characterSkills,
   characterSpellbook,
-} from "./schema.js";
-import { LivePlayer } from "../world/Entities.js";
+  characters,
+  characterTalents,
+  itemInstances,
+  mercenaryEquipment,
+} from './schema.js';
 
 export class PlayerPersistence {
   public static async savePlayer(player: LivePlayer): Promise<void> {
@@ -50,9 +52,7 @@ export class PlayerPersistence {
         .where(eq(characters.id, player.characterId));
 
       // Sync owned inventory & equipped items
-      await tx
-        .delete(itemInstances)
-        .where(eq(itemInstances.ownerCharacterId, player.characterId));
+      await tx.delete(itemInstances).where(eq(itemInstances.ownerCharacterId, player.characterId));
 
       const rowsToInsert: (typeof itemInstances.$inferInsert)[] = [];
       for (const item of player.inventory) {
@@ -100,46 +100,35 @@ export class PlayerPersistence {
         });
 
       if (player.bestiary.size > 0) {
-        const bestiaryValues = Array.from(player.bestiary.entries()).map(
-          ([mobTemplateId, killCount]) => ({
-            characterId: player.characterId,
-            mobTemplateId,
-            killCount,
-            updatedAt: new Date(),
-          }),
-        );
+        const bestiaryValues = Array.from(player.bestiary.entries()).map(([mobTemplateId, killCount]) => ({
+          characterId: player.characterId,
+          mobTemplateId,
+          killCount,
+          updatedAt: new Date(),
+        }));
 
         await tx
           .insert(characterBestiary)
           .values(bestiaryValues)
           .onConflictDoUpdate({
-            target: [
-              characterBestiary.characterId,
-              characterBestiary.mobTemplateId,
-            ],
+            target: [characterBestiary.characterId, characterBestiary.mobTemplateId],
             set: {
               killCount: sql`excluded.kill_count`,
               updatedAt: new Date(),
             },
           });
       }
-      await tx
-        .delete(characterAliases)
-        .where(eq(characterAliases.characterId, player.characterId));
+      await tx.delete(characterAliases).where(eq(characterAliases.characterId, player.characterId));
       if (player.aliases.size > 0) {
         await tx.insert(characterAliases).values(
-          Array.from(player.aliases.entries()).map(
-            ([aliasName, expansion]) => ({
-              characterId: player.characterId,
-              aliasName,
-              expansion,
-            }),
-          ),
+          Array.from(player.aliases.entries()).map(([aliasName, expansion]) => ({
+            characterId: player.characterId,
+            aliasName,
+            expansion,
+          })),
         );
       }
-      await tx
-        .delete(characterTalents)
-        .where(eq(characterTalents.characterId, player.characterId));
+      await tx.delete(characterTalents).where(eq(characterTalents.characterId, player.characterId));
       if (player.talents.size > 0) {
         await tx.insert(characterTalents).values(
           Array.from(player.talents.entries()).map(([nodeKey, rank]) => ({
@@ -149,18 +138,14 @@ export class PlayerPersistence {
           })),
         );
       }
-      await tx
-        .delete(characterSkills)
-        .where(eq(characterSkills.characterId, player.characterId));
+      await tx.delete(characterSkills).where(eq(characterSkills.characterId, player.characterId));
       if (player.skillProficiency.size > 0) {
         await tx.insert(characterSkills).values(
-          Array.from(player.skillProficiency.entries()).map(
-            ([skillName, proficiency]) => ({
-              characterId: player.characterId,
-              skillName,
-              proficiency,
-            }),
-          ),
+          Array.from(player.skillProficiency.entries()).map(([skillName, proficiency]) => ({
+            characterId: player.characterId,
+            skillName,
+            proficiency,
+          })),
         );
       }
       await tx
@@ -175,9 +160,7 @@ export class PlayerPersistence {
         );
       }
 
-      await tx
-        .delete(characterKeyring)
-        .where(eq(characterKeyring.characterId, player.characterId));
+      await tx.delete(characterKeyring).where(eq(characterKeyring.characterId, player.characterId));
       if (player.keyring.size > 0) {
         await tx.insert(characterKeyring).values(
           Array.from(player.keyring).map((keyTemplateId) => ({
@@ -204,17 +187,11 @@ export class PlayerPersistence {
             },
           });
       } else {
-        await tx
-          .delete(characterProfessions)
-          .where(eq(characterProfessions.characterId, player.characterId));
+        await tx.delete(characterProfessions).where(eq(characterProfessions.characterId, player.characterId));
       }
 
-      await tx
-        .delete(characterMaterials)
-        .where(eq(characterMaterials.characterId, player.characterId));
-      const nonZeroMats = Array.from(player.materials.entries()).filter(
-        ([, qty]) => qty > 0,
-      );
+      await tx.delete(characterMaterials).where(eq(characterMaterials.characterId, player.characterId));
+      const nonZeroMats = Array.from(player.materials.entries()).filter(([, qty]) => qty > 0);
       if (nonZeroMats.length > 0) {
         await tx.insert(characterMaterials).values(
           nonZeroMats.map(([materialKey, quantity]) => ({
@@ -225,9 +202,7 @@ export class PlayerPersistence {
         );
       }
 
-      await tx
-        .delete(characterKnownRecipes)
-        .where(eq(characterKnownRecipes.characterId, player.characterId));
+      await tx.delete(characterKnownRecipes).where(eq(characterKnownRecipes.characterId, player.characterId));
       if (player.knownRecipes.size > 0) {
         await tx.insert(characterKnownRecipes).values(
           Array.from(player.knownRecipes).map((recipeKey) => ({
@@ -260,13 +235,9 @@ export class PlayerPersistence {
             },
           });
       } else {
-        await tx
-          .delete(characterRelics)
-          .where(eq(characterRelics.characterId, player.characterId));
+        await tx.delete(characterRelics).where(eq(characterRelics.characterId, player.characterId));
       }
-      await tx
-        .delete(characterMounts)
-        .where(eq(characterMounts.characterId, player.characterId));
+      await tx.delete(characterMounts).where(eq(characterMounts.characterId, player.characterId));
       if (player.mounts.size > 0) {
         await tx.insert(characterMounts).values(
           Array.from(player.mounts.values()).map((m) => ({
@@ -276,6 +247,45 @@ export class PlayerPersistence {
             isMounted: player.activeMountKey === m.mountKey,
           })),
         );
+      }
+      // Sync owned mercenaries & their 16-slot equipment
+      await tx.delete(characterMercenaries).where(eq(characterMercenaries.characterId, player.characterId));
+
+      for (const merc of player.mercenaries.values()) {
+        const [insertedMerc] = await tx
+          .insert(characterMercenaries)
+          .values({
+            characterId: player.characterId,
+            role: merc.role,
+            name: merc.name,
+            level: merc.level,
+            exp: merc.exp,
+            hp: merc.hp,
+            maxHp: merc.maxHp,
+            mana: merc.mana,
+            maxMana: merc.maxMana,
+            stats: merc.stats,
+            isSummoned: merc.isSummoned,
+            isIncapacitated: merc.isIncapacitated,
+            updatedAt: new Date(),
+          })
+          .returning();
+
+        merc.id = insertedMerc.id;
+
+        const mercEquipRows = Object.entries(merc.equipment)
+          .filter(([, item]) => Boolean(item))
+          .map(([slot, item]) => ({
+            mercenaryId: insertedMerc.id,
+            slot,
+            templateId: item.templateId > 0 ? item.templateId : 1,
+            customName: item.shortDesc,
+            overrides: item.properties,
+          }));
+
+        if (mercEquipRows.length > 0) {
+          await tx.insert(mercenaryEquipment).values(mercEquipRows);
+        }
       }
     });
   }

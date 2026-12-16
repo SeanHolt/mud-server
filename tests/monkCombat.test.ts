@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestPlayer } from './helpers/testFixtures.js';
 import { CombatManager } from '../src/combat/CombatManager.js';
 import { MAX_PLAYER_LEVEL } from '../src/world/Constants.js';
+import { createTestPlayer } from './helpers/testFixtures.js';
 
 describe('Monk Martial Arts Combat Scaling & Weapon Restrictions', () => {
   it('scales Monk unarmed fist damageDice from Level 1 up to endgame weapon tier at MAX_PLAYER_LEVEL', () => {

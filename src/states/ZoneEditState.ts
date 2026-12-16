@@ -1,14 +1,18 @@
 import { eq } from 'drizzle-orm';
+import { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { zones } from '../db/schema.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
-import { AuditTargetType } from '../db/AuditLogger.js';
 import { LivePlayer } from '../world/Entities.js';
 import { ZoneRecord } from '../world/World.js';
+import { SessionRouter } from './ConnectionState.js';
+import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 export class ZoneEditState extends MenuOlcState {
-  constructor(router: SessionRouter, player: LivePlayer, private zone: ZoneRecord) {
+  constructor(
+    router: SessionRouter,
+    player: LivePlayer,
+    private zone: ZoneRecord,
+  ) {
     super(router, player);
   }
 
@@ -16,7 +20,11 @@ export class ZoneEditState extends MenuOlcState {
     return `OLC Zone Editor [Zone #${this.zone.id}]`;
   }
 
-  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+  protected getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  } {
     return {
       targetType: 'ZONE',
       targetId: this.zone.id,
@@ -35,26 +43,31 @@ export class ZoneEditState extends MenuOlcState {
         key: '1',
         label: 'Zone Name',
         valuePreview: () => this.zone.name,
-        onSelect: () => this.promptValue(this.player.session, 'Zone Name', (v) => { this.zone.name = v; }),
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Zone Name', (v) => {
+            this.zone.name = v;
+          }),
       },
       {
         key: '2',
         label: 'Level Range',
         valuePreview: () => `${this.zone.minLevel} - ${this.zone.maxLevel}`,
-        onSelect: () => this.promptValue(this.player.session, 'Enter "<minLevel> <maxLevel>" (e.g. 1 15)', (v) => {
-          const [min, max] = v.split(/\s+/).map(Number);
-          if (min > 0) this.zone.minLevel = min;
-          if (max >= this.zone.minLevel) this.zone.maxLevel = max;
-        }),
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter "<minLevel> <maxLevel>" (e.g. 1 15)', (v) => {
+            const [min, max] = v.split(/\s+/).map(Number);
+            if (min > 0) this.zone.minLevel = min;
+            if (max >= this.zone.minLevel) this.zone.maxLevel = max;
+          }),
       },
       {
         key: '3',
         label: 'Reset Interval',
         valuePreview: () => `${this.zone.resetIntervalMinutes} minutes`,
-        onSelect: () => this.promptValue(this.player.session, 'Reset interval in minutes (1-120)', (v) => {
-          const mins = Number.parseInt(v, 10);
-          if (mins >= 1 && mins <= 120) this.zone.resetIntervalMinutes = mins;
-        }),
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Reset interval in minutes (1-120)', (v) => {
+            const mins = Number.parseInt(v, 10);
+            if (mins >= 1 && mins <= 120) this.zone.resetIntervalMinutes = mins;
+          }),
       },
     ];
   }

@@ -5,7 +5,6 @@ import { characterDungeonLockouts } from '../db/schema.js';
 import { LiveMob, LivePlayer } from './Entities.js';
 import { Room } from './Room.js';
 import { DungeonTemplate, MobTemplate, World } from './World.js';
-import { CombatManager } from '../combat/CombatManager.js';
 
 export interface ActiveDungeonInstance {
   instanceId: string;
@@ -39,8 +38,8 @@ export class DungeonManager {
       .where(
         and(
           eq(characterDungeonLockouts.characterId, characterId),
-          eq(characterDungeonLockouts.dungeonTemplateId, dungeonId)
-        )
+          eq(characterDungeonLockouts.dungeonTemplateId, dungeonId),
+        ),
       );
     if (!row) return 0;
     const msLeft = row.expiresAt.getTime() - Date.now();
@@ -129,7 +128,7 @@ export class DungeonManager {
     leader: LivePlayer,
     members: LivePlayer[],
     template: DungeonTemplate,
-    world: World
+    world: World,
   ): Promise<{ ok: boolean; message: string; instance?: ActiveDungeonInstance }> {
     // 1. Validate group size against builder's maxPlayers setting
     if (members.length > template.maxPlayers) {
@@ -196,7 +195,7 @@ export class DungeonManager {
 
   private static buildHandcraftedLayout(
     instance: ActiveDungeonInstance,
-    world: World
+    world: World,
   ): { ok: boolean; message: string } {
     const { startRoomId, endRoomId, name, dungeonType, trashMobIds, bossMobId } = instance.template;
     if (!startRoomId || !endRoomId) {
@@ -226,7 +225,10 @@ export class DungeonManager {
     }
 
     if (!visited.has(srcEnd.id)) {
-      return { ok: false, message: `End Room #${endRoomId} is not reachable from Start Room #${startRoomId}.` };
+      return {
+        ok: false,
+        message: `End Room #${endRoomId} is not reachable from Start Room #${startRoomId}.`,
+      };
     }
 
     // Clone each room into an isolated negative room ID
@@ -310,7 +312,7 @@ export class DungeonManager {
   }
   private static buildDynamicLayout(
     instance: ActiveDungeonInstance,
-    world: World
+    world: World,
   ): { ok: boolean; message: string } {
     const { name, dungeonType, roomCount, trashMobIds, bossMobId } = instance.template;
     const count = Math.max(3, Math.min(30, roomCount));
@@ -358,7 +360,7 @@ export class DungeonManager {
       0,
       'Sanctum Staging Threshold',
       `An arcane portal anchors the entrance to ${name}. Deep stone corridors stretch ahead.`,
-      ['SAFE']
+      ['SAFE'],
     );
     instance.entranceRoomId = entrance.id;
 
@@ -408,10 +410,10 @@ export class DungeonManager {
 
     if (validTrash.length === 0) {
       const combatMobs = Array.from(world.mobPrototypes.values()).filter(
-        (m) => !m.aiFlags.includes('SHOPKEEPER') && !m.aiFlags.includes('GUILDMASTER')
+        (m) => !m.aiFlags.includes('SHOPKEEPER') && !m.aiFlags.includes('GUILDMASTER'),
       );
       const inRange = combatMobs.filter(
-        (m) => m.level >= instance.template.minLevel && m.level <= instance.template.maxLevel
+        (m) => m.level >= instance.template.minLevel && m.level <= instance.template.maxLevel,
       );
       validTrash = inRange.length > 0 ? inRange : combatMobs;
     }
@@ -430,7 +432,7 @@ export class DungeonManager {
 
     // Spawn 1-2 treasure chests / consumables in side chambers
     const lootableItems = Array.from(world.itemPrototypes.values()).filter(
-      (it) => it.itemType === 'CONSUMABLE' || it.itemType === 'WEAPON' || it.itemType === 'ARMOR'
+      (it) => it.itemType === 'CONSUMABLE' || it.itemType === 'WEAPON' || it.itemType === 'ARMOR',
     );
     const sideRooms = created.filter((r) => r.id !== entrance.id && r.id !== bossRoom.id);
     if (lootableItems.length > 0 && sideRooms.length > 0) {
@@ -489,10 +491,10 @@ export class DungeonManager {
           p.gold += bonusGold;
           p.exp += bonusXp;
           p.session.sendLine(
-            `\r\n{Y*** ${instance.template.dungeonType} CLEARED: ${instance.template.name.toUpperCase()}! ***{x`
+            `\r\n{Y*** ${instance.template.dungeonType} CLEARED: ${instance.template.name.toUpperCase()}! ***{x`,
           );
           p.session.sendLine(
-            `{GCompletion Bonus: +${bonusGold} Gold, +${bonusXp} XP! Instance closes in 30 seconds (or type \`dungeon leave\`).{x`
+            `{GCompletion Bonus: +${bonusGold} Gold, +${bonusXp} XP! Instance closes in 30 seconds (or type \`dungeon leave\`).{x`,
           );
         }
 
@@ -504,7 +506,11 @@ export class DungeonManager {
     }
   }
 
-  public static async removePlayerFromInstance(player: LivePlayer, world: World, reason?: string): Promise<void> {
+  public static async removePlayerFromInstance(
+    player: LivePlayer,
+    world: World,
+    reason?: string,
+  ): Promise<void> {
     const instance = this.getInstanceForPlayer(player.characterId);
     if (!instance) return;
 
@@ -532,7 +538,7 @@ export class DungeonManager {
   public static async closeInstance(
     instance: ActiveDungeonInstance,
     world: World,
-    broadcastMsg?: string
+    broadcastMsg?: string,
   ): Promise<void> {
     if (!this.activeInstances.has(instance.instanceId)) return;
     this.activeInstances.delete(instance.instanceId);

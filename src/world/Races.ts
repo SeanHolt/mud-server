@@ -40,7 +40,8 @@ export const RACES: Record<PlayerRace, RaceDef> = {
   DWARF: {
     key: 'DWARF',
     name: 'Dwarf',
-    description: 'Stout mountain-folk (+2 CON, +1 STR, Infravision, +25% HP regen, Fire/Physical resilience).',
+    description:
+      'Stout mountain-folk (+2 CON, +1 STR, Infravision, +25% HP regen, Fire/Physical resilience).',
     statMods: { str: 1, dex: -1, con: 2, int: 0, wis: 1 },
     innateAffects: ['INFRAVISION'],
     xpMultiplier: 1.0,

@@ -1,10 +1,10 @@
-import { CommandRegistry } from "./CommandRegistry.js";
-import { LivePlayer } from "../world/Entities.js";
-import { World } from "../world/World.js";
-import { ItemStats } from "../world/ItemStats.js";
-import { MAX_PLAYER_LEVEL } from "../combat/CombatManager.js";
-import { TalentManager } from "../combat/Talents.js";
-import { RelicManager } from "../world/RelicManager.js";
+import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
+import { TalentManager } from '../combat/Talents.js';
+import { LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
+import { RelicManager } from '../world/RelicManager.js';
+import { World } from '../world/World.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 export class GroupManager {
   // characterId -> leaderCharacterId
@@ -17,9 +17,7 @@ export class GroupManager {
   }
 
   public static getPartyMembers(charId: number, world: World): LivePlayer[] {
-    const leaderId = this.parties.has(charId)
-      ? charId
-      : this.following.get(charId);
+    const leaderId = this.parties.has(charId) ? charId : this.following.get(charId);
     if (!leaderId) return [];
     const memberIds = this.parties.get(leaderId);
     if (!memberIds || !memberIds.has(charId)) return [];
@@ -29,11 +27,7 @@ export class GroupManager {
       .filter((p): p is LivePlayer => Boolean(p));
   }
 
-  public static isInSameParty(
-    a: LivePlayer,
-    b: LivePlayer,
-    world: World,
-  ): boolean {
+  public static isInSameParty(a: LivePlayer, b: LivePlayer, world: World): boolean {
     const members = this.getPartyMembers(a.characterId, world);
     return members.some((m) => m.characterId === b.characterId);
   }
@@ -49,9 +43,7 @@ export class GroupManager {
       if (party) {
         party.delete(id);
         const leader = world.players.get(leaderId);
-        leader?.session.sendLine(
-          `{Y${player.name} stops following you and leaves the group.{x`,
-        );
+        leader?.session.sendLine(`{Y${player.name} stops following you and leaves the group.{x`);
         if (party.size <= 1) this.parties.delete(leaderId);
       }
     }
@@ -62,9 +54,7 @@ export class GroupManager {
       for (const memberId of ownedParty) {
         if (memberId !== id) {
           this.following.delete(memberId);
-          world.players
-            .get(memberId)
-            ?.session.sendLine(`{Y${player.name} has disbanded the group.{x`);
+          world.players.get(memberId)?.session.sendLine(`{Y${player.name} has disbanded the group.{x`);
         }
       }
       this.parties.delete(id);
@@ -76,18 +66,13 @@ export class GroupManager {
     dir: string,
     fromRoomId: number,
     world: World,
-    moveFn: (
-      follower: LivePlayer,
-      direction: string,
-      w: World,
-    ) => Promise<void>,
+    moveFn: (follower: LivePlayer, direction: string, w: World) => Promise<void>,
   ): Promise<void> {
     for (const [followerId, targetLeaderId] of this.following.entries()) {
       if (targetLeaderId !== leader.characterId) continue;
       const follower = world.players.get(followerId);
       if (!follower || follower.roomId !== fromRoomId) continue;
-      if (follower.targetId || follower.flags["position"] === "RESTING")
-        continue;
+      if (follower.targetId || follower.flags['position'] === 'RESTING') continue;
 
       follower.session.sendLine(`{CYou follow ${leader.name} ${dir}.{x`);
       await moveFn(follower, dir, world);
@@ -100,9 +85,7 @@ export class GroupManager {
     roomId: number,
     world: World,
   ): boolean {
-    const members = this.getPartyMembers(killer.characterId, world).filter(
-      (m) => m.roomId === roomId,
-    );
+    const members = this.getPartyMembers(killer.characterId, world).filter((m) => m.roomId === roomId);
     if (members.length <= 1) return false;
 
     // 15% party synergy bonus split evenly among members in the room
@@ -126,31 +109,27 @@ export class GroupManager {
 
   public static registerCommands(registry: CommandRegistry): void {
     registry.register(
-      "follow",
+      'follow',
       (player, args, world) => {
         if (!args) {
-          player.session.sendLine(
-            "Follow whom? (Use `follow self` to stop following)",
-          );
+          player.session.sendLine('Follow whom? (Use `follow self` to stop following)');
           return;
         }
 
         const kw = args.trim().toLowerCase();
-        if (kw === "self" || kw === player.name.toLowerCase()) {
+        if (kw === 'self' || kw === player.name.toLowerCase()) {
           if (!this.following.has(player.characterId)) {
-            player.session.sendLine("You are already following yourself.");
+            player.session.sendLine('You are already following yourself.');
             return;
           }
           this.removePlayer(player, world);
-          player.session.sendLine("{YYou stop following anyone.{x");
+          player.session.sendLine('{YYou stop following anyone.{x');
           return;
         }
 
         const room = world.rooms.get(player.roomId);
         const target = room
-          ? Array.from(room.players.values()).find((p) =>
-              p.name.toLowerCase().startsWith(kw),
-            )
+          ? Array.from(room.players.values()).find((p) => p.name.toLowerCase().startsWith(kw))
           : undefined;
 
         if (!target) {
@@ -158,13 +137,11 @@ export class GroupManager {
           return;
         }
         if (target.characterId === player.characterId) {
-          player.session.sendLine("You are already following yourself.");
+          player.session.sendLine('You are already following yourself.');
           return;
         }
         if (this.following.get(target.characterId) === player.characterId) {
-          player.session.sendLine(
-            `${target.name} is already following you — avoid walking in circles!`,
-          );
+          player.session.sendLine(`${target.name} is already following you — avoid walking in circles!`);
           return;
         }
 
@@ -173,12 +150,12 @@ export class GroupManager {
         player.session.sendLine(`{GYou now follow ${target.name}.{x`);
         target.session.sendLine(`{G${player.name} starts following you.{x`);
       },
-      ["fol"],
-      { category: "Social" },
+      ['fol'],
+      { category: 'Social' },
     );
 
     registry.register(
-      "group",
+      'group',
       (player, args, world) => {
         const kw = args.trim().toLowerCase();
 
@@ -186,7 +163,7 @@ export class GroupManager {
           const members = this.getPartyMembers(player.characterId, world);
           if (members.length === 0) {
             player.session.sendLine(
-              "You are not in a group. Have someone `follow` you, then type `group <name>` (or `group all`).",
+              'You are not in a group. Have someone `follow` you, then type `group <name>` (or `group all`).',
             );
             return;
           }
@@ -195,10 +172,9 @@ export class GroupManager {
             ? player.characterId
             : this.following.get(player.characterId);
 
-          player.session.sendLine("\r\n{Y=== Adventuring Group ==={x");
+          player.session.sendLine('\r\n{Y=== Adventuring Group ==={x');
           for (const m of members) {
-            const roleTag =
-              m.characterId === leaderId ? "{Y[Leader]{x" : "{C[Member]{x";
+            const roleTag = m.characterId === leaderId ? '{Y[Leader]{x' : '{C[Member]{x';
             const maxHp = ItemStats.getEffectiveMaxHp(m);
             const maxMana = ItemStats.getEffectiveMaxMana(m);
             player.session.sendLine(
@@ -208,9 +184,9 @@ export class GroupManager {
           return;
         }
 
-        if (kw === "disband" || kw === "leave") {
+        if (kw === 'disband' || kw === 'leave') {
           this.removePlayer(player, world);
-          player.session.sendLine("{YYou leave/disband the group.{x");
+          player.session.sendLine('{YYou leave/disband the group.{x');
           return;
         }
 
@@ -221,67 +197,51 @@ export class GroupManager {
           (p) => this.following.get(p.characterId) === player.characterId,
         );
 
-        if (kw === "all") {
+        if (kw === 'all') {
           if (followersHere.length === 0) {
-            player.session.sendLine("Nobody in this room is following you.");
+            player.session.sendLine('Nobody in this room is following you.');
             return;
           }
-          const party =
-            this.parties.get(player.characterId) ??
-            new Set<number>([player.characterId]);
+          const party = this.parties.get(player.characterId) ?? new Set<number>([player.characterId]);
           for (const f of followersHere) {
             party.add(f.characterId);
-            f.session.sendLine(
-              `{GYou are now a member of ${player.name}'s group!{x`,
-            );
+            f.session.sendLine(`{GYou are now a member of ${player.name}'s group!{x`);
           }
           this.parties.set(player.characterId, party);
-          player.session.sendLine(
-            `{GAdded ${followersHere.length} follower(s) to your group!{x`,
-          );
+          player.session.sendLine(`{GAdded ${followersHere.length} follower(s) to your group!{x`);
           return;
         }
 
-        const target = followersHere.find((p) =>
-          p.name.toLowerCase().startsWith(kw),
-        );
+        const target = followersHere.find((p) => p.name.toLowerCase().startsWith(kw));
         if (!target) {
-          player.session.sendLine(
-            "They must be in the room and following you first (`follow <yourName>`).",
-          );
+          player.session.sendLine('They must be in the room and following you first (`follow <yourName>`).');
           return;
         }
 
-        const party =
-          this.parties.get(player.characterId) ??
-          new Set<number>([player.characterId]);
+        const party = this.parties.get(player.characterId) ?? new Set<number>([player.characterId]);
         if (party.has(target.characterId)) {
           party.delete(target.characterId);
           if (party.size <= 1) this.parties.delete(player.characterId);
-          target.session.sendLine(
-            `{Y${player.name} removes you from the group.{x`,
-          );
+          target.session.sendLine(`{Y${player.name} removes you from the group.{x`);
           player.session.sendLine(`{YRemoved ${target.name} from the group.{x`);
         } else {
           party.add(target.characterId);
           this.parties.set(player.characterId, party);
-          target.session.sendLine(
-            `{GYou are now a member of ${player.name}'s group!{x`,
-          );
+          target.session.sendLine(`{GYou are now a member of ${player.name}'s group!{x`);
           player.session.sendLine(`{G${target.name} joins your group!{x`);
         }
       },
-      ["party"],
-      { category: "Social" },
+      ['party'],
+      { category: 'Social' },
     );
 
     registry.register(
-      "gtell",
+      'gtell',
       (player, args, world) => {
-        if (!args) return player.session.sendLine("Tell the group what?");
+        if (!args) return player.session.sendLine('Tell the group what?');
         const members = this.getPartyMembers(player.characterId, world);
         if (members.length === 0) {
-          player.session.sendLine("You are not in a group.");
+          player.session.sendLine('You are not in a group.');
           return;
         }
 
@@ -293,8 +253,8 @@ export class GroupManager {
           }
         }
       },
-      ["gt"],
-      { category: "Social" },
+      ['gt'],
+      { category: 'Social' },
     );
   }
 }

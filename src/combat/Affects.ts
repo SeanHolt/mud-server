@@ -1,8 +1,8 @@
 import { CommandRegistry } from '../commands/CommandRegistry.js';
 import { LiveMob, LivePlayer } from '../world/Entities.js';
+import { ItemStats } from '../world/ItemStats.js';
 import { Room } from '../world/Room.js';
 import { World } from '../world/World.js';
-import { ItemStats } from '../world/ItemStats.js';
 
 export type AffectType =
   | 'BLESS'
@@ -63,7 +63,10 @@ export class AffectManager {
     return this.getPlayerAffects(player).some((a) => a.type === type);
   }
 
-  public static applyToPlayer(player: LivePlayer, affect: Omit<ActiveAffect, 'expiresAt'> & { durationSeconds: number }): void {
+  public static applyToPlayer(
+    player: LivePlayer,
+    affect: Omit<ActiveAffect, 'expiresAt'> & { durationSeconds: number },
+  ): void {
     const list = this.getPlayerAffects(player).filter((a) => a.type !== affect.type);
     const { durationSeconds, ...rest } = affect;
     list.push({
@@ -107,7 +110,10 @@ export class AffectManager {
     return this.getMobAffects(mob).some((a) => a.type === type);
   }
 
-  public static applyToMob(mob: LiveMob, affect: Omit<ActiveAffect, 'expiresAt'> & { durationSeconds: number }): void {
+  public static applyToMob(
+    mob: LiveMob,
+    affect: Omit<ActiveAffect, 'expiresAt'> & { durationSeconds: number },
+  ): void {
     const list = this.getMobAffects(mob).filter((a) => a.type !== affect.type);
     const { durationSeconds, ...rest } = affect;
     list.push({
@@ -124,7 +130,7 @@ export class AffectManager {
   // --- PERIODIC TICK PROCESSING (Called every 2s combat round) ---
   public static processCombatRoundAffects(
     world: World,
-    onMobKilled: (killer: LivePlayer, mob: LiveMob, room: Room, w: World) => void
+    onMobKilled: (killer: LivePlayer, mob: LiveMob, room: Room, w: World) => void,
   ): void {
     const now = Date.now();
 
@@ -150,7 +156,9 @@ export class AffectManager {
 
         if (aff.tickDamage && aff.tickDamage > 0) {
           player.hp = Math.max(1, player.hp - aff.tickDamage);
-          player.session.sendLine(`\r\n{gYou wince as ${aff.label} courses through your veins for ${aff.tickDamage} damage!{x`);
+          player.session.sendLine(
+            `\r\n{gYou wince as ${aff.label} courses through your veins for ${aff.tickDamage} damage!{x`,
+          );
         }
         if (aff.tickHeal && aff.tickHeal > 0) {
           const maxHp = ItemStats.getEffectiveMaxHp(player);
@@ -189,7 +197,9 @@ export class AffectManager {
         else this.mobAffects.set(mob.instanceId, remaining);
 
         if (mob.hp <= 0) {
-          const killer = mob.targetId ? room.players.get(Number(mob.targetId)) : Array.from(room.players.values())[0];
+          const killer = mob.targetId
+            ? room.players.get(Number(mob.targetId))
+            : Array.from(room.players.values())[0];
           if (killer) {
             onMobKilled(killer, mob, room, world);
           } else {
@@ -202,37 +212,42 @@ export class AffectManager {
   }
 
   public static registerCommands(registry: CommandRegistry): void {
-    registry.register('affects', (player) => {
-      const active = this.getPlayerAffects(player);
-      const gearAffects = Array.from(ItemStats.getBonuses(player).activeAffects);
+    registry.register(
+      'affects',
+      (player) => {
+        const active = this.getPlayerAffects(player);
+        const gearAffects = Array.from(ItemStats.getBonuses(player).activeAffects);
 
-      player.session.sendLine('\r\n{Y=== Active Status Effects & Buffs ==={x');
-      if (active.length === 0 && gearAffects.length === 0) {
-        player.session.sendLine('  You are not affected by any spells or status effects.');
-        return;
-      }
+        player.session.sendLine('\r\n{Y=== Active Status Effects & Buffs ==={x');
+        if (active.length === 0 && gearAffects.length === 0) {
+          player.session.sendLine('  You are not affected by any spells or status effects.');
+          return;
+        }
 
-      const now = Date.now();
-      for (const aff of active) {
-        const secsLeft = Math.max(1, Math.ceil((aff.expiresAt - now) / 1000));
-        const mins = Math.floor(secsLeft / 60);
-        const secs = secsLeft % 60;
-        const timeStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
-        const tag = aff.isDebuff ? '{R[DEBUFF]{x' : '{G[BUFF]  {x';
-        const mods: string[] = [];
-        if (aff.acMod) mods.push(`${aff.acMod > 0 ? '+' : ''}${aff.acMod} AC`);
-        if (aff.hitrollMod) mods.push(`${aff.hitrollMod > 0 ? '+' : ''}${aff.hitrollMod} Hit`);
-        if (aff.damrollMod) mods.push(`${aff.damrollMod > 0 ? '+' : ''}${aff.damrollMod} Dam`);
-        if (aff.tickDamage) mods.push(`${aff.tickDamage} dmg/round`);
-        if (aff.tickHeal) mods.push(`+${aff.tickHeal} HP/round`);
-        const modText = mods.length > 0 ? ` (${mods.join(', ')})` : '';
-        player.session.sendLine(`  ${tag} {W${aff.label.padEnd(16)}{x - ${timeStr} remaining${modText}`);
-      }
+        const now = Date.now();
+        for (const aff of active) {
+          const secsLeft = Math.max(1, Math.ceil((aff.expiresAt - now) / 1000));
+          const mins = Math.floor(secsLeft / 60);
+          const secs = secsLeft % 60;
+          const timeStr = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+          const tag = aff.isDebuff ? '{R[DEBUFF]{x' : '{G[BUFF]  {x';
+          const mods: string[] = [];
+          if (aff.acMod) mods.push(`${aff.acMod > 0 ? '+' : ''}${aff.acMod} AC`);
+          if (aff.hitrollMod) mods.push(`${aff.hitrollMod > 0 ? '+' : ''}${aff.hitrollMod} Hit`);
+          if (aff.damrollMod) mods.push(`${aff.damrollMod > 0 ? '+' : ''}${aff.damrollMod} Dam`);
+          if (aff.tickDamage) mods.push(`${aff.tickDamage} dmg/round`);
+          if (aff.tickHeal) mods.push(`+${aff.tickHeal} HP/round`);
+          const modText = mods.length > 0 ? ` (${mods.join(', ')})` : '';
+          player.session.sendLine(`  ${tag} {W${aff.label.padEnd(16)}{x - ${timeStr} remaining${modText}`);
+        }
 
-      for (const ga of gearAffects) {
-        player.session.sendLine(`  {C[GEAR]  {x {W${ga.padEnd(16)}{x - Permanent while equipped`);
-      }
-    }, ['aff'], { category: 'Combat' });
+        for (const ga of gearAffects) {
+          player.session.sendLine(`  {C[GEAR]  {x {W${ga.padEnd(16)}{x - Permanent while equipped`);
+        }
+      },
+      ['aff'],
+      { category: 'Combat' },
+    );
   }
 }
 

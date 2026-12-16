@@ -1,4 +1,4 @@
-import { ClientSession } from "../network/ClientSession.js";
+import { ClientSession } from '../network/ClientSession.js';
 
 export interface PlayerRelic {
   weaponName: string;
@@ -16,7 +16,7 @@ export interface ParagonRanks {
 }
 
 export interface PlayerProfession {
-  profession: "BLACKSMITHING" | "ENCHANTING" | "ALCHEMY" | "ARTIFICING";
+  profession: 'BLACKSMITHING' | 'ENCHANTING' | 'ALCHEMY' | 'ARTIFICING';
   level: number;
   exp: number;
 }
@@ -62,16 +62,33 @@ export interface PlayerClanInfo {
   clanId: number;
   clanName: string;
   clanTag: string;
-  rank: "LEADER" | "OFFICER" | "MEMBER";
+  rank: 'LEADER' | 'OFFICER' | 'MEMBER';
 }
 export interface PlayerSpellbook {
   scribedSpells: Set<string>;
   memorizedSpells: Set<string>;
 }
+export type MercenaryRole = 'TANK' | 'HEALER' | 'DPS';
+
+export interface LiveMercenary {
+  id?: number;
+  role: MercenaryRole;
+  name: string;
+  level: number;
+  exp: number;
+  hp: number;
+  maxHp: number;
+  mana: number;
+  maxMana: number;
+  stats: { str: number; dex: number; con: number; int: number; wis: number };
+  equipment: Record<string, LiveItem>;
+  isSummoned: boolean;
+  isIncapacitated: boolean;
+}
 export interface LivePlayer {
   characterId: number;
   accountId: number;
-  role: "PLAYER" | "BUILDER" | "ADMIN";
+  role: 'PLAYER' | 'BUILDER' | 'ADMIN';
   session: ClientSession;
   name: string;
   level: number;
@@ -114,6 +131,7 @@ export interface LivePlayer {
   activeMountKey: string | null;
   clan: PlayerClanInfo | null;
   spellbook: PlayerSpellbook;
+  mercenaries: Map<MercenaryRole, LiveMercenary>;
 }
 export interface PlayerMount {
   mountKey: string;

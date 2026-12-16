@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
 import { Room } from '../src/world/Room.js';
+import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Classic Universal MUD Commands', () => {
   it('evaluates mob difficulty with consider and lists room exits cleanly', async () => {

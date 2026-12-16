@@ -102,10 +102,7 @@ header {
   overflow-y: auto;
   padding: 12px;
   gap: 12px;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
 }
 
 .hud-card {
@@ -428,10 +425,7 @@ button:hover {
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
 }
 
 #spellbook-header {
@@ -633,10 +627,7 @@ button:hover {
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
 }
 
 #clan-header {

@@ -73,6 +73,6 @@ export function sprintf(template: string, ...args: unknown[]): string {
       }
 
       return formatted;
-    }
+    },
   );
 }

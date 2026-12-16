@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { ABILITIES, CLASS_CONFIG } from '../src/combat/Skills.js';
-import { MAX_PLAYER_LEVEL } from '../src/world/Constants.js';
 import {
   canWizardCastSpell,
   getMaxMemorizedSpells,
   getMaxScribedSpells,
 } from '../src/commands/SpellbookCommands.js';
+import { MAX_PLAYER_LEVEL } from '../src/world/Constants.js';
+import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('7 New Classes & Wizard Vancian Spellbook', () => {
   it('registers all 7 new classes and their Level 1 -> MAX_PLAYER_LEVEL abilities', () => {

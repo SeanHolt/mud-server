@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
 import { registerQuestFinderCommands } from '../src/commands/QuestFinderCommands.js';
+import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Quest Finder Command (questfinder / qfind)', () => {
   it('lists uncompleted quests with giver locations and hides completed quests unless "all" is passed', async () => {
@@ -13,7 +13,7 @@ describe('Quest Finder Command (questfinder / qfind)', () => {
     });
     room.mobs.set(captain.instanceId, captain);
 
-        world.quests.set(1, {
+    world.quests.set(1, {
       id: 1,
       giverMobId: 5,
       name: 'Clear the Cellar',
@@ -44,7 +44,6 @@ describe('Quest Finder Command (questfinder / qfind)', () => {
       goldReward: 500,
       itemRewardId: null,
     });
-
 
     const registry = new CommandRegistry();
     registerQuestFinderCommands(registry);

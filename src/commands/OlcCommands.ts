@@ -1,124 +1,109 @@
-import { eq } from "drizzle-orm";
-import { db } from "../db/index.js";
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { AuditLogger } from '../db/AuditLogger.js';
+import { db } from '../db/index.js';
 import {
-  zones,
-  roomTemplates,
-  mobTemplates,
+  dungeonTemplates,
+  equipmentSets,
   itemTemplates,
+  mobTemplates,
   quests,
   recipes,
-  scripts,
-  equipmentSets,
   roomSpawns,
-} from "../db/schema.js";
-import { CommandRegistry } from "./CommandRegistry.js";
-import { SessionRouter } from "../states/ConnectionState.js";
-import { RoomEditState } from "../states/OlcStates.js";
-import { MobEditState, ItemEditState } from "../states/OlcEntityStates.js";
-import { LivePlayer } from "../world/Entities.js";
-import { ZoneEditState } from "../states/ZoneEditState.js";
-import { randomUUID } from "node:crypto";
-import { QuestEditState } from "../states/QuestEditState.js";
-import { CraftEditState } from "../states/CraftEditState.js";
-import { ScriptEditState } from "../states/ScriptEditState.js";
-import { AuditLogger } from "../db/AuditLogger.js";
-import { Room } from "../world/Room.js";
-import { SetEditState } from "../states/SetEditState.js";
-import { dungeonTemplates } from "../db/schema.js";
-import { DungeonEditState } from "../states/DungeonEditState.js";
-import { PlayerEditState } from "../states/PlayerEditState.js";
-import { sprintf } from "../utils/sprintf.js";
-import { World } from "../world/World.js";
-import { createLiveItemFromPrototype } from "../world/PlayerUtils.js";
+  roomTemplates,
+  scripts,
+  zones,
+} from '../db/schema.js';
+import { SessionRouter } from '../states/ConnectionState.js';
+import { CraftEditState } from '../states/CraftEditState.js';
+import { DungeonEditState } from '../states/DungeonEditState.js';
+import { ItemEditState, MobEditState } from '../states/OlcEntityStates.js';
+import { RoomEditState } from '../states/OlcStates.js';
+import { PlayerEditState } from '../states/PlayerEditState.js';
+import { QuestEditState } from '../states/QuestEditState.js';
+import { ScriptEditState } from '../states/ScriptEditState.js';
+import { SetEditState } from '../states/SetEditState.js';
+import { ZoneEditState } from '../states/ZoneEditState.js';
+import { sprintf } from '../utils/sprintf.js';
+import { LivePlayer } from '../world/Entities.js';
+import { createLiveItemFromPrototype } from '../world/PlayerUtils.js';
+import { Room } from '../world/Room.js';
+import { World } from '../world/World.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 function isBuilder(player: LivePlayer): boolean {
-  if (player.role === "BUILDER" || player.role === "ADMIN") return true;
-  player.session.sendLine("{RYou do not have builder permissions.{x");
+  if (player.role === 'BUILDER' || player.role === 'ADMIN') return true;
+  player.session.sendLine('{RYou do not have builder permissions.{x');
   return false;
 }
 
-export function registerOlcCommands(
-  registry: CommandRegistry,
-  router: SessionRouter,
-): void {
+export function registerOlcCommands(registry: CommandRegistry, router: SessionRouter): void {
   registry.register(
-    "pedit",
+    'pedit',
     (player, args, world) => {
-      if (player.role !== "ADMIN") {
-        player.session.sendLine("{ROnly ADMIN accounts can use pedit.{x");
+      if (player.role !== 'ADMIN') {
+        player.session.sendLine('{ROnly ADMIN accounts can use pedit.{x');
         return;
       }
 
       const kw = args.trim().toLowerCase();
       const target = !kw
         ? player
-        : Array.from(world.players.values()).find((p) =>
-            p.name.toLowerCase().startsWith(kw),
-          );
+        : Array.from(world.players.values()).find((p) => p.name.toLowerCase().startsWith(kw));
 
       if (!target) {
         player.session.sendLine(`Online player '${args.trim()}' not found.`);
         return;
       }
 
-      router.setState(
-        player.session,
-        new PlayerEditState(router, player, target),
-      );
+      router.setState(player.session, new PlayerEditState(router, player, target));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "dlist",
+    'dlist',
     (player, _args, world) => {
       if (!isBuilder(player)) return;
-      player.session.sendLine(
-        "\r\n{Y=== Configured Instanced Dungeons & Raids ==={x",
-      );
+      player.session.sendLine('\r\n{Y=== Configured Instanced Dungeons & Raids ==={x');
       if (world.dungeonPrototypes.size === 0) {
-        player.session.sendLine(
-          "  No dungeons or raids created yet. Use `dedit create <name>`.",
-        );
+        player.session.sendLine('  No dungeons or raids created yet. Use `dedit create <name>`.');
         return;
       }
       for (const d of world.dungeonPrototypes.values()) {
         const modeInfo =
-          d.generationMode === "DYNAMIC"
+          d.generationMode === 'DYNAMIC'
             ? `DYNAMIC (${d.roomCount} rooms)`
-            : `HANDCRAFTED (#${d.startRoomId ?? "?"} -> #${d.endRoomId ?? "?"})`;
+            : `HANDCRAFTED (#${d.startRoomId ?? '?'} -> #${d.endRoomId ?? '?'})`;
         player.session.sendLine(
           `  [{G#${d.id}{x] [${d.dungeonType.padEnd(7)}] {W${d.name.padEnd(24)}{x | Lvl ${d.minLevel}-${d.maxLevel} | Max ${d.maxPlayers}p | ${modeInfo}`,
         );
       }
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "dedit",
+    'dedit',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
-      if (!args)
-        return player.session.sendLine(
-          "Usage: `dedit <dungeonId>` or `dedit create <name>`",
-        );
+      if (!args) return player.session.sendLine('Usage: `dedit <dungeonId>` or `dedit create <name>`');
 
       const parts = args.trim().split(/\s+/);
-      if (parts[0].toLowerCase() === "create") {
-        const name = parts.slice(1).join(" ").trim() || "Forgotten Vault";
+      if (parts[0].toLowerCase() === 'create') {
+        const name = parts.slice(1).join(' ').trim() || 'Forgotten Vault';
         const [created] = await db
           .insert(dungeonTemplates)
           .values({
             name,
-            dungeonType: "DUNGEON",
+            dungeonType: 'DUNGEON',
             scaleToParty: true,
             minLevel: 1,
             maxLevel: 50,
             maxPlayers: 5,
-            generationMode: "DYNAMIC",
+            generationMode: 'DYNAMIC',
             roomCount: 8,
             trashMobIds: [],
             cooldownMinutes: 30,
@@ -126,41 +111,30 @@ export function registerOlcCommands(
           .returning();
 
         world.dungeonPrototypes.set(created.id, created);
-        router.setState(
-          player.session,
-          new DungeonEditState(router, player, created),
-        );
+        router.setState(player.session, new DungeonEditState(router, player, created));
         return;
       }
 
       const id = Number.parseInt(parts[0], 10);
-      const existing = !Number.isNaN(id)
-        ? world.dungeonPrototypes.get(id)
-        : undefined;
+      const existing = !Number.isNaN(id) ? world.dungeonPrototypes.get(id) : undefined;
       if (!existing) {
-        player.session.sendLine(
-          `Dungeon #${parts[0]} not found. Use \`dlist\` or \`dedit create <name>\`.`,
-        );
+        player.session.sendLine(`Dungeon #${parts[0]} not found. Use \`dlist\` or \`dedit create <name>\`.`);
         return;
       }
 
-      router.setState(
-        player.session,
-        new DungeonEditState(router, player, existing),
-      );
+      router.setState(player.session, new DungeonEditState(router, player, existing));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "ddel",
+    'ddel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
       const target = world.dungeonPrototypes.get(id);
-      if (Number.isNaN(id) || !target)
-        return player.session.sendLine("Usage: `ddel <dungeonId>`");
+      if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: `ddel <dungeonId>`');
 
       const snapshot = structuredClone({ ...target });
       await db.delete(dungeonTemplates).where(eq(dungeonTemplates.id, id));
@@ -169,25 +143,25 @@ export function registerOlcCommands(
       await AuditLogger.log({
         actorName: player.name,
         actorRole: player.role,
-        category: "OLC",
-        action: "DELETE_DUNGEON",
-        targetType: "DUNGEON",
+        category: 'OLC',
+        action: 'DELETE_DUNGEON',
+        targetType: 'DUNGEON',
         targetId: id,
         summary: `Deleted Dungeon/Raid #${id} (${target.name})`,
         beforeSnapshot: snapshot,
       });
-      player.session.sendLine(`{YDeleted Dungeon/Raid #${id}.${"{x"}`);
+      player.session.sendLine(`{YDeleted Dungeon/Raid #${id}.${'{x'}`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "setlist",
+    'setlist',
     async (player) => {
       if (!isBuilder(player)) return;
       const rows = await db.select().from(equipmentSets);
-      player.session.sendLine("\r\n{Y=== Equipment Sets ==={x");
+      player.session.sendLine('\r\n{Y=== Equipment Sets ==={x');
       for (const s of rows) {
         player.session.sendLine(
           `  [{G#${s.id}{x] ${s.name.padEnd(18)} (${s.displayName}) — ${s.tiers.length} tier(s)`,
@@ -195,22 +169,18 @@ export function registerOlcCommands(
       }
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "setedit",
+    'setedit',
     async (player, args) => {
       if (!isBuilder(player)) return;
-      if (!args)
-        return player.session.sendLine(
-          "Usage: setedit <setId|setName> or setedit create <setName>",
-        );
+      if (!args) return player.session.sendLine('Usage: setedit <setId|setName> or setedit create <setName>');
 
       const parts = args.trim().split(/\s+/);
-      if (parts[0].toLowerCase() === "create") {
-        const setName =
-          parts[1] || `CustomSet_${Date.now().toString().slice(-4)}`;
+      if (parts[0].toLowerCase() === 'create') {
+        const setName = parts[1] || `CustomSet_${Date.now().toString().slice(-4)}`;
         const [created] = await db
           .insert(equipmentSets)
           .values({
@@ -220,59 +190,44 @@ export function registerOlcCommands(
           })
           .returning();
         router.world.equipmentSets.set(created.name.toLowerCase(), created);
-        router.setState(
-          player.session,
-          new SetEditState(router, player, created),
-        );
+        router.setState(player.session, new SetEditState(router, player, created));
         return;
       }
 
       const numId = Number.parseInt(parts[0], 10);
       const [found] = !Number.isNaN(numId)
-        ? await db
-            .select()
-            .from(equipmentSets)
-            .where(eq(equipmentSets.id, numId))
-        : await db
-            .select()
-            .from(equipmentSets)
-            .where(eq(equipmentSets.name, parts[0]));
+        ? await db.select().from(equipmentSets).where(eq(equipmentSets.id, numId))
+        : await db.select().from(equipmentSets).where(eq(equipmentSets.name, parts[0]));
 
       if (!found)
-        return player.session.sendLine(
-          `Equipment set '${parts[0]}' not found. Use 'setedit create <name>'.`,
-        );
+        return player.session.sendLine(`Equipment set '${parts[0]}' not found. Use 'setedit create <name>'.`);
       router.setState(player.session, new SetEditState(router, player, found));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "setdel",
+    'setdel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
-      if (Number.isNaN(id))
-        return player.session.sendLine("Usage: setdel <setId>");
-      const [deleted] = await db
-        .delete(equipmentSets)
-        .where(eq(equipmentSets.id, id))
-        .returning();
+      if (Number.isNaN(id)) return player.session.sendLine('Usage: setdel <setId>');
+      const [deleted] = await db.delete(equipmentSets).where(eq(equipmentSets.id, id)).returning();
       if (deleted) world.equipmentSets.delete(deleted.name.toLowerCase());
       player.session.sendLine(`{YDeleted Equipment Set #${id}.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "rclone",
+    'rclone',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const srcId = Number.parseInt(args, 10) || player.roomId;
       const src = world.rooms.get(srcId);
-      if (!src) return player.session.sendLine("Usage: rclone [sourceRoomId]");
+      if (!src) return player.session.sendLine('Usage: rclone [sourceRoomId]');
 
       const [created] = await db
         .insert(roomTemplates)
@@ -287,22 +242,19 @@ export function registerOlcCommands(
 
       const clonedRoom = new Room(created);
       world.rooms.set(clonedRoom.id, clonedRoom);
-      player.session.sendLine(
-        `{GCloned Room #${srcId} -> new Room #${clonedRoom.id}.${"{x"}`,
-      );
+      player.session.sendLine(`{GCloned Room #${srcId} -> new Room #${clonedRoom.id}.${'{x'}`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "mclone",
+    'mclone',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const srcId = Number.parseInt(args, 10);
       const src = world.mobPrototypes.get(srcId);
-      if (Number.isNaN(srcId) || !src)
-        return player.session.sendLine("Usage: mclone <sourceMobId>");
+      if (Number.isNaN(srcId) || !src) return player.session.sendLine('Usage: mclone <sourceMobId>');
 
       const [created] = await db
         .insert(mobTemplates)
@@ -326,7 +278,7 @@ export function registerOlcCommands(
         .insert(roomSpawns)
         .values({
           roomId: player.roomId,
-          kind: "MOB",
+          kind: 'MOB',
           templateId: created.id,
           maxRoom: 1,
           maxWorld: null,
@@ -340,17 +292,16 @@ export function registerOlcCommands(
       );
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "oclone",
+    'oclone',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const srcId = Number.parseInt(args, 10);
       const src = world.itemPrototypes.get(srcId);
-      if (Number.isNaN(srcId) || !src)
-        return player.session.sendLine("Usage: oclone <sourceItemId>");
+      if (Number.isNaN(srcId) || !src) return player.session.sendLine('Usage: oclone <sourceItemId>');
 
       const [created] = await db
         .insert(itemTemplates)
@@ -366,29 +317,27 @@ export function registerOlcCommands(
         .returning();
 
       world.itemPrototypes.set(created.id, created);
-      player.session.sendLine(
-        `{GCloned Item #${srcId} -> new Item #${created.id}.${"{x"}`,
-      );
+      player.session.sendLine(`{GCloned Item #${srcId} -> new Item #${created.id}.${'{x'}`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
   registry.register(
-    "mset",
+    'mset',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const parts = args.trim().split(/\s+/);
       if (parts.length < 3) {
-        player.session.sendLine("Usage: mset <mobKeyword> <field> <value>");
+        player.session.sendLine('Usage: mset <mobKeyword> <field> <value>');
         player.session.sendLine(
-          "Fields: level | hp | maxhp | dice | exp | gold | short | long | keywords | flag",
+          'Fields: level | hp | maxhp | dice | exp | gold | short | long | keywords | flag',
         );
         return;
       }
 
       const mobKw = parts[0].toLowerCase();
       const field = parts[1].toLowerCase();
-      const rawVal = parts.slice(2).join(" ");
+      const rawVal = parts.slice(2).join(' ');
 
       const room = world.rooms.get(player.roomId);
       const mob = room
@@ -401,55 +350,46 @@ export function registerOlcCommands(
         : undefined;
 
       if (!mob) {
-        player.session.sendLine(
-          `No mob matching '${parts[0]}' found in this room.`,
-        );
+        player.session.sendLine(`No mob matching '${parts[0]}' found in this room.`);
         return;
       }
 
-      if (field === "level") {
+      if (field === 'level') {
         const n = Number.parseInt(rawVal, 10);
-        if (Number.isNaN(n) || n < 1)
-          return player.session.sendLine("Level must be >= 1.");
+        if (Number.isNaN(n) || n < 1) return player.session.sendLine('Level must be >= 1.');
         mob.level = n;
-      } else if (field === "hp") {
+      } else if (field === 'hp') {
         const n = Number.parseInt(rawVal, 10);
-        if (Number.isNaN(n) || n < 1)
-          return player.session.sendLine("HP must be >= 1.");
+        if (Number.isNaN(n) || n < 1) return player.session.sendLine('HP must be >= 1.');
         mob.hp = n;
         if (mob.hp > mob.maxHp) mob.maxHp = mob.hp;
-      } else if (field === "maxhp") {
+      } else if (field === 'maxhp') {
         const n = Number.parseInt(rawVal, 10);
-        if (Number.isNaN(n) || n < 1)
-          return player.session.sendLine("MaxHP must be >= 1.");
+        if (Number.isNaN(n) || n < 1) return player.session.sendLine('MaxHP must be >= 1.');
         mob.maxHp = n;
         mob.hp = n;
-      } else if (field === "dice") {
+      } else if (field === 'dice') {
         mob.damageDice = rawVal;
-      } else if (field === "exp") {
+      } else if (field === 'exp') {
         const n = Number.parseInt(rawVal, 10);
-        if (Number.isNaN(n) || n < 0)
-          return player.session.sendLine("EXP must be >= 0.");
+        if (Number.isNaN(n) || n < 0) return player.session.sendLine('EXP must be >= 0.');
         mob.expReward = n;
-      } else if (field === "gold") {
+      } else if (field === 'gold') {
         const n = Number.parseInt(rawVal, 10);
-        if (Number.isNaN(n) || n < 0)
-          return player.session.sendLine("Gold must be >= 0.");
+        if (Number.isNaN(n) || n < 0) return player.session.sendLine('Gold must be >= 0.');
         mob.goldReward = n;
-      } else if (field === "short") {
+      } else if (field === 'short') {
         mob.shortDesc = rawVal;
-      } else if (field === "long") {
+      } else if (field === 'long') {
         mob.longDesc = rawVal;
-      } else if (field === "keywords") {
+      } else if (field === 'keywords') {
         mob.keywords = rawVal;
-      } else if (field === "flag") {
+      } else if (field === 'flag') {
         const up = rawVal.toUpperCase();
-        mob.aiFlags = mob.aiFlags.includes(up)
-          ? mob.aiFlags.filter((f) => f !== up)
-          : [...mob.aiFlags, up];
+        mob.aiFlags = mob.aiFlags.includes(up) ? mob.aiFlags.filter((f) => f !== up) : [...mob.aiFlags, up];
       } else {
         player.session.sendLine(
-          "Valid fields: level | hp | maxhp | dice | exp | gold | short | long | keywords | flag",
+          'Valid fields: level | hp | maxhp | dice | exp | gold | short | long | keywords | flag',
         );
         return;
       }
@@ -457,39 +397,35 @@ export function registerOlcCommands(
       await AuditLogger.log({
         actorName: player.name,
         actorRole: player.role,
-        category: "OLC",
-        action: "MSET",
-        targetType: "MOB",
+        category: 'OLC',
+        action: 'MSET',
+        targetType: 'MOB',
         targetId: mob.templateId,
         summary: `mset ${mob.shortDesc} ${field} -> ${rawVal}`,
       });
 
-      player.session.sendLine(
-        `{GUpdated live mob ${mob.shortDesc} (${field} = ${rawVal}).{x`,
-      );
+      player.session.sendLine(`{GUpdated live mob ${mob.shortDesc} (${field} = ${rawVal}).{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "oset",
+    'oset',
     async (player, args) => {
       if (!isBuilder(player)) return;
       const parts = args.trim().split(/\s+/);
       if (parts.length < 3) {
+        player.session.sendLine('Usage: oset <inventoryItemKeyword> <field> <value>');
         player.session.sendLine(
-          "Usage: oset <inventoryItemKeyword> <field> <value>",
-        );
-        player.session.sendLine(
-          "Fields: short | long | keywords | type | slot | set | prop <key> <val|none> | spell <name|none> | proc <spell|none> [chance]",
+          'Fields: short | long | keywords | type | slot | set | prop <key> <val|none> | spell <name|none> | proc <spell|none> [chance]',
         );
         return;
       }
 
       const itemKw = parts[0].toLowerCase();
       const field = parts[1].toLowerCase();
-      const rawVal = parts.slice(2).join(" ");
+      const rawVal = parts.slice(2).join(' ');
 
       // Targets ONLY items currently in the builder's inventory
       const item = player.inventory.find((i) =>
@@ -500,82 +436,60 @@ export function registerOlcCommands(
       );
 
       if (!item) {
-        player.session.sendLine(
-          `No item matching '${parts[0]}' found in your inventory.`,
-        );
+        player.session.sendLine(`No item matching '${parts[0]}' found in your inventory.`);
         return;
       }
 
-      if (field === "short") {
+      if (field === 'short') {
         item.shortDesc = rawVal;
-      } else if (field === "long") {
+      } else if (field === 'long') {
         item.longDesc = rawVal;
-      } else if (field === "keywords") {
+      } else if (field === 'keywords') {
         item.keywords = rawVal;
-      } else if (field === "type") {
+      } else if (field === 'type') {
         const up = rawVal.toUpperCase() as typeof item.itemType;
-        if (
-          ![
-            "WEAPON",
-            "ARMOR",
-            "CONSUMABLE",
-            "CONTAINER",
-            "KEY",
-            "MISC",
-          ].includes(up)
-        ) {
-          return player.session.sendLine(
-            "Valid types: WEAPON | ARMOR | CONSUMABLE | CONTAINER | KEY | MISC",
-          );
+        if (!['WEAPON', 'ARMOR', 'CONSUMABLE', 'CONTAINER', 'KEY', 'MISC'].includes(up)) {
+          return player.session.sendLine('Valid types: WEAPON | ARMOR | CONSUMABLE | CONTAINER | KEY | MISC');
         }
         item.itemType = up;
-      } else if (field === "slot") {
-        item.wearSlot =
-          rawVal.toLowerCase() === "none" ? null : rawVal.toUpperCase();
-      } else if (field === "set") {
-        item.setName = rawVal.toLowerCase() === "none" ? null : rawVal.trim();
-      } else if (field === "prop") {
+      } else if (field === 'slot') {
+        item.wearSlot = rawVal.toLowerCase() === 'none' ? null : rawVal.toUpperCase();
+      } else if (field === 'set') {
+        item.setName = rawVal.toLowerCase() === 'none' ? null : rawVal.trim();
+      } else if (field === 'prop') {
         const [propKey, ...propRest] = parts.slice(2);
-        const propRaw = propRest.join(" ");
+        const propRaw = propRest.join(' ');
         if (!propKey || !propRaw) {
-          return player.session.sendLine(
-            "Usage: oset <item> prop <key> <value|none>",
-          );
+          return player.session.sendLine('Usage: oset <item> prop <key> <value|none>');
         }
-        if (propRaw.toLowerCase() === "none") {
+        if (propRaw.toLowerCase() === 'none') {
           delete item.properties[propKey];
         } else if (!Number.isNaN(Number(propRaw))) {
           item.properties[propKey] = Number(propRaw);
-        } else if (
-          propRaw.toLowerCase() === "true" ||
-          propRaw.toLowerCase() === "false"
-        ) {
-          item.properties[propKey] = propRaw.toLowerCase() === "true";
+        } else if (propRaw.toLowerCase() === 'true' || propRaw.toLowerCase() === 'false') {
+          item.properties[propKey] = propRaw.toLowerCase() === 'true';
         } else {
           item.properties[propKey] = propRaw;
         }
-      } else if (field === "spell") {
-        if (rawVal.toLowerCase() === "none") delete item.properties.wearSpell;
+      } else if (field === 'spell') {
+        if (rawVal.toLowerCase() === 'none') delete item.properties.wearSpell;
         else item.properties.wearSpell = rawVal.toLowerCase();
-      } else if (field === "proc") {
+      } else if (field === 'proc') {
         const procParts = parts.slice(2);
-        if (procParts[0].toLowerCase() === "none") {
+        if (procParts[0].toLowerCase() === 'none') {
           delete item.properties.procSpell;
           delete item.properties.procChance;
         } else {
           const maybeNum = Number.parseInt(procParts[procParts.length - 1], 10);
           const hasNum = !Number.isNaN(maybeNum) && procParts.length >= 2;
           item.properties.procSpell = (
-            hasNum ? procParts.slice(0, -1).join(" ") : procParts.join(" ")
+            hasNum ? procParts.slice(0, -1).join(' ') : procParts.join(' ')
           ).toLowerCase();
-          item.properties.procChance = Math.min(
-            75,
-            Math.max(1, hasNum ? maybeNum : 15),
-          );
+          item.properties.procChance = Math.min(75, Math.max(1, hasNum ? maybeNum : 15));
         }
       } else {
         player.session.sendLine(
-          "Valid fields: short | long | keywords | type | slot | set | prop | spell | proc",
+          'Valid fields: short | long | keywords | type | slot | set | prop | spell | proc',
         );
         return;
       }
@@ -583,49 +497,43 @@ export function registerOlcCommands(
       await AuditLogger.log({
         actorName: player.name,
         actorRole: player.role,
-        category: "OLC",
-        action: "OSET",
-        targetType: "ITEM",
+        category: 'OLC',
+        action: 'OSET',
+        targetType: 'ITEM',
         targetId: item.templateId,
         summary: `oset ${item.shortDesc} ${field} -> ${rawVal}`,
       });
 
-      player.session.sendLine(
-        `{GUpdated inventory item ${item.shortDesc} (${field} = ${rawVal}).{x`,
-      );
+      player.session.sendLine(`{GUpdated inventory item ${item.shortDesc} (${field} = ${rawVal}).{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "redit",
+    'redit',
     (player, _args, world) => {
       if (!isBuilder(player)) return;
       const room = world.rooms.get(player.roomId);
-      if (room)
-        router.setState(
-          player.session,
-          new RoomEditState(router, player, room),
-        );
+      if (room) router.setState(player.session, new RoomEditState(router, player, room));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "medit",
+    'medit',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
-      if (args === "create") {
+      if (args === 'create') {
         const room = world.rooms.get(player.roomId);
         const [created] = await db
           .insert(mobTemplates)
           .values({
             zoneId: room?.zoneId ?? 1,
-            keywords: "new mob",
-            shortDesc: "a newly created mob",
-            longDesc: "A newly created mob stands here.",
+            keywords: 'new mob',
+            shortDesc: 'a newly created mob',
+            longDesc: 'A newly created mob stands here.',
           })
           .returning();
         world.mobPrototypes.set(created.id, created);
@@ -634,7 +542,7 @@ export function registerOlcCommands(
           .insert(roomSpawns)
           .values({
             roomId: player.roomId,
-            kind: "MOB",
+            kind: 'MOB',
             templateId: created.id,
             maxRoom: 1,
             maxWorld: null,
@@ -643,97 +551,89 @@ export function registerOlcCommands(
         world.roomSpawns.set(spawnRow.id, spawnRow);
         world.rebuildSpawnIndex();
 
-        router.setState(
-          player.session,
-          new MobEditState(router, player, created),
-        );
+        router.setState(player.session, new MobEditState(router, player, created));
         return;
       }
       const proto = world.mobPrototypes.get(Number.parseInt(args, 10));
-      if (!proto)
-        return player.session.sendLine("Usage: medit <mobId> or medit create");
+      if (!proto) return player.session.sendLine('Usage: medit <mobId> or medit create');
       router.setState(player.session, new MobEditState(router, player, proto));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "oedit",
+    'oedit',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
-      if (args === "create") {
+      if (args === 'create') {
         const room = world.rooms.get(player.roomId);
         const [created] = await db
           .insert(itemTemplates)
           .values({
             zoneId: room?.zoneId ?? 1,
-            keywords: "new item",
-            shortDesc: "a newly forged item",
-            longDesc: "A newly forged item rests on the ground.",
+            keywords: 'new item',
+            shortDesc: 'a newly forged item',
+            longDesc: 'A newly forged item rests on the ground.',
           })
           .returning();
         world.itemPrototypes.set(created.id, created);
-        router.setState(
-          player.session,
-          new ItemEditState(router, player, created),
-        );
+        router.setState(player.session, new ItemEditState(router, player, created));
         return;
       }
       const proto = world.itemPrototypes.get(Number.parseInt(args, 10));
-      if (!proto)
-        return player.session.sendLine("Usage: oedit <itemId> or oedit create");
+      if (!proto) return player.session.sendLine('Usage: oedit <itemId> or oedit create');
       router.setState(player.session, new ItemEditState(router, player, proto));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "oload",
+    'oload',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const proto = world.itemPrototypes.get(Number.parseInt(args, 10));
-      if (!proto) return player.session.sendLine("Usage: oload <itemId>");
+      if (!proto) return player.session.sendLine('Usage: oload <itemId>');
       player.inventory.push(createLiveItemFromPrototype(proto));
-      player.session.sendLine(
-        `{GLoaded ${proto.shortDesc} into your inventory.{x`,
-      );
+      player.session.sendLine(`{GLoaded ${proto.shortDesc} into your inventory.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "zreset",
+    'zreset',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const arg = args.trim();
       if (arg) {
-        const zoneId = arg === "." ? world.rooms.get(player.roomId)?.zoneId : Number.parseInt(arg, 10);
+        const zoneId = arg === '.' ? world.rooms.get(player.roomId)?.zoneId : Number.parseInt(arg, 10);
         if (!zoneId) {
-            player.session.sendLine("Zone not found.");
-            return;
+          player.session.sendLine('Zone not found.');
+          return;
         }
         if (Number.isNaN(zoneId) || !world.zones.has(zoneId)) {
-          player.session.sendLine("Usage: `zreset [zoneId]` (omit zoneId to refresh all zones)");
+          player.session.sendLine('Usage: `zreset [zoneId]` (omit zoneId to refresh all zones)');
           return;
         }
         const count = world.resetZone(zoneId);
-        player.session.sendLine(`{GZone #${zoneId} (${world.zones.get(zoneId)?.name}) refreshed (${count} new spawns).{x`);
+        player.session.sendLine(
+          `{GZone #${zoneId} (${world.zones.get(zoneId)?.name}) refreshed (${count} new spawns).{x`,
+        );
         return;
       }
       world.resetWorld();
-      player.session.sendLine("{GAll world zone spawns refreshed.{x");
+      player.session.sendLine('{GAll world zone spawns refreshed.{x');
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
   registry.register(
-    "zlist",
+    'zlist',
     (player, _args, world) => {
       if (!isBuilder(player)) return;
-      player.session.sendLine("\r\n{Y=== Zones ==={x");
+      player.session.sendLine('\r\n{Y=== Zones ==={x');
       for (const z of world.zones.values()) {
         player.session.sendLine(
           `  [{G#${z.id}{x] ${z.name} (Lvls ${z.minLevel}-${z.maxLevel}, Reset: ${z.resetIntervalMinutes}m)`,
@@ -741,46 +641,42 @@ export function registerOlcCommands(
       }
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "zedit",
+    'zedit',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
-      if (args === "create") {
+      if (args === 'create') {
         const [created] = await db
           .insert(zones)
           .values({
-            name: "New Uncharted Zone",
+            name: 'New Uncharted Zone',
             resetIntervalMinutes: 15,
             minLevel: 1,
             maxLevel: 50,
           })
           .returning();
         world.zones.set(created.id, created);
-        router.setState(
-          player.session,
-          new ZoneEditState(router, player, created),
-        );
+        router.setState(player.session, new ZoneEditState(router, player, created));
         return;
       }
       const room = world.rooms.get(player.roomId);
       const targetId = args ? Number.parseInt(args, 10) : (room?.zoneId ?? 1);
       const zone = world.zones.get(targetId);
-      if (!zone)
-        return player.session.sendLine("Usage: zedit [zoneId] or zedit create");
+      if (!zone) return player.session.sendLine('Usage: zedit [zoneId] or zedit create');
       router.setState(player.session, new ZoneEditState(router, player, zone));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
   registry.register(
-    "mspawn",
+    'mspawn',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const proto = world.mobPrototypes.get(Number.parseInt(args, 10));
-      if (!proto) return player.session.sendLine("Usage: mspawn <mobId>");
+      if (!proto) return player.session.sendLine('Usage: mspawn <mobId>');
 
       const room = world.rooms.get(player.roomId);
       if (!room) return;
@@ -803,92 +699,69 @@ export function registerOlcCommands(
       });
 
       player.session.sendLine(`{GSpawned ${proto.shortDesc} into the room.{x`);
-      room.broadcast(
-        `${proto.shortDesc} appears in a puff of smoke.`,
-        player.characterId,
-      );
+      room.broadcast(`${proto.shortDesc} appears in a puff of smoke.`, player.characterId);
     },
-    ["mload"],
-    { category: "OLC / Admin", builderOnly: true },
+    ['mload'],
+    { category: 'OLC / Admin', builderOnly: true },
   );
   // --- LISTING PROTOTYPES (zone | all) ---
-  const resolveTargetZoneId = (
-    player: LivePlayer,
-    args: string,
-    world: World,
-  ): number | null => {
+  const resolveTargetZoneId = (player: LivePlayer, args: string, world: World): number | null => {
     const trimmed = args.trim();
     if (!trimmed) {
       const currentRoom = world.rooms.get(player.roomId);
       if (!currentRoom) {
-        player.session.sendLine("Could not determine your current zone.");
+        player.session.sendLine('Could not determine your current zone.');
         return null;
       }
       return currentRoom.zoneId;
     }
     const parsed = Number.parseInt(trimmed, 10);
     if (Number.isNaN(parsed) || !world.zones.has(parsed)) {
-      player.session.sendLine(
-        `Zone #${trimmed} does not exist. Use \`zlist\` to view valid Zone IDs.`,
-      );
+      player.session.sendLine(`Zone #${trimmed} does not exist. Use \`zlist\` to view valid Zone IDs.`);
       return null;
     }
     return parsed;
   };
 
   registry.register(
-    "rlist",
+    'rlist',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const targetZoneId = resolveTargetZoneId(player, args, world);
       if (targetZoneId === null) return;
 
-      const zoneName =
-        world.zones.get(targetZoneId)?.name ?? `Zone #${targetZoneId}`;
+      const zoneName = world.zones.get(targetZoneId)?.name ?? `Zone #${targetZoneId}`;
       const rooms = Array.from(world.rooms.values())
         .filter((r) => r.id > 0 && r.zoneId === targetZoneId)
         .sort((a, b) => a.id - b.id);
 
       const lines: string[] = [
-        sprintf(
-          "\r\n{Y=== Rooms in Zone #%d: %s (%d total) ==={x",
-          targetZoneId,
-          zoneName,
-          rooms.length,
-        ),
+        sprintf('\r\n{Y=== Rooms in Zone #%d: %s (%d total) ==={x', targetZoneId, zoneName, rooms.length),
       ];
       for (const r of rooms) {
-        lines.push(
-          sprintf(
-            "  [{G#%-4d{x] %-34.34s {D[%s]{x",
-            r.id,
-            `{W${r.title}{x`,
-            r.flags.join(", "),
-          ),
-        );
+        lines.push(sprintf('  [{G#%-4d{x] %-34.34s {D[%s]{x', r.id, `{W${r.title}{x`, r.flags.join(', ')));
       }
       player.session.sendPaged(lines);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "mlist",
+    'mlist',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const targetZoneId = resolveTargetZoneId(player, args, world);
       if (targetZoneId === null) return;
 
-      const zoneName =
-        world.zones.get(targetZoneId)?.name ?? `Zone #${targetZoneId}`;
+      const zoneName = world.zones.get(targetZoneId)?.name ?? `Zone #${targetZoneId}`;
       const mobs = Array.from(world.mobPrototypes.values())
         .filter((m) => m.zoneId === targetZoneId)
         .sort((a, b) => a.id - b.id);
 
       const lines: string[] = [
         sprintf(
-          "\r\n{Y=== Mob Templates in Zone #%d: %s (%d total) ==={x",
+          '\r\n{Y=== Mob Templates in Zone #%d: %s (%d total) ==={x',
           targetZoneId,
           zoneName,
           mobs.length,
@@ -897,7 +770,7 @@ export function registerOlcCommands(
       for (const m of mobs) {
         lines.push(
           sprintf(
-            "  [{G#%-4d{x] Lvl %2d | %-32.32s {D(%s){x",
+            '  [{G#%-4d{x] Lvl %2d | %-32.32s {D(%s){x',
             m.id,
             m.level,
             `{W${m.shortDesc}{x`,
@@ -908,25 +781,24 @@ export function registerOlcCommands(
       player.session.sendPaged(lines);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "olist",
+    'olist',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const targetZoneId = resolveTargetZoneId(player, args, world);
       if (targetZoneId === null) return;
 
-      const zoneName =
-        world.zones.get(targetZoneId)?.name ?? `Zone #${targetZoneId}`;
+      const zoneName = world.zones.get(targetZoneId)?.name ?? `Zone #${targetZoneId}`;
       const items = Array.from(world.itemPrototypes.values())
         .filter((it) => it.zoneId === targetZoneId)
         .sort((a, b) => a.id - b.id);
 
       const lines: string[] = [
         sprintf(
-          "\r\n{Y=== Item Templates in Zone #%d: %s (%d total) ==={x",
+          '\r\n{Y=== Item Templates in Zone #%d: %s (%d total) ==={x',
           targetZoneId,
           zoneName,
           items.length,
@@ -935,7 +807,7 @@ export function registerOlcCommands(
       for (const it of items) {
         lines.push(
           sprintf(
-            "  [{G#%-4d{x] [%-10.10s] %-32.32s {D(%s){x",
+            '  [{G#%-4d{x] [%-10.10s] %-32.32s {D(%s){x',
             it.id,
             it.itemType,
             `{W${it.shortDesc}{x`,
@@ -946,20 +818,18 @@ export function registerOlcCommands(
       player.session.sendPaged(lines);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   // --- SAFE PROTOTYPE DELETION ---
   registry.register(
-    "rdel",
+    'rdel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
       const target = world.rooms.get(id);
-      if (Number.isNaN(id) || !target)
-        return player.session.sendLine("Usage: rdel <roomId>");
-      if (id === 1)
-        return player.session.sendLine("{RCannot delete Room #1.{x");
+      if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: rdel <roomId>');
+      if (id === 1) return player.session.sendLine('{RCannot delete Room #1.{x');
 
       const snapshot = structuredClone({
         zoneId: target.zoneId,
@@ -974,9 +844,9 @@ export function registerOlcCommands(
       await AuditLogger.log({
         actorName: player.name,
         actorRole: player.role,
-        category: "OLC",
-        action: "DELETE_ROOM",
-        targetType: "ROOM",
+        category: 'OLC',
+        action: 'DELETE_ROOM',
+        targetType: 'ROOM',
         targetId: id,
         summary: `Deleted Room #${id} (${target.title})`,
         beforeSnapshot: snapshot,
@@ -984,17 +854,16 @@ export function registerOlcCommands(
       player.session.sendLine(`{YDeleted Room #${id}.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "mdel",
+    'mdel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
       const target = world.mobPrototypes.get(id);
-      if (Number.isNaN(id) || !target)
-        return player.session.sendLine("Usage: mdel <mobId>");
+      if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: mdel <mobId>');
 
       const snapshot = structuredClone({ ...target });
       await db.delete(mobTemplates).where(eq(mobTemplates.id, id));
@@ -1002,9 +871,9 @@ export function registerOlcCommands(
       await AuditLogger.log({
         actorName: player.name,
         actorRole: player.role,
-        category: "OLC",
-        action: "DELETE_MOB",
-        targetType: "MOB",
+        category: 'OLC',
+        action: 'DELETE_MOB',
+        targetType: 'MOB',
         targetId: id,
         summary: `Deleted Mob #${id} (${target.shortDesc})`,
         beforeSnapshot: snapshot,
@@ -1012,17 +881,16 @@ export function registerOlcCommands(
       player.session.sendLine(`{YDeleted Mob #${id}.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "odel",
+    'odel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
       const target = world.itemPrototypes.get(id);
-      if (Number.isNaN(id) || !target)
-        return player.session.sendLine("Usage: odel <itemId>");
+      if (Number.isNaN(id) || !target) return player.session.sendLine('Usage: odel <itemId>');
 
       const snapshot = structuredClone({ ...target });
       await db.delete(itemTemplates).where(eq(itemTemplates.id, id));
@@ -1030,9 +898,9 @@ export function registerOlcCommands(
       await AuditLogger.log({
         actorName: player.name,
         actorRole: player.role,
-        category: "OLC",
-        action: "DELETE_ITEM",
-        targetType: "ITEM",
+        category: 'OLC',
+        action: 'DELETE_ITEM',
+        targetType: 'ITEM',
         targetId: id,
         summary: `Deleted Item #${id} (${target.shortDesc})`,
         beforeSnapshot: snapshot,
@@ -1040,140 +908,127 @@ export function registerOlcCommands(
       player.session.sendLine(`{YDeleted Item #${id}.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "qlist",
+    'qlist',
     (player, _args, world) => {
       if (!isBuilder(player)) return;
-      player.session.sendLine("\r\n{Y=== Quests ==={x");
+      player.session.sendLine('\r\n{Y=== Quests ==={x');
       for (const q of world.quests.values()) {
         player.session.sendLine(
-          `  [{G#${q.id}{x] ${q.name} (Giver: Mob #${q.giverMobId ?? "none"}, ${q.questType} x${q.targetCount})`,
+          `  [{G#${q.id}{x] ${q.name} (Giver: Mob #${q.giverMobId ?? 'none'}, ${q.questType} x${q.targetCount})`,
         );
       }
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "qedit",
+    'qedit',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
-      if (args === "create") {
+      if (args === 'create') {
         const [created] = await db
           .insert(quests)
           .values({
-            name: "A New Errand",
+            name: 'A New Errand',
             targetId: 1,
             targetCount: 1,
-            introText: "Brave adventurer, could you lend me a hand?",
-            progressText: "Have you finished the task yet?",
-            completeText: "Well done! Take this reward.",
+            introText: 'Brave adventurer, could you lend me a hand?',
+            progressText: 'Have you finished the task yet?',
+            completeText: 'Well done! Take this reward.',
           })
           .returning();
         world.quests.set(created.id, created);
-        router.setState(
-          player.session,
-          new QuestEditState(router, player, created),
-        );
+        router.setState(player.session, new QuestEditState(router, player, created));
         return;
       }
       const q = world.quests.get(Number.parseInt(args, 10));
-      if (!q)
-        return player.session.sendLine(
-          "Usage: qedit <questId> or qedit create",
-        );
+      if (!q) return player.session.sendLine('Usage: qedit <questId> or qedit create');
       router.setState(player.session, new QuestEditState(router, player, q));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "qdel",
+    'qdel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
-      if (Number.isNaN(id) || !world.quests.has(id))
-        return player.session.sendLine("Usage: qdel <questId>");
+      if (Number.isNaN(id) || !world.quests.has(id)) return player.session.sendLine('Usage: qdel <questId>');
       await db.delete(quests).where(eq(quests.id, id));
       world.quests.delete(id);
       player.session.sendLine(`{YDeleted Quest #${id}.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
   registry.register(
-    "clist",
+    'clist',
     (player, _args, world) => {
       if (!isBuilder(player)) return;
-      player.session.sendLine("\r\n{Y=== Crafting Recipes ==={x");
+      player.session.sendLine('\r\n{Y=== Crafting Recipes ==={x');
       for (const r of world.recipes.values()) {
         player.session.sendLine(
-          `  [{G#${r.id}{x] ${r.name} -> Item #${r.resultItemId} (Station: ${r.stationFlag ?? "ANY"})`,
+          `  [{G#${r.id}{x] ${r.name} -> Item #${r.resultItemId} (Station: ${r.stationFlag ?? 'ANY'})`,
         );
       }
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "cedit",
+    'cedit',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
-      if (args === "create") {
+      if (args === 'create') {
         const firstItemId = world.itemPrototypes.keys().next().value ?? 1;
         const [created] = await db
           .insert(recipes)
           .values({
-            name: "New Crafted Item",
+            name: 'New Crafted Item',
             resultItemId: firstItemId,
             resultCount: 1,
           })
           .returning();
         world.recipes.set(created.id, created);
-        router.setState(
-          player.session,
-          new CraftEditState(router, player, created),
-        );
+        router.setState(player.session, new CraftEditState(router, player, created));
         return;
       }
       const r = world.recipes.get(Number.parseInt(args, 10));
-      if (!r)
-        return player.session.sendLine(
-          "Usage: cedit <recipeId> or cedit create",
-        );
+      if (!r) return player.session.sendLine('Usage: cedit <recipeId> or cedit create');
       router.setState(player.session, new CraftEditState(router, player, r));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "cdel",
+    'cdel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
       if (Number.isNaN(id) || !world.recipes.has(id))
-        return player.session.sendLine("Usage: cdel <recipeId>");
+        return player.session.sendLine('Usage: cdel <recipeId>');
       await db.delete(recipes).where(eq(recipes.id, id));
       world.recipes.delete(id);
       player.session.sendLine(`{YDeleted Recipe #${id}.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
   registry.register(
-    "goto",
+    'goto',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const roomId = Number.parseInt(args.trim(), 10);
       if (Number.isNaN(roomId)) {
-        player.session.sendLine("Usage: goto <roomId>");
+        player.session.sendLine('Usage: goto <roomId>');
         return;
       }
 
@@ -1185,39 +1040,29 @@ export function registerOlcCommands(
 
       const currentRoom = world.rooms.get(player.roomId);
       currentRoom?.players.delete(player.characterId);
-      currentRoom?.broadcast(
-        `{D${player.name} vanishes in a swirl of arcane smoke.{x`,
-        player.characterId,
-      );
+      currentRoom?.broadcast(`{D${player.name} vanishes in a swirl of arcane smoke.{x`, player.characterId);
 
       player.targetId = undefined;
       player.roomId = destRoom.id;
       destRoom.players.set(player.characterId, player);
-      destRoom.broadcast(
-        `{D${player.name} appears in a swirl of arcane smoke.{x`,
-        player.characterId,
-      );
+      destRoom.broadcast(`{D${player.name} appears in a swirl of arcane smoke.{x`, player.characterId);
 
       registry.handleLook(player, world);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "setlevel",
+    'setlevel',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const parts = args.trim().split(/\s+/);
-      const targetName =
-        parts.length >= 2 ? parts[0].toLowerCase() : player.name.toLowerCase();
-      const newLevel = Number.parseInt(
-        parts.length >= 2 ? parts[1] : parts[0],
-        10,
-      );
+      const targetName = parts.length >= 2 ? parts[0].toLowerCase() : player.name.toLowerCase();
+      const newLevel = Number.parseInt(parts.length >= 2 ? parts[1] : parts[0], 10);
 
       if (Number.isNaN(newLevel) || newLevel < 1 || newLevel > 50) {
-        player.session.sendLine("Usage: setlevel [playerName] <1-50>");
+        player.session.sendLine('Usage: setlevel [playerName] <1-50>');
         return;
       }
 
@@ -1225,7 +1070,7 @@ export function registerOlcCommands(
         p.name.toLowerCase().startsWith(targetName),
       );
       if (!target) {
-        player.session.sendLine("Player not found online.");
+        player.session.sendLine('Player not found online.');
         return;
       }
 
@@ -1239,29 +1084,25 @@ export function registerOlcCommands(
 
       player.session.sendLine(`{GSet ${target.name} to Level ${newLevel}.{x`);
       if (target.characterId !== player.characterId) {
-        target.session.sendLine(
-          `{YAn immortal has set your level to ${newLevel}!{x`,
-        );
+        target.session.sendLine(`{YAn immortal has set your level to ${newLevel}!{x`);
       }
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "stat",
+    'stat',
     (player, args, world) => {
       if (!isBuilder(player)) return;
       const kw = args.trim().toLowerCase();
       const room = world.rooms.get(player.roomId);
       if (!room) return;
 
-      if (!kw || kw === "room") {
+      if (!kw || kw === 'room') {
         player.session.sendLine(`\r\n{Y=== Room Stat [#${room.id}] ==={x`);
-        player.session.sendLine(
-          `  Zone: #${room.zoneId} | Title: ${room.title}`,
-        );
-        player.session.sendLine(`  Flags: [${room.flags.join(", ")}]`);
+        player.session.sendLine(`  Zone: #${room.zoneId} | Title: ${room.title}`);
+        player.session.sendLine(`  Flags: [${room.flags.join(', ')}]`);
         player.session.sendLine(`  Exits: ${JSON.stringify(room.exits)}`);
         player.session.sendLine(
           `  Mobs: ${room.mobs.size} | Players: ${room.players.size} | Items: ${room.items.length}`,
@@ -1270,9 +1111,7 @@ export function registerOlcCommands(
       }
 
       // 1. Check players in room
-      const targetPlayer = Array.from(room.players.values()).find((p) =>
-        p.name.toLowerCase().startsWith(kw),
-      );
+      const targetPlayer = Array.from(room.players.values()).find((p) => p.name.toLowerCase().startsWith(kw));
       if (targetPlayer) {
         player.session.sendLine(
           `\r\n{Y=== Player Stat [${targetPlayer.name} #${targetPlayer.characterId}] ==={x`,
@@ -1286,9 +1125,7 @@ export function registerOlcCommands(
         player.session.sendLine(
           `  Stats: ${JSON.stringify(targetPlayer.stats)} | EXP: ${targetPlayer.exp} | Gold: ${targetPlayer.gold}`,
         );
-        player.session.sendLine(
-          `  Flags: ${JSON.stringify(targetPlayer.flags)}`,
-        );
+        player.session.sendLine(`  Flags: ${JSON.stringify(targetPlayer.flags)}`);
         return;
       }
 
@@ -1300,31 +1137,21 @@ export function registerOlcCommands(
           .some((k) => k.startsWith(kw)),
       );
       if (targetMob) {
-        player.session.sendLine(
-          `\r\n{Y=== Mob Stat [Template #${targetMob.templateId}] ==={x`,
-        );
+        player.session.sendLine(`\r\n{Y=== Mob Stat [Template #${targetMob.templateId}] ==={x`);
         player.session.sendLine(`  Instance: ${targetMob.instanceId}`);
-        player.session.sendLine(
-          `  Keywords: ${targetMob.keywords} | Short: ${targetMob.shortDesc}`,
-        );
+        player.session.sendLine(`  Keywords: ${targetMob.keywords} | Short: ${targetMob.shortDesc}`);
         player.session.sendLine(
           `  Level: ${targetMob.level} | HP: ${targetMob.hp}/${targetMob.maxHp} | Dice: ${targetMob.damageDice}`,
         );
         player.session.sendLine(
-          `  Rewards: ${targetMob.expReward} XP, ${targetMob.goldReward} Gold | Target: ${targetMob.targetId ?? "none"}`,
+          `  Rewards: ${targetMob.expReward} XP, ${targetMob.goldReward} Gold | Target: ${targetMob.targetId ?? 'none'}`,
         );
-        player.session.sendLine(
-          `  AI Flags: [${targetMob.aiFlags.join(", ")}]`,
-        );
+        player.session.sendLine(`  AI Flags: [${targetMob.aiFlags.join(', ')}]`);
         return;
       }
 
       // 3. Check items in room, inventory, or equipment
-      const allItems = [
-        ...room.items,
-        ...player.inventory,
-        ...Object.values(player.equipment),
-      ];
+      const allItems = [...room.items, ...player.inventory, ...Object.values(player.equipment)];
       const targetItem = allItems.find((i) =>
         i.keywords
           .toLowerCase()
@@ -1333,17 +1160,15 @@ export function registerOlcCommands(
       );
       if (targetItem) {
         const p = targetItem.properties;
-        player.session.sendLine(
-          `\r\n{Y=== Item Stat [Template #${targetItem.templateId}] ==={x`,
-        );
+        player.session.sendLine(`\r\n{Y=== Item Stat [Template #${targetItem.templateId}] ==={x`);
         player.session.sendLine(`  {WName     :{x ${targetItem.shortDesc}`);
         player.session.sendLine(`  {WKeywords :{x ${targetItem.keywords}`);
         player.session.sendLine(`  {WLong Desc:{x ${targetItem.longDesc}`);
         player.session.sendLine(
-          `  {WType     :{x {C${targetItem.itemType}{x  |  {WWear Slot:{x {C${targetItem.wearSlot ?? "NONE"}{x  |  {WValue:{x {Y${p.value ?? 0}g{x`,
+          `  {WType     :{x {C${targetItem.itemType}{x  |  {WWear Slot:{x {C${targetItem.wearSlot ?? 'NONE'}{x  |  {WValue:{x {Y${p.value ?? 0}g{x`,
         );
         player.session.sendLine(
-          `  {WMin Level:{x ${p.minLevel ?? 1}  |  {WSoulbound:{x ${p.bound ? "{RYes{x" : "No"}  |  {WSet:{x ${targetItem.setName ?? "None"}`,
+          `  {WMin Level:{x ${p.minLevel ?? 1}  |  {WSoulbound:{x ${p.bound ? '{RYes{x' : 'No'}  |  {WSet:{x ${targetItem.setName ?? 'None'}`,
         );
 
         // Combat & Defensive Stats
@@ -1355,51 +1180,37 @@ export function registerOlcCommands(
         if (p.capacity) combatBits.push(`Capacity: {Y${p.capacity} items{x`);
         if (p.keyId) combatBits.push(`Key ID: {Y#${p.keyId}{x`);
         if (combatBits.length > 0) {
-          player.session.sendLine(
-            `  {WCombat   :{x ${combatBits.join("  |  ")}`,
-          );
+          player.session.sendLine(`  {WCombat   :{x ${combatBits.join('  |  ')}`);
         }
 
         // Attribute & Vital Modifiers
         const statKeys = [
-          ["str", "STR"],
-          ["dex", "DEX"],
-          ["con", "CON"],
-          ["int", "INT"],
-          ["wis", "WIS"],
-          ["maxHp", "MaxHP"],
-          ["maxMana", "MaxMana"],
-          ["healHp", "HealHP"],
-          ["healMana", "HealMana"],
+          ['str', 'STR'],
+          ['dex', 'DEX'],
+          ['con', 'CON'],
+          ['int', 'INT'],
+          ['wis', 'WIS'],
+          ['maxHp', 'MaxHP'],
+          ['maxMana', 'MaxMana'],
+          ['healHp', 'HealHP'],
+          ['healMana', 'HealMana'],
         ] as const;
         const statMods = statKeys
-          .filter(([k]) => typeof p[k] === "number" && (p[k] as number) !== 0)
-          .map(
-            ([k, label]) =>
-              `${label} ${(p[k] as number) > 0 ? "+" : ""}${p[k]}`,
-          );
+          .filter(([k]) => typeof p[k] === 'number' && (p[k] as number) !== 0)
+          .map(([k, label]) => `${label} ${(p[k] as number) > 0 ? '+' : ''}${p[k]}`);
         if (statMods.length > 0) {
-          player.session.sendLine(
-            `  {WModifiers:{x {G${statMods.join(", ")}{x`,
-          );
+          player.session.sendLine(`  {WModifiers:{x {G${statMods.join(', ')}{x`);
         }
 
         // Spells, Procs & Wear Affects
         const magicBits: string[] = [];
         if (p.wearSpell) magicBits.push(`Wear Spell: {M${p.wearSpell}{x`);
-        if (p.procSpell)
-          magicBits.push(
-            `Combat Proc: {M${p.procSpell}{x (${p.procChance ?? 15}%)`,
-          );
+        if (p.procSpell) magicBits.push(`Combat Proc: {M${p.procSpell}{x (${p.procChance ?? 15}%)`);
         if (Array.isArray(p.wearAffects) && p.wearAffects.length > 0) {
-          magicBits.push(
-            `Affects: {C${(p.wearAffects as string[]).join(", ")}{x`,
-          );
+          magicBits.push(`Affects: {C${(p.wearAffects as string[]).join(', ')}{x`);
         }
         if (magicBits.length > 0) {
-          player.session.sendLine(
-            `  {WMagic    :{x ${magicBits.join("  |  ")}`,
-          );
+          player.session.sendLine(`  {WMagic    :{x ${magicBits.join('  |  ')}`);
         }
 
         // Relic & Enhancement Metadata
@@ -1407,93 +1218,81 @@ export function registerOlcCommands(
           const metaBits: string[] = [];
           if (p.isRelic) {
             metaBits.push(
-              `{MSoul-Forged Relic{x (Base: ${p.relicBaseDice ?? "N/A"}, +${p.relicBaseHitroll ?? 0} Hit / +${p.relicBaseDamroll ?? 0} Dam)`,
+              `{MSoul-Forged Relic{x (Base: ${p.relicBaseDice ?? 'N/A'}, +${p.relicBaseHitroll ?? 0} Hit / +${p.relicBaseDamroll ?? 0} Dam)`,
             );
           }
           if (p.enhancementCount) {
             metaBits.push(`{GEnhancements: +${p.enhancementCount}/3{x`);
           }
-          player.session.sendLine(`  {WUpgrades :{x ${metaBits.join("  |  ")}`);
+          player.session.sendLine(`  {WUpgrades :{x ${metaBits.join('  |  ')}`);
         }
         return;
       }
 
-      player.session.sendLine(
-        `No room, player, mob, or item matching '${args}' found here.`,
-      );
+      player.session.sendLine(`No room, player, mob, or item matching '${args}' found here.`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
   registry.register(
-    "slist",
+    'slist',
     async (player) => {
       if (!isBuilder(player)) return;
       const allScripts = await db.select().from(scripts);
-      player.session.sendLine("\r\n{Y=== Custom Scripts ==={x");
+      player.session.sendLine('\r\n{Y=== Custom Scripts ==={x');
       for (const s of allScripts) {
-        const status = s.isActive ? "{GON{x" : "{ROFF{x";
+        const status = s.isActive ? '{GON{x' : '{ROFF{x';
         player.session.sendLine(
           `  [{G#${s.id}{x] [${status}] ${s.name} -> ${s.trigger} on ${s.targetType} #${s.targetTemplateId}`,
         );
       }
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "sedit",
+    'sedit',
     async (player, args) => {
       if (!isBuilder(player)) return;
-      if (args === "create") {
+      if (args === 'create') {
         const [created] = await db
           .insert(scripts)
           .values({
-            name: "New Trigger Script",
-            trigger: "ON_ENTER",
+            name: 'New Trigger Script',
+            trigger: 'ON_ENTER',
             code: 'ctx.say("Welcome, " + ctx.playerName + "!");',
-            targetType: "ROOM",
+            targetType: 'ROOM',
             targetTemplateId: player.roomId,
             isActive: true,
           })
           .returning();
         router.world.activeScripts.push(created);
-        router.setState(
-          player.session,
-          new ScriptEditState(router, player, created),
-        );
+        router.setState(player.session, new ScriptEditState(router, player, created));
         return;
       }
 
       const id = Number.parseInt(args, 10);
-      if (Number.isNaN(id))
-        return player.session.sendLine(
-          "Usage: sedit <scriptId> or sedit create",
-        );
+      if (Number.isNaN(id)) return player.session.sendLine('Usage: sedit <scriptId> or sedit create');
       const [found] = await db.select().from(scripts).where(eq(scripts.id, id));
       if (!found) return player.session.sendLine(`Script #${id} not found.`);
-      router.setState(
-        player.session,
-        new ScriptEditState(router, player, found),
-      );
+      router.setState(player.session, new ScriptEditState(router, player, found));
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 
   registry.register(
-    "sdel",
+    'sdel',
     async (player, args, world) => {
       if (!isBuilder(player)) return;
       const id = Number.parseInt(args, 10);
-      if (Number.isNaN(id))
-        return player.session.sendLine("Usage: sdel <scriptId>");
+      if (Number.isNaN(id)) return player.session.sendLine('Usage: sdel <scriptId>');
       await db.delete(scripts).where(eq(scripts.id, id));
       world.activeScripts = world.activeScripts.filter((s) => s.id !== id);
       player.session.sendLine(`{YDeleted Script #${id}.{x`);
     },
     [],
-    { category: "OLC / Admin", builderOnly: true },
+    { category: 'OLC / Admin', builderOnly: true },
   );
 }

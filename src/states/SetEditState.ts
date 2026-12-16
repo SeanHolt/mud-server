@@ -1,16 +1,20 @@
 import { eq } from 'drizzle-orm';
+import { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { equipmentSets, SetTierConfig } from '../db/schema.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
-import { AuditTargetType } from '../db/AuditLogger.js';
 import { LivePlayer } from '../world/Entities.js';
 import { formatTierSummary, syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
+import { SessionRouter } from './ConnectionState.js';
+import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 export type EquipmentSetRow = typeof equipmentSets.$inferSelect;
 
 export class SetEditState extends MenuOlcState {
-  constructor(router: SessionRouter, player: LivePlayer, private setRow: EquipmentSetRow) {
+  constructor(
+    router: SessionRouter,
+    player: LivePlayer,
+    private setRow: EquipmentSetRow,
+  ) {
     super(router, player);
   }
 
@@ -18,7 +22,11 @@ export class SetEditState extends MenuOlcState {
     return `OLC Equipment Set Editor [Set #${this.setRow.id}: ${this.setRow.name}]`;
   }
 
-  protected getAuditTarget(): { targetType: AuditTargetType; targetId: number; snapshot: Record<string, unknown> } {
+  protected getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  } {
     return {
       targetType: 'ITEM',
       targetId: this.setRow.id,
@@ -28,11 +36,14 @@ export class SetEditState extends MenuOlcState {
 
   protected async saveToDatabase(): Promise<void> {
     this.setRow.tiers.sort((a, b) => a.piecesRequired - b.piecesRequired);
-    await db.update(equipmentSets).set({
-      name: this.setRow.name,
-      displayName: this.setRow.displayName,
-      tiers: this.setRow.tiers,
-    }).where(eq(equipmentSets.id, this.setRow.id));
+    await db
+      .update(equipmentSets)
+      .set({
+        name: this.setRow.name,
+        displayName: this.setRow.displayName,
+        tiers: this.setRow.tiers,
+      })
+      .where(eq(equipmentSets.id, this.setRow.id));
 
     this.router.world.equipmentSets.set(this.setRow.name.toLowerCase(), this.setRow);
     syncEquipmentSetsFromWorld(this.router.world);
@@ -61,13 +72,24 @@ export class SetEditState extends MenuOlcState {
               return;
             }
             const num = Number.parseInt(raw ?? '', 10);
-            const validKeys = ['ac', 'hitroll', 'damroll', 'str', 'dex', 'con', 'int', 'wis', 'maxHp', 'maxMana'] as const;
+            const validKeys = [
+              'ac',
+              'hitroll',
+              'damroll',
+              'str',
+              'dex',
+              'con',
+              'int',
+              'wis',
+              'maxHp',
+              'maxMana',
+            ] as const;
             type StatKey = (typeof validKeys)[number];
             if (validKeys.includes(k as StatKey) && !Number.isNaN(num)) {
               if (num === 0) delete tier[k as StatKey];
               else tier[k as StatKey] = num;
             }
-          }
+          },
         ),
     }));
 

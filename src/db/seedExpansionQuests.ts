@@ -18,7 +18,7 @@ async function seedExpansionQuests() {
   ]);
 
   const existingGiverIds = new Set(
-    existingQuests.map((q) => q.giverMobId).filter((id): id is number => id !== null)
+    existingQuests.map((q) => q.giverMobId).filter((id): id is number => id !== null),
   );
 
   let createdCount = 0;
@@ -44,7 +44,7 @@ async function seedExpansionQuests() {
 
     // 3. Pick a level-appropriate armor/weapon reward from this zone
     const zoneGear = allItems.filter(
-      (it) => it.zoneId === zone.id && (it.itemType === 'ARMOR' || it.itemType === 'WEAPON')
+      (it) => it.zoneId === zone.id && (it.itemType === 'ARMOR' || it.itemType === 'WEAPON'),
     );
     const bountyRewardItem = zoneGear[Math.min(3, zoneGear.length - 1)] ?? zoneGear[0] ?? null;
 
@@ -89,11 +89,15 @@ async function seedExpansionQuests() {
     if (questInserts.length > 0) {
       await db.insert(quests).values(questInserts);
       createdCount += questInserts.length;
-      console.log(`  [+] Added ${questInserts.length} quest(s) to Zone #${zone.id}: ${zone.name} (Lvl ${zone.minLevel}-${zone.maxLevel})`);
+      console.log(
+        `  [+] Added ${questInserts.length} quest(s) to Zone #${zone.id}: ${zone.name} (Lvl ${zone.minLevel}-${zone.maxLevel})`,
+      );
     }
   }
 
-  console.log(`\nQuest Expansion Complete! Created ${createdCount} new quests across ${expansionZones.length} zones.`);
+  console.log(
+    `\nQuest Expansion Complete! Created ${createdCount} new quests across ${expansionZones.length} zones.`,
+  );
   await pool.end();
 }
 

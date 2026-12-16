@@ -1,7 +1,8 @@
-import { CommandRegistry } from './CommandRegistry.js';
 import { LivePlayer } from '../world/Entities.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
-export type AutoOptionKey = 'autogold' | 'autoloot' | 'autosac' | 'autoexit' | 'autoassist' | 'brief' | 'color';
+export type AutoOptionKey =
+  'autogold' | 'autoloot' | 'autosac' | 'autoexit' | 'autoassist' | 'brief' | 'color';
 
 const DEFAULT_PREFS: Record<AutoOptionKey, boolean> = {
   autogold: true,
@@ -14,13 +15,13 @@ const DEFAULT_PREFS: Record<AutoOptionKey, boolean> = {
 };
 
 const OPTION_DESCRIPTIONS: Record<AutoOptionKey, string> = {
-  autogold:   'Automatically take gold coins from slain corpses.',
-  autoloot:   'Automatically loot all items from slain corpses.',
-  autosac:    'Automatically sacrifice empty corpses on kill for +1 XP.',
-  autoexit:   'Show available room exits when looking or moving.',
+  autogold: 'Automatically take gold coins from slain corpses.',
+  autoloot: 'Automatically loot all items from slain corpses.',
+  autosac: 'Automatically sacrifice empty corpses on kill for +1 XP.',
+  autoexit: 'Show available room exits when looking or moving.',
   autoassist: 'Automatically assist group members when they enter combat.',
-  brief:      'Hide full room descriptions while moving quickly.',
-  color:      'Enable ANSI terminal colors.',
+  brief: 'Hide full room descriptions while moving quickly.',
+  color: 'Enable ANSI terminal colors.',
 };
 
 export function getPlayerPref(player: LivePlayer, key: AutoOptionKey): boolean {
@@ -35,28 +36,31 @@ function togglePref(player: LivePlayer, key: AutoOptionKey): void {
     player.session.colorEnabled = next;
   }
   player.session.sendLine(
-    next
-      ? `{G[${key.toUpperCase()}] is now ON.{x`
-      : `{Y[${key.toUpperCase()}] is now OFF.{x`
+    next ? `{G[${key.toUpperCase()}] is now ON.{x` : `{Y[${key.toUpperCase()}] is now OFF.{x`,
   );
 }
 
 export function registerConfigCommands(registry: CommandRegistry): void {
-  registry.register('config', (player, args) => {
-    const arg = args.trim().toLowerCase() as AutoOptionKey;
-    if (arg && arg in DEFAULT_PREFS) {
-      togglePref(player, arg);
-      return;
-    }
+  registry.register(
+    'config',
+    (player, args) => {
+      const arg = args.trim().toLowerCase() as AutoOptionKey;
+      if (arg && arg in DEFAULT_PREFS) {
+        togglePref(player, arg);
+        return;
+      }
 
-    player.session.sendLine('\r\n{Y=== Player Preferences & Auto-Toggles ==={x');
-    for (const key of Object.keys(DEFAULT_PREFS) as AutoOptionKey[]) {
-      const enabled = getPlayerPref(player, key);
-      const badge = enabled ? '{GON {x' : '{ROFF{x';
-      player.session.sendLine(`  {W${key.padEnd(10)}{x [${badge}] - ${OPTION_DESCRIPTIONS[key]}`);
-    }
-    player.session.sendLine('\r\nType any option name (e.g. `autoloot` or `config autosac`) to toggle.');
-  }, ['toggles', 'prefs', 'auto'], { category: 'General' });
+      player.session.sendLine('\r\n{Y=== Player Preferences & Auto-Toggles ==={x');
+      for (const key of Object.keys(DEFAULT_PREFS) as AutoOptionKey[]) {
+        const enabled = getPlayerPref(player, key);
+        const badge = enabled ? '{GON {x' : '{ROFF{x';
+        player.session.sendLine(`  {W${key.padEnd(10)}{x [${badge}] - ${OPTION_DESCRIPTIONS[key]}`);
+      }
+      player.session.sendLine('\r\nType any option name (e.g. `autoloot` or `config autosac`) to toggle.');
+    },
+    ['toggles', 'prefs', 'auto'],
+    { category: 'General' },
+  );
 
   for (const key of Object.keys(DEFAULT_PREFS) as AutoOptionKey[]) {
     const aliases = key === 'color' ? ['ansi'] : [];

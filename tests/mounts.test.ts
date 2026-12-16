@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { getActiveMountDef, getBonusMountCapacity, getEffectiveMoveCost } from '../src/world/MountCatalog.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
-import {
-  getActiveMountDef,
-  getBonusMountCapacity,
-  getEffectiveMoveCost,
-} from '../src/world/MountCatalog.js';
 
 describe('Mounts & Outdoor Movement/Capacity Modifiers', () => {
   it('halves outdoor movement cost and expands carry capacity when mounted', () => {
@@ -12,9 +8,7 @@ describe('Mounts & Outdoor Movement/Capacity Modifiers', () => {
     const indoorRoom = { ...outdoorRoom, id: 2, flags: ['INDOORS'] } as typeof outdoorRoom;
 
     const rider = createTestPlayer({
-      mounts: new Map([
-        ['gryphon', { mountKey: 'gryphon', customName: 'Suncrest Royal Gryphon' }],
-      ]),
+      mounts: new Map([['gryphon', { mountKey: 'gryphon', customName: 'Suncrest Royal Gryphon' }]]),
       activeMountKey: null,
     });
 

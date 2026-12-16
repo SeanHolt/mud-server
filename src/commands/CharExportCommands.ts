@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CommandRegistry } from './CommandRegistry.js';
-import { requireAdmin, findOnlinePlayer, sendLinesPaged } from '../world/PlayerUtils.js';
 import { LivePlayer } from '../world/Entities.js';
+import { findOnlinePlayer, requireAdmin, sendLinesPaged } from '../world/PlayerUtils.js';
+import { CommandRegistry } from './CommandRegistry.js';
 
 export interface ExportedCharacterSeed {
   name: string;
@@ -49,7 +49,7 @@ export interface ExportedCharacterSeed {
   spellbook: { scribedSpells: string[]; memorizedSpells: string[] };
 }
 
-export function buildCharacterSeedSnapshot(target: LivePlayer): ExportedCharacterSeed {
+function buildCharacterSeedSnapshot(target: LivePlayer): ExportedCharacterSeed {
   return {
     name: target.name,
     characterClass: target.characterClass,
@@ -148,7 +148,8 @@ export function registerCharExportCommands(registry: CommandRegistry): void {
       category: 'OLC / Admin',
       builderOnly: true,
       usage: 'exportchar [playerName]',
-      description: 'Exports your (or an online player’s) full character, gear, stats, skills, and progression into a TypeScript seed snapshot in src/db/exports/.',
-    }
+      description:
+        'Exports your (or an online player’s) full character, gear, stats, skills, and progression into a TypeScript seed snapshot in src/db/exports/.',
+    },
   );
 }

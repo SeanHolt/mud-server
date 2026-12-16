@@ -34,9 +34,7 @@ export function updateAbilityData(data) {
 
 function pinToHotbar(label, cmd) {
   const hotbar = document.getElementById('hotbar');
-  const existing = Array.from(hotbar.querySelectorAll('button')).find(
-    (b) => b.dataset.cmd === cmd
-  );
+  const existing = Array.from(hotbar.querySelectorAll('button')).find((b) => b.dataset.cmd === cmd);
   if (existing) return;
 
   const btn = document.createElement('button');
