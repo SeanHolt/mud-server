@@ -1,3 +1,6 @@
+# Still needs LOTS of work, AI did some of the code to scaffold the project, now I need to improve upon it and make it shine!
+
+
 # Realm of TypeScript — Modern Diku/ROM MUD Engine
 
 A full-stack, extensible Multi-User Dungeon (MUD) server and hybrid web client built from scratch in **TypeScript**, **Node.js**, **PostgreSQL**, and **Drizzle ORM**. Playable from classic Telnet clients (Mudlet, TinTin++, MushClient) with full GMCP telemetry or directly in the browser with a live graphical HUD and SVG minimap.
