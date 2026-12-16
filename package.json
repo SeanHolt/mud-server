@@ -15,7 +15,8 @@
     "db:expand": "tsx src/db/seedExpandedWorld.ts",
     "db:expand:endgame": "tsx src/db/seedHighTierWorld.ts",
     "db:expand:quests": "tsx src/db/seedExpansionQuests.ts",
-    "db:reset:all": "npm run db:push && npm run db:seed -- --fresh && npm run db:expand && npm run db:expand:endgame && npm run db:expand:quests",
+    "db:restore:exports": "tsx src/db/restoreExportedCharacters.ts",
+    "db:reset:all": "npm run db:push && npm run db:seed -- --fresh && npm run db:expand && npm run db:expand:endgame && npm run db:expand:quests && npm run db:restore:exports",
     "test": "vitest run",
     "test:watch": "vitest"
   },

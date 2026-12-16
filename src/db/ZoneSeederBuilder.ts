@@ -356,7 +356,7 @@ export async function seedProceduralZone(
         kind: "MOB",
         templateId: trashRow.id,
         maxRoom: 2,
-        maxWorld: 10,
+        maxWorld: 80,
       });
     }
   }

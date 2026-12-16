@@ -99,8 +99,6 @@ export class AuditLogger {
     } else if (entry.targetType === 'MOB') {
       const payload: MobTemplate = {
         id,
-        maxWorld: null,
-        maxRoom: null,
         zoneId: Number(snap.zoneId),
         keywords: String(snap.keywords),
         shortDesc: String(snap.shortDesc),
@@ -111,19 +109,15 @@ export class AuditLogger {
         expReward: Number(snap.expReward),
         goldReward: Number(snap.goldReward),
         aiFlags: snap.aiFlags as string[],
-        spawnRoomId: snap.spawnRoomId ? Number(snap.spawnRoomId) : null,
       };
       await db.insert(mobTemplates).values({ ...payload }).onConflictDoUpdate({
         target: mobTemplates.id,
         set: payload,
       });
-      world.mobPrototypes.set(id, { ...payload });
+      world.onMobPrototypeUpdated({ ...payload });
     } else if (entry.targetType === 'ITEM') {
       const payload: ItemTemplate = {
         id,
-        spawnRoomId: 0,
-        maxWorld: null,
-        maxRoom: null,
         zoneId: Number(snap.zoneId),
         keywords: String(snap.keywords),
         shortDesc: String(snap.shortDesc),
@@ -137,7 +131,7 @@ export class AuditLogger {
         target: itemTemplates.id,
         set: payload,
       });
-      world.itemPrototypes.set(id, { ...payload });
+      world.onItemPrototypeUpdated({ ...payload });
     } else if (entry.targetType === 'ZONE') {
       const payload = {
         name: String(snap.name),

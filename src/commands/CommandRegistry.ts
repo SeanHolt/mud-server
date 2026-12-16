@@ -72,6 +72,8 @@ import { registerQuestFinderCommands } from "./QuestFinderCommands.js";
 import { registerSpellbookCommands } from "./SpellbookCommands.js";
 import { registerAdminLogCommands } from "./AdminLogCommands.js";
 import { sendLinesPaged } from "../world/PlayerUtils.js";
+import { registerMobCountsCommands } from "./MobCountsCommands.js";
+import { registerCharExportCommands } from "./CharExportCommands.js";
 
 export type CommandHandler = (
   player: LivePlayer,
@@ -131,6 +133,8 @@ export class CommandRegistry {
     registerQuestFinderCommands(this);
     registerSpellbookCommands(this);
     registerAdminLogCommands(this);
+    registerMobCountsCommands(this);
+    registerCharExportCommands(this);
   }
   private buildMinimapSnapshot(startRoom: Room, world: World) {
     const offsets: Record<string, { dx: number; dy: number }> = {

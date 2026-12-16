@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { db, pool } from './index.js';
-import { zones, roomTemplates, mobTemplates, itemTemplates } from './schema.js';
+import { zones, roomTemplates, mobTemplates, itemTemplates, roomSpawns } from './schema.js';
 import { AreaParser } from '../importers/AreaImporterTypes.js';
 import { DikuRomParser } from '../importers/DikuRomParser.js';
 import { CircleMudParser } from '../importers/CircleMudParser.js';
@@ -89,8 +89,9 @@ async function runImport() {
   }
 
   // 4. Insert Mobs with remapped spawn rooms
+  // 4. Insert Mobs & register roomSpawns
   for (const m of parsed.mobs) {
-    await db.insert(mobTemplates).values({
+    const [insertedMob] = await db.insert(mobTemplates).values({
       zoneId: zone.id,
       keywords: m.keywords,
       shortDesc: m.shortDesc,
@@ -101,8 +102,18 @@ async function runImport() {
       expReward: m.expReward,
       goldReward: m.goldReward,
       aiFlags: m.aiFlags,
-      spawnRoomId: m.spawnRoomVnum ? (roomVnumToId.get(m.spawnRoomVnum) ?? null) : null,
-    });
+    }).returning();
+
+    const targetRoomId = m.spawnRoomVnum ? roomVnumToId.get(m.spawnRoomVnum) : undefined;
+    if (targetRoomId) {
+      await db.insert(roomSpawns).values({
+        roomId: targetRoomId,
+        kind: 'MOB',
+        templateId: insertedMob.id,
+        maxRoom: 1,
+        maxWorld: null,
+      });
+    }
   }
 
   console.log(`Imported Zone #${zone.id} "${zone.name}": ${parsed.rooms.length} rooms, ${parsed.mobs.length} mobs, ${parsed.items.length} items.`);

@@ -2,14 +2,22 @@ import 'dotenv/config';
 import { scryptSync, randomBytes } from 'node:crypto';
 import { count, eq } from 'drizzle-orm';
 import { db, pool } from './index.js';
-import {
-  accounts, characters, zones, roomTemplates, mobTemplates,
-  itemTemplates, itemInstances, quests, recipes,
-  characterSkills, equipmentSets,
-} from './schema.js';
 import { SEED_ZONES, SEED_ROOMS } from './seedWorldData.js';
 import { SEED_ITEMS, SEED_MOBS } from './seedCatalogData.js';
-
+import {
+  accounts,
+  characters,
+  characterSkills,
+  equipmentSets,
+  itemInstances,
+  itemTemplates,
+  mobTemplates,
+  quests,
+  recipes,
+  roomSpawns,
+  roomTemplates,
+  zones,
+} from './schema.js';
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
   const hash = scryptSync(password, salt, 64).toString('hex');
@@ -343,9 +351,18 @@ async function seed() {
       expReward: m.expReward,
       goldReward: m.goldReward,
       aiFlags: [...m.aiFlags, ...shopFlags, ...lootFlags],
-      spawnRoomId: roomKeyToId.get(m.spawnRoomKey) ?? null,
     }).returning();
     mobKeyToId.set(m.key, inserted.id);
+    const targetSpawnRoomId = roomKeyToId.get(m.spawnRoomKey);
+    if (targetSpawnRoomId) {
+      await db.insert(roomSpawns).values({
+        roomId: targetSpawnRoomId,
+        kind: "MOB",
+        templateId: inserted.id,
+        maxRoom: 1,
+        maxWorld: null,
+      });
+    }
   }
 
   // 7. Quests & Crafting Recipes
@@ -378,7 +395,7 @@ async function seed() {
   console.log('\n======================================================');
   console.log(' Massive Multi-Zone World Seeded Successfully!');
   console.log('======================================================');
-  console.log(` Admin Account : username = "admin"  | password = "${adminPass}" | character = Aurelius (Lvl 50 Mage)`);
+  console.log(` Admin Account : username = "admin"  | password = "${adminPass}" | character = Aurelius (Lvl ${adminChar.level} ${adminChar.characterClass})`);
   console.log(` Player Account: username = "player" | password = "${playerPass}" | character = Roland (Lvl 1 Warrior)`);
   console.log(` World Totals  : ${SEED_ZONES.length} Zones | ${SEED_ROOMS.length} Rooms | ${SEED_MOBS.length} Mobs | ${SEED_ITEMS.length} Items`);
   console.log('======================================================\n');

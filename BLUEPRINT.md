@@ -104,6 +104,9 @@
 - [x] Consolidate procedural zone generation (`seedExpandedWorld.ts` & `seedHighTierWorld.ts`) into shared `src/db/ZoneSeederBuilder.ts` (`seedProceduralZone`) with built-in `maxWorld` & `maxRoom` spawn limits and extract shared `AbilityHelpers.ts` & `PlayerUtils` factories
 - [x] Add Web Client Triggers & JavaScript Scripting Engine (`public/js/triggers.js` with plain-text/Regex matching, `$1`–`$4` capture groups, `send()`/`echo()` JS actions, loop cooldown protection, `localStorage` persistence, and `#hotbar` client/MUD button grouping in `public/index.html`)
 - [x] Add `wizhelp [filter]` command listing primary Immortal/Builder commands without aliases (`src/commands/CommandRegistry.ts` & `tests/wizhelp.test.ts`)
+- [x] Migrate all mob & item spawn points exclusively onto the `roomSpawns` PostgreSQL table (`RoomSpawnSubMenuState` in `redit` Option `8`, `World.spawnsByZone`, `medit`/`mclone`, `WebSocketServer`, `AuditLogger`, `seed.ts`, `importArea.ts`, and `ZoneSeederBuilder.ts`)
+- [x] Add `mobcounts [zoneId]` (`mcounts`, `zcounts`) builder command listing all mobs in the current zone with spawn point counts, per-room max, per-zone total, and currently live counts (`src/commands/MobCountsCommands.ts` & `tests/mobCounts.test.ts`)
+- [x] Add `exportchar [playerName]` (`charexport`, `seedexport`) admin command exporting a player's full character, gear, stats, skills, and progression to `src/db/exports/<name>_seed.ts` for database re-seeding (`src/commands/CharExportCommands.ts` & `tests/charExport.test.ts`)
 
 ### Upcoming Feature Ideas
 - [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)
