@@ -3,7 +3,12 @@ import { initChatAndAudio, processIncomingOutputForChat } from './chat.js';
 import { initClanModal } from './clanModal.js';
 import { handleGmcpPacket, renderConstellation } from './hud.js';
 import { initSpellbookModal } from './modals.js';
-import { initTriggersModal, openTriggersModal, processIncomingOutputForTriggers } from './triggers.js';
+import {
+  initTriggersModal,
+  openTriggersModal,
+  processIncomingOutputForTriggers,
+  updateTriggerGmcpState,
+} from './triggers.js';
 
 const terminal = document.getElementById('terminal');
 const input = document.getElementById('cmd-input');
@@ -63,6 +68,7 @@ function connect() {
       try {
         const parsed = JSON.parse(e.data.slice(6));
         handleGmcpPacket(parsed.pkg, parsed.data);
+        updateTriggerGmcpState(parsed.pkg, parsed.data);
       } catch {
         // Ignore malformed telemetry frame
       }

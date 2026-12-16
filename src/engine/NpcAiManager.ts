@@ -1,5 +1,6 @@
 import { LivePlayer } from '../world/Entities.js';
 import { World } from '../world/World.js';
+import { FactionManager } from '../world/FactionManager.js';
 
 export class NpcAiManager {
   private static nextWanderAt = new Map<string, number>();
@@ -32,15 +33,38 @@ export class NpcAiManager {
           }
         }
 
-        // 2. AGGRESSIVE: Attack a random player in the room (unless room is SAFE)
-        if (!mob.targetId && mob.aiFlags.includes('AGGRESSIVE') && !room.flags.includes('SAFE')) {
-          const candidates = Array.from(room.players.values());
+        // 2. AGGRESSIVE & FACTION KOS: Attack hostile/KOS players (respecting Exalted immunity)
+        if (!mob.targetId && !room.flags.includes('SAFE') && !mob.aiFlags.includes('SHOPKEEPER')) {
+          const mobFaction = FactionManager.getMobFaction(mob, world);
+          const isNaturallyAggro = mob.aiFlags.includes('AGGRESSIVE');
+
+          const kosTargets = mobFaction
+            ? Array.from(room.players.values()).filter(
+                (p) => FactionManager.getPlayerTierForFaction(p, mobFaction).isKos,
+              )
+            : [];
+
+          const aggroTargets = isNaturallyAggro
+            ? Array.from(room.players.values()).filter((p) => {
+                if (!mobFaction) return true;
+                const tier = FactionManager.getPlayerTierForFaction(p, mobFaction);
+                return tier.name !== 'Exalted';
+              })
+            : [];
+
+          const candidates = kosTargets.length > 0 ? kosTargets : aggroTargets;
           if (candidates.length > 0) {
             const victim = candidates[Math.floor(Math.random() * candidates.length)];
+            const isKosAttack = kosTargets.includes(victim) && !isNaturallyAggro;
             mob.targetId = String(victim.characterId);
             if (!victim.targetId) victim.targetId = mob.instanceId;
+            delete victim.flags['position'];
 
-            victim.session.sendLine(`{R${mob.shortDesc} snarls and lunges at you!{x`);
+            victim.session.sendLine(
+              isKosAttack
+                ? `{R[KOS] ${mob.shortDesc} recognizes you as an enemy of their faction and attacks on sight!{x`
+                : `{R${mob.shortDesc} snarls and lunges at you!{x`,
+            );
             room.broadcast(`${mob.shortDesc} lunges at ${victim.name}!`, victim.characterId);
             sendPrompt(victim);
             continue;

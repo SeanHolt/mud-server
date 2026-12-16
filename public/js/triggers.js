@@ -1,15 +1,60 @@
 const STORAGE_KEY = 'mud_client_triggers_v1';
+const VARS_STORAGE_KEY = 'mud_client_trigger_vars_v1';
 
-const DEFAULT_TRIGGERS = [
+const SHOWCASE_TRIGGERS = [
   {
-    id: 'trg_auto_heal',
-    name: 'Low HP Emergency Heal',
+    id: 'trg_auto_loot_sac',
+    name: 'Auto-Loot, Sac & Kill Counter',
+    pattern: 'is DEAD!!',
+    isRegex: false,
+    enabled: false,
+    mode: 'script',
+    action: [
+      'mud.vars.kills = (mud.vars.kills || 0) + 1;',
+      "mud.send('get all corpse; sac corpse');",
+      "mud.echo(`Kill #${mud.vars.kills} logged!`, 'gold');",
+    ].join('\n'),
+  },
+  {
+    id: 'trg_smart_vitals_guard',
+    name: 'Smart HP/Mana Combat Guard',
     pattern: '^<(\\d+)/(\\d+)hp',
     isRegex: true,
     enabled: false,
     mode: 'script',
-    action:
-      'const hp = Number($1), maxHp = Number($2);\nif (maxHp > 0 && hp / maxHp < 0.35) {\n  send("cast \'heal\'");\n}',
+    action: [
+      'if (mud.target && mud.hpPct > 0 && mud.hpPct < 35) {',
+      "  mud.echo(`Critical HP (${mud.hpPct}%) — drinking potion!`, 'red');",
+      "  mud.send('quaff potion');",
+      '} else if (mud.target && mud.manaPct > 0 && mud.manaPct < 20) {',
+      "  mud.send('quaff mana');",
+      '}',
+    ].join('\n'),
+  },
+  {
+    id: 'trg_monk_adaptive_stance',
+    name: 'Monk Adaptive Stance (on Study)',
+    pattern: 'weakness.*\\b(PIERCE|SLASH|BLUDGEON|FORCE)\\b',
+    isRegex: true,
+    enabled: false,
+    mode: 'script',
+    action: [
+      "const map = { PIERCE: 'mantis', SLASH: 'crane', BLUDGEON: 'tiger', FORCE: 'dragon' };",
+      'const stance = map[$1.toUpperCase()];',
+      "if (stance && mud.class === 'MONK') {",
+      '  mud.send(`stance ${stance}`);',
+      "  mud.echo(`Shifted to ${stance.toUpperCase()} stance to exploit ${$1}!`, 'cyan');",
+      '}',
+    ].join('\n'),
+  },
+  {
+    id: 'trg_tell_chime',
+    name: 'Incoming Tell Audio Chime',
+    pattern: "^(\\w+) tells you '",
+    isRegex: true,
+    enabled: false,
+    mode: 'script',
+    action: ['mud.beep(660, 140);', "mud.echo(`New private message from ${$1}!`, 'magenta');"].join('\n'),
   },
   {
     id: 'trg_sanctuary_fade',
@@ -23,33 +68,153 @@ const DEFAULT_TRIGGERS = [
 ];
 
 let triggers = loadTriggers();
+let triggerVars = loadTriggerVars();
 let sendCmdFn = null;
 let appendLocalFn = null;
 let renderListFn = null;
 const lastTriggerFireAt = new Map();
 
+const clientState = {
+  name: '',
+  class: '',
+  level: 1,
+  hp: 0,
+  maxHp: 0,
+  mana: 0,
+  maxMana: 0,
+  moves: 0,
+  maxMoves: 0,
+  gold: 0,
+  target: null,
+  mercenary: null,
+  roomId: 0,
+  roomTitle: '',
+  zoneName: '',
+  exits: [],
+  mobs: [],
+};
+
+export function updateTriggerGmcpState(pkg, data) {
+  if (!data || typeof data !== 'object') return;
+  if (pkg === 'Char.Vitals') {
+    Object.assign(clientState, {
+      name: data.name ?? clientState.name,
+      class: data.characterClass ?? clientState.class,
+      level: data.level ?? clientState.level,
+      hp: data.hp ?? clientState.hp,
+      maxHp: data.maxHp ?? clientState.maxHp,
+      mana: data.mana ?? clientState.mana,
+      maxMana: data.maxMana ?? clientState.maxMana,
+      moves: data.moves ?? clientState.moves,
+      maxMoves: data.maxMoves ?? clientState.maxMoves,
+      gold: data.gold ?? clientState.gold,
+      target: data.target ?? null,
+      mercenary: data.mercenary ?? null,
+    });
+  } else if (pkg === 'Room.Info') {
+    Object.assign(clientState, {
+      roomId: data.id ?? clientState.roomId,
+      roomTitle: data.title ?? clientState.roomTitle,
+      zoneName: data.zoneName ?? clientState.zoneName,
+      exits: Array.isArray(data.exits) ? data.exits : clientState.exits,
+      mobs: Array.isArray(data.mobs) ? data.mobs : clientState.mobs,
+    });
+  }
+}
+
 function loadTriggers() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_TRIGGERS);
+    if (!raw) return structuredClone(SHOWCASE_TRIGGERS);
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : structuredClone(DEFAULT_TRIGGERS);
+    return Array.isArray(parsed) ? parsed : structuredClone(SHOWCASE_TRIGGERS);
   } catch {
-    return structuredClone(DEFAULT_TRIGGERS);
+    return structuredClone(SHOWCASE_TRIGGERS);
   }
 }
 
 function saveTriggers() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(triggers));
+  } catch {}
+}
+
+function loadTriggerVars() {
+  try {
+    const raw = localStorage.getItem(VARS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
   } catch {
-    // Ignore storage quota errors
+    return {};
   }
+}
+
+function saveTriggerVars() {
+  try {
+    localStorage.setItem(VARS_STORAGE_KEY, JSON.stringify(triggerVars));
+  } catch {}
+}
+
+function playSynthBeep(freq = 520, durationMs = 120) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs / 1000);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durationMs / 1000);
+  } catch {}
 }
 
 function stripAnsi(raw) {
   return raw.replace(/\x1b\[[0-9;]*m/g, '');
 }
+
+function buildMudApi(trgName) {
+  const ansiMap = {
+    red: '\x1b[1;31m',
+    green: '\x1b[1;32m',
+    gold: '\x1b[1;33m',
+    blue: '\x1b[1;34m',
+    magenta: '\x1b[1;35m',
+    cyan: '\x1b[1;36m',
+  };
+  return {
+    ...clientState,
+    get hpPct() {
+      return clientState.maxHp > 0 ? Math.round((clientState.hp / clientState.maxHp) * 100) : 100;
+    },
+    get manaPct() {
+      return clientState.maxMana > 0 ? Math.round((clientState.mana / clientState.maxMana) * 100) : 100;
+    },
+    vars: triggerVars,
+    send(cmd) {
+      if (typeof cmd === 'string' && cmd.trim() && sendCmdFn) sendCmdFn(cmd.trim());
+    },
+    echo(msg, color = 'magenta') {
+      if (!appendLocalFn || typeof msg !== 'string') return;
+      const code = ansiMap[color] ?? ansiMap.magenta;
+      appendLocalFn(`${code}[Trigger:${trgName}] ${msg}\x1b[0m\r\n`);
+    },
+    delay(ms, cmdOrFn) {
+      const safeMs = Math.min(30000, Math.max(50, Number(ms) || 500));
+      setTimeout(() => {
+        if (typeof cmdOrFn === 'function') cmdOrFn();
+        else if (typeof cmdOrFn === 'string' && cmdOrFn.trim() && sendCmdFn) sendCmdFn(cmdOrFn.trim());
+      }, safeMs);
+    },
+    beep(freq = 520, durationMs = 120) {
+      playSynthBeep(freq, durationMs);
+    },
+  };
+}
+
 export function processIncomingOutputForTriggers(rawText) {
   if (!sendCmdFn || triggers.length === 0) return;
 
@@ -98,22 +263,20 @@ export function processIncomingOutputForTriggers(rawText) {
 function executeTriggerAction(trg, line, matches) {
   if (trg.mode === 'script') {
     try {
-      const fn = new Function('line', 'matches', '$1', '$2', '$3', '$4', 'send', 'echo', trg.action);
+      const mud = buildMudApi(trg.name);
+      const fn = new Function('mud', 'line', 'matches', '$1', '$2', '$3', '$4', 'send', 'echo', trg.action);
       fn(
+        mud,
         line,
         matches,
         matches[1] ?? '',
         matches[2] ?? '',
         matches[3] ?? '',
         matches[4] ?? '',
-        (cmd) => {
-          if (typeof cmd === 'string' && cmd.trim()) sendCmdFn(cmd.trim());
-        },
-        (msg) => {
-          if (appendLocalFn && typeof msg === 'string')
-            appendLocalFn(`\x1b[1;35m[Trigger:${trg.name}] ${msg}\x1b[0m\r\n`);
-        },
+        (cmd) => mud.send(cmd),
+        (msg, color) => mud.echo(msg, color),
       );
+      saveTriggerVars();
     } catch (err) {
       if (appendLocalFn) appendLocalFn(`\x1b[1;31m[Trigger Error: ${trg.name}] ${err.message}\x1b[0m\r\n`);
     }
@@ -131,6 +294,7 @@ function executeTriggerAction(trg, line, matches) {
     if (cleanCmd) sendCmdFn(cleanCmd);
   }
 }
+
 export function initTriggersModal(sendCommandCallback, appendOutputCallback) {
   sendCmdFn = sendCommandCallback;
   appendLocalFn = appendOutputCallback;
@@ -148,9 +312,11 @@ export function initTriggersModal(sendCommandCallback, appendOutputCallback) {
           <h3 style="margin:0; color:#facc15;">Client Triggers &amp; Scripting</h3>
           <button id="close-triggers-btn" class="hud-btn">Close</button>
         </div>
-        <p style="font-size:0.85rem; color:#94a3b8; margin-top:0;">
-          Match incoming lines (plain text or Regex) to send MUD commands or run JS scripts (<code>send(cmd)</code>, <code>echo(msg)</code>, <code>$1..$4</code>, <code>line</code>).
-        </p>
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:6px; padding:8px 10px; font-size:0.8rem; color:#94a3b8; margin-bottom:10px;">
+          <strong style="color:#38bdf8;">Exposed JS API:</strong>
+          <code>mud.hp</code>, <code>mud.hpPct</code>, <code>mud.manaPct</code>, <code>mud.class</code>, <code>mud.target</code>, <code>mud.mercenary</code>, <code>mud.roomTitle</code>, <code>mud.vars</code> (persistent),
+          <code>mud.send(cmd)</code>, <code>mud.echo(msg, color)</code>, <code>mud.delay(ms, cmd)</code>, <code>mud.beep()</code>, <code>$1..$4</code>, <code>line</code>
+        </div>
         <div id="trigger-list" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;"></div>
         <div style="border-top:1px solid #334155; padding-top:10px;">
           <h4 style="margin:0 0 8px 0; color:#38bdf8;">Add / Update Trigger</h4>
@@ -264,7 +430,7 @@ export function initTriggersModal(sendCommandCallback, appendOutputCallback) {
   });
 
   document.getElementById('reset-triggers-btn')?.addEventListener('click', () => {
-    triggers = structuredClone(DEFAULT_TRIGGERS);
+    triggers = structuredClone(SHOWCASE_TRIGGERS);
     saveTriggers();
     renderListFn();
   });

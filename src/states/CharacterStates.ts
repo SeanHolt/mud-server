@@ -24,6 +24,7 @@ import {
   itemInstances,
   itemTemplates,
   mercenaryEquipment,
+  characterFactions,
 } from '../db/schema.js';
 import { ClientSession } from '../network/ClientSession.js';
 import { ClanManager } from '../world/ClanManager.js';
@@ -102,6 +103,7 @@ export class CharacterSelectState implements ConnectionState {
       clanMembershipRows,
       spellbookRows,
       mercRows,
+      factionRows,
     ] = await Promise.all([
       db
         .select({ instance: itemInstances, template: itemTemplates })
@@ -131,6 +133,7 @@ export class CharacterSelectState implements ConnectionState {
         .where(eq(clanMembers.characterId, charRow.id)),
       db.select().from(characterSpellbook).where(eq(characterSpellbook.characterId, charRow.id)),
       db.select().from(characterMercenaries).where(eq(characterMercenaries.characterId, charRow.id)),
+      db.select().from(characterFactions).where(eq(characterFactions.characterId, charRow.id)),
     ]);
 
     const inventory: LiveItem[] = [];
@@ -260,7 +263,10 @@ export class CharacterSelectState implements ConnectionState {
         });
       }
     }
-
+    const reputations = new Map<string, number>();
+    for (const f of factionRows) {
+      reputations.set(f.factionKey, f.standing);
+    }
     const player: LivePlayer = {
       characterId: charRow.id,
       accountId: this.account.id,
@@ -310,6 +316,7 @@ export class CharacterSelectState implements ConnectionState {
       clan,
       spellbook,
       mercenaries,
+      reputation: reputations,
     };
     if (typeof player.flags['pref_color'] === 'boolean') {
       session.colorEnabled = player.flags['pref_color'];

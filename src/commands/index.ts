@@ -18,6 +18,7 @@ import { registerContainerCommands } from './ContainerCommands.js';
 import { registerCraftingCommands } from './CraftingCommands.js';
 import { registerDoorCommands } from './DoorCommands.js';
 import { registerDungeonCommands } from './DungeonCommands.js';
+import { registerFactionCommands } from './FactionCommands.js';
 import { registerGroupCommands } from './GroupCommands.js';
 import { registerHousingCommands } from './HousingCommands.js';
 import { registerInventoryCommands } from './InventoryCommands.js';
@@ -40,6 +41,7 @@ import { registerShopCommands } from './ShopCommands.js';
 import { registerSkillCommands } from './SkillCommands.js';
 import { registerSocialCommands } from './SocialCommands.js';
 import { registerSpellbookCommands } from './SpellbookCommands.js';
+import { registerStanceCommands } from './StanceCommands.js';
 import { registerTalentCommands } from './TalentCommands.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
 import { registerWorkOrderCommands } from './WorkOrderCommands.js';
@@ -86,6 +88,8 @@ export function registerAllCoreCommands(registry: CommandRegistry): void {
   registerAdminLogCommands(registry);
   registerMobCountsCommands(registry);
   registerCharExportCommands(registry);
+  registerStanceCommands(registry);
+  registerFactionCommands(registry);
 }
 
 export function registerAllRouterCommands(registry: CommandRegistry, router: SessionRouter): void {

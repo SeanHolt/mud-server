@@ -1,6 +1,7 @@
 import { AffectManager, AffectType } from '../combat/Affects.js';
 import { AscensionManager } from '../combat/AscensionSinks.js';
 import { CombatManager } from '../combat/CombatManager.js';
+import { getActiveMonkStance } from '../combat/MonkStances.js';
 import { TalentManager } from '../combat/Talents.js';
 import { BoonManager } from './BoonManager.js';
 import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
@@ -245,6 +246,13 @@ export class ItemStats {
     totals.maxMana += pBonuses.maxMana;
     totals.damroll += pBonuses.damroll;
     totals.hitroll += pBonuses.hitroll;
+
+    const monkStance = getActiveMonkStance(player);
+    if (monkStance) {
+      totals.ac += monkStance.acBonus;
+      totals.hitroll += monkStance.hitrollBonus;
+      totals.damroll += monkStance.damrollBonus;
+    }
 
     return totals;
   }

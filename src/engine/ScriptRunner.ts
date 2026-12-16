@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { getQuickJS, QuickJSContext, QuickJSWASMModule } from 'quickjs-emscripten';
+import { AffectManager } from '../combat/Affects.js';
 import { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
+import { movePlayerToRoom } from '../world/PlayerUtils.js';
 import { Room } from '../world/Room.js';
 import { ScriptRecord, World } from '../world/World.js';
 import { FeatureFlags } from './FeatureFlags.js';
@@ -91,9 +93,19 @@ export class ScriptRunner {
 
     // 1. Read-only metadata properties on `ctx`
     vm.setProp(ctxHandle, 'roomId', vm.newNumber(room.id));
+    vm.setProp(ctxHandle, 'zoneId', vm.newNumber(room.zoneId));
     vm.setProp(ctxHandle, 'playerName', vm.newString(player?.name ?? ''));
+    vm.setProp(ctxHandle, 'playerClass', vm.newString(player?.characterClass ?? ''));
     vm.setProp(ctxHandle, 'playerLevel', vm.newNumber(player?.level ?? 0));
+    vm.setProp(ctxHandle, 'playerHp', vm.newNumber(player?.hp ?? 0));
+    vm.setProp(ctxHandle, 'playerMaxHp', vm.newNumber(player ? ItemStats.getEffectiveMaxHp(player) : 0));
+    vm.setProp(ctxHandle, 'playerMana', vm.newNumber(player?.mana ?? 0));
+    vm.setProp(ctxHandle, 'playerMaxMana', vm.newNumber(player ? ItemStats.getEffectiveMaxMana(player) : 0));
+    vm.setProp(ctxHandle, 'playerGold', vm.newNumber(player?.gold ?? 0));
     vm.setProp(ctxHandle, 'mobName', vm.newString(mob?.shortDesc ?? ''));
+    vm.setProp(ctxHandle, 'mobLevel', vm.newNumber(mob?.level ?? 0));
+    vm.setProp(ctxHandle, 'mobHp', vm.newNumber(mob?.hp ?? 0));
+    vm.setProp(ctxHandle, 'mobMaxHp', vm.newNumber(mob?.maxHp ?? 0));
     vm.setProp(ctxHandle, 'itemName', vm.newString(item?.shortDesc ?? ''));
     vm.setProp(ctxHandle, 'speech', vm.newString(speech ?? ''));
 
@@ -217,6 +229,84 @@ export class ScriptRunner {
     });
     vm.setProp(ctxHandle, 'setFlag', setFlagFn);
     setFlagFn.dispose();
+
+    // 6. Extended World, Door, Affect & Inventory helpers
+    const hasItemFn = vm.newFunction('hasItem', (idHandle) => {
+      if (!player) return vm.false;
+      const tid = Math.floor(vm.getNumber(idHandle));
+      const inInv = player.inventory.some((i) => i.templateId === tid);
+      const inEq = Object.values(player.equipment).some((i) => i && i.templateId === tid);
+      return inInv || inEq ? vm.true : vm.false;
+    });
+    vm.setProp(ctxHandle, 'hasItem', hasItemFn);
+    hasItemFn.dispose();
+
+    const takeItemFn = vm.newFunction('takeItem', (idHandle) => {
+      if (!player) return vm.false;
+      const tid = Math.floor(vm.getNumber(idHandle));
+      const idx = player.inventory.findIndex((i) => i.templateId === tid);
+      if (idx === -1) return vm.false;
+      player.inventory.splice(idx, 1);
+      return vm.true;
+    });
+    vm.setProp(ctxHandle, 'takeItem', takeItemFn);
+    takeItemFn.dispose();
+
+    const teleportFn = vm.newFunction('teleportPlayer', (roomHandle) => {
+      if (!player) return;
+      const destId = Math.floor(vm.getNumber(roomHandle));
+      const destRoom = world.rooms.get(destId);
+      if (!destRoom) return;
+      movePlayerToRoom(player, destRoom, world, {
+        departMsg: `${player.name} vanishes in a swirl of arcane light!`,
+        arriveMsg: `${player.name} appears in a flash of arcane light!`,
+      });
+    });
+    vm.setProp(ctxHandle, 'teleportPlayer', teleportFn);
+    teleportFn.dispose();
+
+    const unlockExitFn = vm.newFunction('unlockExit', (dirHandle) => {
+      const dir = vm.getString(dirHandle).toLowerCase();
+      const ex = room.exits[dir];
+      if (!ex || !ex.doorFlags) return;
+      ex.doorFlags = ex.doorFlags.filter((f) => f !== 'CLOSED' && f !== 'LOCKED');
+      room.broadcast(`\r\n{YWith a heavy mechanical click, the ${dir} passage unlocks and swings open!{x`);
+    });
+    vm.setProp(ctxHandle, 'unlockExit', unlockExitFn);
+    unlockExitFn.dispose();
+
+    const applyAffectFn = vm.newFunction('applyAffect', (nameHandle, secondsHandle) => {
+      if (!player) return;
+      const affName = vm.getString(nameHandle).toUpperCase();
+      const durationSeconds = Math.max(5, Math.floor(vm.getNumber(secondsHandle) || 60));
+      AffectManager.applyToPlayer(player, {
+        label: affName,
+        durationSeconds,
+        type: 'BLESS',
+        isDebuff: false,
+      });
+      player.session.sendLine(`{CYou feel the surge of ${affName} (${durationSeconds}s)!{x`);
+    });
+    vm.setProp(ctxHandle, 'applyAffect', applyAffectFn);
+    applyAffectFn.dispose();
+
+    const awardExpFn = vm.newFunction('awardExp', (xpHandle) => {
+      if (!player) return;
+      const xp = Math.max(1, Math.floor(vm.getNumber(xpHandle)));
+      player.exp += xp;
+      player.session.sendLine(`{YYou gain ${xp} bonus experience!{x`);
+    });
+    vm.setProp(ctxHandle, 'awardExp', awardExpFn);
+    awardExpFn.dispose();
+
+    const announceFn = vm.newFunction('worldAnnounce', (msgHandle) => {
+      const msg = vm.getString(msgHandle);
+      for (const p of world.players.values()) {
+        p.session.sendLine(`\r\n{M[Realm Event] ${msg}{x`);
+      }
+    });
+    vm.setProp(ctxHandle, 'worldAnnounce', announceFn);
+    announceFn.dispose();
 
     vm.setProp(vm.global, 'ctx', ctxHandle);
     ctxHandle.dispose();

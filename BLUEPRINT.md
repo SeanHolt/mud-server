@@ -44,6 +44,7 @@
 - `clans`, `clanMembers`, `clanEquipmentDesigns`: Player Clans (`LEADER` | `OFFICER` | `MEMBER`), private Clan Halls (`-50000 - clan.id`), and level-budgeted custom Clan Armory blueprints (confiscated automatically upon leave/kick)
 - `characterSpellbook`: `characterId` (PK), `scribedSpells` (JSONB `string[]`), `memorizedSpells` (JSONB `string[]`), `updatedAt`
 - `characterMercenaries` & `mercenaryEquipment`: Persistent contracted AI mercenaries per character (up to 1 of each role: `TANK`, `HEALER`, `DPS`; max 1 active at a time), tracking `level`, `exp`, `hp`/`maxHp`, `mana`/`maxMana`, `stats` (JSONB), `isSummoned`, `isIncapacitated`, and full 16-slot equipment (`mercenaryId`, `slot`, `templateId`, `customName`, `overrides`)
+* `characterFactions`: Persistent NPC faction standings per character (`characterId`, `factionKey`, `standing` from `-3000` Hated to `+3000` Exalted)
 
 ## 3. Codebase & Module Architecture
 
@@ -119,6 +120,9 @@
 - [x] Deduplicate room movement, paired equipment slot resolution, and tier-adjusted item `minLevel` checks into shared helpers (`movePlayerToRoom`, `resolveWearSlot`, `getEffectiveItemMinLevel` in `src/world/PlayerUtils.ts`) reused across `CommandRegistry.ts`, `InventoryCommands.ts`, and `MercenaryCommands.ts`
 - [x] Extract command registration barrel (`src/commands/index.ts` exporting `registerAllCoreCommands` & `registerAllRouterCommands`) to declutter `src/commands/CommandRegistry.ts`
 - [x] Upgrade GMCP telemetry to full IRE/Mudlet/MushClient standards compliance (`TelnetNegotiator.ts` handling `Core.Hello`, `Core.Supports.Set/Add/Remove`, and `Core.Ping`; `ClientSession.supportsGmcpPackage`; `GmcpEmitter.ts` emitting `Char.Base`, `Char.Status`, `Char.Items.List`, `Comm.Channel.Text`, and `Char.Vitals` mercenary state)
+- [x] Add Monk Martial Arts Stances (`MonkStances.ts`, `StanceCommands.ts`: `stance <mantis|crane|tiger|dragon|none>` mapping to `PIERCE`, `SLASH`, `BLUDGEON`, and `FORCE` damage types with `WEAK_<TYPE>` / `RES_<TYPE>` support) and Off-Hand Dual-Wielding (`second <weapon>` slot for `WARRIOR`, `ROGUE`, `RANGER`, `PALADIN` + `tests/monkStancesAndDualWield.test.ts`)
+- [x] Upgrade Web Client Triggers & JavaScript Scripting Engine (`public/js/triggers.js`: exposed `mud` API with live GMCP vitals/room/mercenary telemetry, persistent `mud.vars`, `mud.delay()`, `mud.beep()`, `mud.echo(msg, color)`, and 5 built-in showcase script presets)
+- [x] Implement NPC Faction Reputation, Dynamic KOS/Vendor Standing & Rivalries (`characterFactions`, `FactionManager.ts`, `FactionCommands.ts`: `reputation [factionKey]`, automatic rival spillover on kills, dynamic KOS aggro & Exalted aggro immunity in `NpcAiManager.ts`, vendor refusal & price multipliers in `ShopCommands.ts` + `tests/factionReputation.test.ts`)
 
 * **Tooling & Diagnostics:** `tsx` for dev/seed execution, `Vitest` (`tests/*.test.ts`), `Biome` (`biome.json`, `npm run lint` / `npm run lint:fix`), `Knip` (`knip.json`, `npm run knip`), and strict TypeScript Compiler Diagnostics (`npm run typecheck`, unified via `npm run check`)
 

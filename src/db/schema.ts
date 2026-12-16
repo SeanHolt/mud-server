@@ -144,6 +144,23 @@ export const mercenaryEquipment = pgTable(
     mercSlotUnique: uniqueIndex('merc_slot_idx').on(table.mercenaryId, table.slot),
   }),
 );
+export const characterFactions = pgTable(
+  "character_factions",
+  {
+    id: serial("id").primaryKey(),
+    characterId: integer("character_id")
+      .references(() => characters.id, { onDelete: "cascade" })
+      .notNull(),
+    factionKey: varchar("faction_key", { length: 24 }).notNull(),
+    standing: integer("standing").default(0).notNull(),
+  },
+  (table) => ({
+    charFactionUnique: uniqueIndex("char_faction_idx").on(
+      table.characterId,
+      table.factionKey,
+    ),
+  }),
+);
 
 export const characterSkillEvolutions = pgTable(
   'character_skill_evolutions',

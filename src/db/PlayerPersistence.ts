@@ -18,6 +18,7 @@ import {
   characterTalents,
   itemInstances,
   mercenaryEquipment,
+  characterFactions,
 } from './schema.js';
 
 export class PlayerPersistence {
@@ -287,6 +288,21 @@ export class PlayerPersistence {
           await tx.insert(mercenaryEquipment).values(mercEquipRows);
         }
       }
+      // Sync faction reputation standings
+      await tx
+        .delete(characterFactions)
+        .where(eq(characterFactions.characterId, player.characterId));
+
+      if (player.reputation.size > 0) {
+        await tx.insert(characterFactions).values(
+          Array.from(player.reputation.entries()).map(([factionKey, standing]) => ({
+            characterId: player.characterId,
+            factionKey,
+            standing,
+          })),
+        );
+      }
+
     });
   }
 }

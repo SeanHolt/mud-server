@@ -34,6 +34,7 @@ const EQUIPMENT_DISPLAY_ORDER: Array<{ slot: string; label: string }> = [
   { slot: 'LEGS', label: '<worn on legs>' },
   { slot: 'FEET', label: '<worn on feet>' },
   { slot: 'WIELD', label: '<wielded>' },
+  { slot: 'SECOND', label: '<wielded off-hand>' },
   { slot: 'SHIELD', label: '<worn as shield>' },
 ];
 

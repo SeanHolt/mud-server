@@ -132,6 +132,7 @@ export interface LivePlayer {
   clan: PlayerClanInfo | null;
   spellbook: PlayerSpellbook;
   mercenaries: Map<MercenaryRole, LiveMercenary>;
+  reputation: Map<string, number>;
 }
 export interface PlayerMount {
   mountKey: string;

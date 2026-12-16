@@ -3,6 +3,8 @@ import { LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { ItemTemplate, World } from '../world/World.js';
 import { CommandRegistry } from './CommandRegistry.js';
+import { FACTIONS, FactionManager } from '../world/FactionManager.js';
+import { createLiveItemFromPrototype } from '../world/PlayerUtils.js';
 
 function findShopkeeper(player: LivePlayer, world: World): LiveMob | undefined {
   const room = world.rooms.get(player.roomId);
@@ -25,6 +27,23 @@ function getShopStock(shopkeeper: LiveMob, world: World): ItemTemplate[] {
 function getItemValue(props: Record<string, unknown>): number {
   return typeof props.value === 'number' ? props.value : 10;
 }
+function checkVendorStanding(
+  player: LivePlayer,
+  keeper: LiveMob,
+  world: World,
+): { allowed: boolean; multiplier: number; factionLabel?: string } {
+  const faction = FactionManager.getMobFaction(keeper, world);
+  if (!faction) return { allowed: true, multiplier: 1.0 };
+  const tier = FactionManager.getPlayerTierForFaction(player, faction);
+  const fName = FACTIONS[faction].name;
+  if (!tier.canTrade) {
+    player.session.sendLine(
+      `{R${keeper.shortDesc} glares at you: 'We do not deal with ${tier.name} enemies of ${fName}!' ({x`,
+    );
+    return { allowed: false, multiplier: tier.priceMultiplier };
+  }
+  return { allowed: true, multiplier: tier.priceMultiplier, factionLabel: `${fName} — ${tier.name}` };
+}
 
 export function registerShopCommands(registry: CommandRegistry): void {
   registry.register('list', (player, _args, world) => {
@@ -33,16 +52,19 @@ export function registerShopCommands(registry: CommandRegistry): void {
       player.session.sendLine('There is no shopkeeper here.');
       return;
     }
+    const standing = checkVendorStanding(player, keeper, world);
+    if (!standing.allowed) return;
 
     const stock = getShopStock(keeper, world);
-    player.session.sendLine(`\r\n{Y=== ${keeper.shortDesc}'s Wares ==={x`);
+    const repNote = standing.factionLabel ? ` {D(${standing.factionLabel}: ${Math.round(standing.multiplier * 100)}% price){x` : '';
+    player.session.sendLine(`\r\n{Y=== ${keeper.shortDesc}'s Wares ==={x${repNote}`);
     if (stock.length === 0) {
       player.session.sendLine('  Nothing for sale right now.');
       return;
     }
 
     stock.forEach((item, idx) => {
-      const price = getItemValue(item.properties);
+      const price = Math.max(1, Math.round(getItemValue(item.properties) * standing.multiplier));
       player.session.sendLine(`  [{G${idx + 1}{x] ${item.shortDesc.padEnd(32)} - {Y${price} gold{x`);
     });
   });
@@ -50,6 +72,8 @@ export function registerShopCommands(registry: CommandRegistry): void {
   registry.register('buy', (player, args, world) => {
     const keeper = findShopkeeper(player, world);
     if (!keeper) return player.session.sendLine('There is no shopkeeper here.');
+    const standing = checkVendorStanding(player, keeper, world);
+    if (!standing.allowed) return;
     if (!args) return player.session.sendLine('Buy what?');
 
     const stock = getShopStock(keeper, world);
@@ -60,22 +84,14 @@ export function registerShopCommands(registry: CommandRegistry): void {
 
     if (!proto) return player.session.sendLine(`${keeper.shortDesc} doesn't sell that.`);
 
-    const price = getItemValue(proto.properties);
+    const price = Math.max(1, Math.round(getItemValue(proto.properties) * standing.multiplier));
     if (player.gold < price) {
       player.session.sendLine(`{RYou need ${price} gold, but only have ${player.gold}.{x`);
       return;
     }
 
     player.gold -= price;
-    player.inventory.push({
-      templateId: proto.id,
-      keywords: proto.keywords,
-      shortDesc: proto.shortDesc,
-      longDesc: proto.longDesc,
-      itemType: proto.itemType,
-      wearSlot: proto.wearSlot,
-      properties: { ...proto.properties },
-    });
+    player.inventory.push(createLiveItemFromPrototype(proto));
 
     player.session.sendLine(`{GYou buy ${proto.shortDesc} for ${price} gold.{x`);
   });
@@ -83,6 +99,8 @@ export function registerShopCommands(registry: CommandRegistry): void {
   registry.register('sell', (player, args, world) => {
     const keeper = findShopkeeper(player, world);
     if (!keeper) return player.session.sendLine('There is no shopkeeper here.');
+    const standing = checkVendorStanding(player, keeper, world);
+    if (!standing.allowed) return;
     if (!args) return player.session.sendLine('Sell what?');
 
     const kw = args.toLowerCase();

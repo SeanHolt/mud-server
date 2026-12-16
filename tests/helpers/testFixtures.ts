@@ -80,6 +80,7 @@ export function createTestPlayer(overrides: Partial<LivePlayer> = {}): LivePlaye
     clan: null,
     spellbook: { scribedSpells: new Set(), memorizedSpells: new Set() },
     mercenaries: new Map(),
+    reputation: new Map(),
     ...overrides,
   };
 }
