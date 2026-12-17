@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { AuditTargetType } from '../db/AuditLogger.js';
+import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
-import { equipmentSets, SetTierConfig } from '../db/schema.js';
-import { LivePlayer } from '../world/Entities.js';
+import { equipmentSets, type SetTierConfig } from '../db/schema.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { formatTierSummary, syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import type { SessionRouter } from './ConnectionState.js';
+import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 export type EquipmentSetRow = typeof equipmentSets.$inferSelect;
 

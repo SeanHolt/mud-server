@@ -1,5 +1,5 @@
 import { registerAffectCommands } from '../combat/Affects.js';
-import { SessionRouter } from '../states/ConnectionState.js';
+import type { SessionRouter } from '../states/ConnectionState.js';
 import { registerAdminCommands } from './AdminCommands.js';
 import { registerAdminLogCommands } from './AdminLogCommands.js';
 import { registerAliasCommands } from './AliasCommands.js';
@@ -12,7 +12,7 @@ import { registerBoonCommands } from './BoonCommands.js';
 import { registerCharExportCommands } from './CharExportCommands.js';
 import { registerClanCommands } from './ClanCommands.js';
 import { registerClassicMudCommands } from './ClassicMudCommands.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { registerConfigCommands } from './ConfigCommands.js';
 import { registerContainerCommands } from './ContainerCommands.js';
 import { registerCraftingCommands } from './CraftingCommands.js';
@@ -33,6 +33,7 @@ import { registerProfessionCommands } from './ProfessionCommands.js';
 import { registerPromptCommands } from './PromptCommands.js';
 import { registerQuestCommands } from './QuestCommands.js';
 import { registerQuestFinderCommands } from './QuestFinderCommands.js';
+import { registerRaidCommands } from './RaidCommands.js';
 import { registerRelicCommands } from './RelicCommands.js';
 import { registerRemortCommands } from './RemortCommands.js';
 import { registerRiftCommands } from './RiftCommands.js';
@@ -95,4 +96,5 @@ export function registerAllCoreCommands(registry: CommandRegistry): void {
 export function registerAllRouterCommands(registry: CommandRegistry, router: SessionRouter): void {
   registerBoardMailCommands(registry, router);
   registerMercenaryCommands(registry, router);
+  registerRaidCommands(registry, router);
 }

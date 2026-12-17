@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { itemTemplates, playerHouses, storageItems } from '../db/schema.js';
-import { Room } from '../world/Room.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { Room } from '../world/Room.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function getRoomPrice(room: Room): number {
   const priceFlag = room.flags.find((f) => f.startsWith('PRICE_'));
@@ -14,7 +14,7 @@ export function registerHousingCommands(registry: CommandRegistry): void {
     'buyhouse',
     async (player, _args, world) => {
       const room = world.rooms.get(player.roomId);
-      if (!room || !room.flags.includes('FOR_SALE')) {
+      if (!room?.flags.includes('FOR_SALE')) {
         player.session.sendLine('This property is not for sale.');
         return;
       }

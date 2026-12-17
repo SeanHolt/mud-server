@@ -1,7 +1,7 @@
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
-import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function isAtBank(player: LivePlayer, world: World): boolean {
   const room = world.rooms.get(player.roomId);

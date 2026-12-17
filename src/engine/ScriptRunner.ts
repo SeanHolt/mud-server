@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { getQuickJS, QuickJSContext, QuickJSWASMModule } from 'quickjs-emscripten';
+import { getQuickJS, type QuickJSContext, type QuickJSWASMModule } from 'quickjs-emscripten';
 import { AffectManager } from '../combat/Affects.js';
-import { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
+import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { movePlayerToRoom } from '../world/PlayerUtils.js';
-import { Room } from '../world/Room.js';
-import { ScriptRecord, World } from '../world/World.js';
+import type { Room } from '../world/Room.js';
+import type { ScriptRecord, World } from '../world/World.js';
 import { FeatureFlags } from './FeatureFlags.js';
 
 export type ScriptTriggerType = 'ON_ENTER' | 'ON_SAY' | 'ON_FIGHT_TICK' | 'ON_DEATH' | 'ON_USE';
@@ -268,7 +268,7 @@ export class ScriptRunner {
     const unlockExitFn = vm.newFunction('unlockExit', (dirHandle) => {
       const dir = vm.getString(dirHandle).toLowerCase();
       const ex = room.exits[dir];
-      if (!ex || !ex.doorFlags) return;
+      if (!ex?.doorFlags) return;
       ex.doorFlags = ex.doorFlags.filter((f) => f !== 'CLOSED' && f !== 'LOCKED');
       room.broadcast(`\r\n{YWith a heavy mechanical click, the ${dir} passage unlocks and swings open!{x`);
     });

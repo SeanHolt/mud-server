@@ -5,11 +5,11 @@ import { AuditLogger } from '../db/AuditLogger.js';
 import { db, pool } from '../db/index.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { accounts, characters } from '../db/schema.js';
-import { FEATURE_CATALOG, FeatureFlags, FeatureKey } from '../engine/FeatureFlags.js';
-import { LivePlayer } from '../world/Entities.js';
+import { FEATURE_CATALOG, FeatureFlags, type FeatureKey } from '../engine/FeatureFlags.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function isAdmin(player: LivePlayer): boolean {
   if (player.role === 'ADMIN') return true;

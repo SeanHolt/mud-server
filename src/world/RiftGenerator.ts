@@ -3,9 +3,9 @@ import { desc, eq } from 'drizzle-orm';
 import { getRemortCount } from '../commands/RemortCommands.js';
 import { db } from '../db/index.js';
 import { riftLeaderboard } from '../db/schema.js';
-import { LiveMob, LivePlayer } from './Entities.js';
+import type { LiveMob, LivePlayer } from './Entities.js';
 import { Room } from './Room.js';
-import { World } from './World.js';
+import type { World } from './World.js';
 
 export interface RiftBoon {
   id: string;
@@ -275,7 +275,7 @@ export class RiftManager {
     );
     run.entranceRoomId = entrance.id;
 
-    let frontier: Array<{ x: number; y: number; room: Room }> = [{ x: 0, y: 0, room: entrance }];
+    const frontier: Array<{ x: number; y: number; room: Room }> = [{ x: 0, y: 0, room: entrance }];
     let lastCoord = { x: 0, y: 0 };
 
     while (createdRooms.length < roomCount && frontier.length > 0) {

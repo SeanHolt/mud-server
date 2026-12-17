@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LiveItem } from '../src/world/Entities.js';
+import type { LiveItem } from '../src/world/Entities.js';
 import { MAX_RELIC_LEVEL, RelicManager } from '../src/world/RelicManager.js';
 import { createTestPlayer } from './helpers/testFixtures.js';
 

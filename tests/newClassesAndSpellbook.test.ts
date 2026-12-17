@@ -18,7 +18,7 @@ describe('7 New Classes & Wizard Vancian Spellbook', () => {
     expect(ABILITIES['apex predator']?.minLevel).toBe(MAX_PLAYER_LEVEL);
     expect(ABILITIES['touch of death']?.minLevel).toBe(MAX_PLAYER_LEVEL);
     expect(ABILITIES['wish of power']?.minLevel).toBe(MAX_PLAYER_LEVEL);
-    expect(ABILITIES['stormstrike']?.minLevel).toBe(MAX_PLAYER_LEVEL);
+    expect(ABILITIES.stormstrike?.minLevel).toBe(MAX_PLAYER_LEVEL);
     expect(ABILITIES['celestial alignment']?.minLevel).toBe(MAX_PLAYER_LEVEL);
   });
 

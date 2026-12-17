@@ -1,6 +1,6 @@
 import { sprintf } from '../utils/sprintf.js';
 import { requireBuilder, sendLinesPaged } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export function registerMobCountsCommands(registry: CommandRegistry): void {
   registry.register(

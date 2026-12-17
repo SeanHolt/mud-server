@@ -1,11 +1,11 @@
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
-import { ABILITIES, CharacterClass, CLASS_CONFIG } from '../combat/Skills.js';
+import { ABILITIES, type CharacterClass, CLASS_CONFIG } from '../combat/Skills.js';
 import { MAX_TOTAL_TALENT_POINTS, TalentManager } from '../combat/Talents.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
 import { AdminLogManager } from '../world/AdminLogManager.js';
-import { LivePlayer } from '../world/Entities.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export const ALL_PLAYABLE_CLASSES: CharacterClass[] = [
   'WARRIOR',

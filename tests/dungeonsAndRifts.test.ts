@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DungeonManager } from '../src/world/DungeonManager.js';
-import { DungeonTemplate } from '../src/world/World.js';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
+import type { DungeonTemplate } from '../src/world/World.js';
+import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Instanced Dungeons & 70/30 Party Scaling', () => {
   const sampleDungeon: DungeonTemplate = {
@@ -66,7 +66,6 @@ describe('Instanced Dungeons & 70/30 Party Scaling', () => {
       expReward: 100,
       goldReward: 25,
       aiFlags: ['AGGRESSIVE'],
-      spawnRoomId: null,
     });
     world.mobPrototypes.set(2, {
       id: 2,
@@ -80,7 +79,6 @@ describe('Instanced Dungeons & 70/30 Party Scaling', () => {
       expReward: 500,
       goldReward: 200,
       aiFlags: ['SENTINEL'],
-      spawnRoomId: null,
     });
 
     const soloHero = createTestPlayer({ characterId: 10, level: 30 });

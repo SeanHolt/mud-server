@@ -1,4 +1,4 @@
-import { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
+import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 
 export type PhysicalDamageType = 'PIERCE' | 'SLASH' | 'BLUDGEON' | 'FORCE';
 

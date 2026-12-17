@@ -14,7 +14,7 @@ import {
   scripts,
   zones,
 } from '../db/schema.js';
-import { SessionRouter } from '../states/ConnectionState.js';
+import type { SessionRouter } from '../states/ConnectionState.js';
 import { CraftEditState } from '../states/CraftEditState.js';
 import { DungeonEditState } from '../states/DungeonEditState.js';
 import { ItemEditState, MobEditState } from '../states/OlcEntityStates.js';
@@ -25,11 +25,11 @@ import { ScriptEditState } from '../states/ScriptEditState.js';
 import { SetEditState } from '../states/SetEditState.js';
 import { ZoneEditState } from '../states/ZoneEditState.js';
 import { sprintf } from '../utils/sprintf.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { createLiveItemFromPrototype } from '../world/PlayerUtils.js';
 import { Room } from '../world/Room.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function isBuilder(player: LivePlayer): boolean {
   if (player.role === 'BUILDER' || player.role === 'ADMIN') return true;

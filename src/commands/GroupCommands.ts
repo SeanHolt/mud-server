@@ -1,10 +1,10 @@
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
 import { TalentManager } from '../combat/Talents.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { RelicManager } from '../world/RelicManager.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export class GroupManager {
   // characterId -> leaderCharacterId
@@ -20,7 +20,7 @@ export class GroupManager {
     const leaderId = this.parties.has(charId) ? charId : this.following.get(charId);
     if (!leaderId) return [];
     const memberIds = this.parties.get(leaderId);
-    if (!memberIds || !memberIds.has(charId)) return [];
+    if (!memberIds?.has(charId)) return [];
 
     return Array.from(memberIds)
       .map((id) => world.players.get(id))

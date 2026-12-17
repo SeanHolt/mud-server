@@ -1,6 +1,6 @@
-import { LiveItem, LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LiveItem, LivePlayer } from '../world/Entities.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export function addKeyToKeyring(player: LivePlayer, item: LiveItem): boolean {
   if (item.itemType !== 'KEY' || item.templateId <= 0) return false;

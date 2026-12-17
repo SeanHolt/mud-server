@@ -1,8 +1,8 @@
-import { LiveItem, LivePlayer } from '../world/Entities.js';
+import type { LiveItem, LivePlayer } from '../world/Entities.js';
 import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from '../world/EquipmentSets.js';
 import { groupItemsForDisplay } from '../world/ItemStacker.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { addKeyToKeyring } from './KeyringCommands.js';
 
 function matchKeyword(items: LiveItem[], keyword: string): LiveItem | undefined {
@@ -132,7 +132,7 @@ export function registerContainerCommands(registry: CommandRegistry): void {
     }
 
     const container = findContainer(player, containerKw, world);
-    if (!container || container.itemType !== 'CONTAINER') {
+    if (container?.itemType !== 'CONTAINER') {
       player.session.sendLine("You don't see a container like that.");
       return;
     }
@@ -170,7 +170,7 @@ export function takeFromContainer(
   world: World,
 ): void {
   const container = findContainer(player, containerKw, world);
-  if (!container || container.itemType !== 'CONTAINER') {
+  if (container?.itemType !== 'CONTAINER') {
     player.session.sendLine("You don't see that container here.");
     return;
   }

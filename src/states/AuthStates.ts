@@ -2,9 +2,9 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { accounts } from '../db/schema.js';
-import { ClientSession } from '../network/ClientSession.js';
+import type { ClientSession } from '../network/ClientSession.js';
 import { CharacterSelectState } from './CharacterStates.js';
-import { ConnectionState, SessionRouter } from './ConnectionState.js';
+import type { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');

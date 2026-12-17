@@ -1,6 +1,6 @@
-import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { FactionManager } from '../world/FactionManager.js';
+import type { World } from '../world/World.js';
 
 export class NpcAiManager {
   private static nextWanderAt = new Map<string, number>();

@@ -1,6 +1,6 @@
 import { ArenaManager } from '../combat/ArenaManager.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export function registerArenaCommands(registry: CommandRegistry): void {
   registry.register(

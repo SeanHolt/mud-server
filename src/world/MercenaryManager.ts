@@ -1,6 +1,6 @@
 import { MAX_PLAYER_LEVEL } from './Constants.js';
-import { LiveMercenary, LiveMob, LivePlayer, MercenaryRole } from './Entities.js';
-import { Room } from './Room.js';
+import type { LiveMercenary, LiveMob, LivePlayer, MercenaryRole } from './Entities.js';
+import type { Room } from './Room.js';
 
 export const MERC_HIRE_CONFIG = {
   baseCostPerLevel: 2500,
@@ -67,7 +67,7 @@ export class MercenaryManager {
   }
 
   public static getExpForNextLevel(level: number): number {
-    return level * 150 + Math.floor(Math.pow(level, 2.2) * 35);
+    return level * 150 + Math.floor(level ** 2.2 * 35);
   }
 
   public static getActiveMercenary(player: LivePlayer): LiveMercenary | undefined {

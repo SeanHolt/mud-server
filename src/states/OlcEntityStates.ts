@@ -1,13 +1,14 @@
 import { eq } from 'drizzle-orm';
 import { BOSS_ABILITY_OPTIONS } from '../combat/BossMechanics.js';
-import { AuditTargetType } from '../db/AuditLogger.js';
+import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { equipmentSets, itemTemplates, mobTemplates } from '../db/schema.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
-import { ItemTemplate, MobTemplate } from '../world/World.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import { FACTIONS, type FactionKey } from '../world/FactionManager.js';
+import type { ItemTemplate, MobTemplate } from '../world/World.js';
+import type { SessionRouter } from './ConnectionState.js';
+import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 const MOB_BEHAVIOR_OPTIONS = [
   'SENTINEL',
@@ -143,6 +144,7 @@ export class MobEditState extends MenuOlcState {
                 !f.startsWith('LOOT_') &&
                 !f.startsWith('WEAK_') &&
                 !f.startsWith('RES_') &&
+                !f.startsWith('FACTION_') &&
                 !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
             )
             .join(', ')}]`,
@@ -158,6 +160,7 @@ export class MobEditState extends MenuOlcState {
                   !f.startsWith('LOOT_') &&
                   !f.startsWith('WEAK_') &&
                   !f.startsWith('RES_') &&
+                  !f.startsWith('FACTION_') &&
                   !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               ),
             (next) => {
@@ -167,6 +170,7 @@ export class MobEditState extends MenuOlcState {
                   f.startsWith('LOOT_') ||
                   f.startsWith('WEAK_') ||
                   f.startsWith('RES_') ||
+                  f.startsWith('FACTION_') ||
                   (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               );
               this.mob.aiFlags = [...next, ...preserved];
@@ -265,6 +269,35 @@ export class MobEditState extends MenuOlcState {
                 (f) => !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               );
               this.mob.aiFlags = [...preserved, ...next];
+            },
+          ),
+      },
+      {
+        key: '12',
+        label: 'Faction Affiliation',
+        valuePreview: () => {
+          const tag = this.mob.aiFlags.find((f) => f.startsWith('FACTION_'));
+          if (!tag) return 'Auto (Inferred from Zone / Keywords)';
+          const key = tag.slice(8) as FactionKey;
+          return `${FACTIONS[key]?.name ?? key} (${tag})`;
+        },
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            `Enter Faction (${Object.keys(FACTIONS).join(' | ')} | auto)`,
+            (v) => {
+              const clean = v.trim().toUpperCase();
+              this.mob.aiFlags = this.mob.aiFlags.filter((f) => !f.startsWith('FACTION_'));
+              if (clean !== 'AUTO' && clean !== 'NONE' && FACTIONS[clean as FactionKey]) {
+                this.mob.aiFlags.push(`FACTION_${clean}`);
+                this.player.session.sendLine(
+                  `{GAssigned FACTION_${clean} (${FACTIONS[clean as FactionKey].name}).{x`,
+                );
+              } else {
+                this.player.session.sendLine(
+                  '{YCleared explicit faction tag (will auto-infer from zone/keywords).{x',
+                );
+              }
             },
           ),
       },

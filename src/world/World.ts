@@ -6,16 +6,20 @@ import {
   itemTemplates,
   mobTemplates,
   quests,
-  RoomSpawnRecord,
+  type RaidWingRecord,
+  type RoomSpawnMobLoad,
+  type RoomSpawnRecord,
+  raidWings,
   recipes,
   roomSpawns,
   roomTemplates,
-  SetTierConfig,
+  type SetTierConfig,
   scripts,
   zones,
 } from '../db/schema.js';
-import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
+import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { syncEquipmentSetsFromWorld } from './EquipmentSets.js';
+import { createLiveItemFromPrototype } from './PlayerUtils.js';
 import { Room } from './Room.js';
 
 export type MobTemplate = typeof mobTemplates.$inferSelect;
@@ -32,6 +36,8 @@ export interface ZoneSpawnEntry {
   roomId: number;
   maxRoom?: number | null;
   maxWorld?: number | null;
+  loadChance?: number;
+  mobLoads?: RoomSpawnMobLoad[];
 }
 
 export class World {
@@ -48,6 +54,7 @@ export class World {
     { id: number; name: string; displayName: string; tiers: SetTierConfig[] }
   > = new Map();
   public dungeonPrototypes: Map<number, DungeonTemplate> = new Map();
+  public raidWings: Map<string, RaidWingRecord> = new Map();
   public spawnsByZone: Map<number, ZoneSpawnEntry[]> = new Map();
   public roomSpawns: Map<number, RoomSpawnRecord> = new Map();
   public zoneLastResetAt: Map<number, number> = new Map();
@@ -65,6 +72,8 @@ export class World {
         roomId: room.id,
         maxRoom: sp.maxRoom,
         maxWorld: sp.maxWorld,
+        loadChance: sp.loadChance ?? 100,
+        mobLoads: sp.mobLoads ?? [],
       });
       this.spawnsByZone.set(room.zoneId, list);
     }
@@ -133,6 +142,7 @@ export class World {
     this.recipes.clear();
     this.equipmentSets.clear();
     this.dungeonPrototypes.clear();
+    this.raidWings.clear();
     this.spawnsByZone.clear();
     this.roomSpawns.clear();
     this.zoneLastResetAt.clear();
@@ -148,6 +158,7 @@ export class World {
       allSets,
       allDungeons,
       allRoomSpawns,
+      allRaidWings,
     ] = await Promise.all([
       db.select().from(zones),
       db.select().from(roomTemplates),
@@ -159,7 +170,13 @@ export class World {
       db.select().from(equipmentSets),
       db.select().from(dungeonTemplates),
       db.select().from(roomSpawns),
+      db.select().from(raidWings),
     ]);
+
+    this.raidWings.clear();
+    for (const rw of allRaidWings) {
+      this.raidWings.set(rw.wingKey, rw);
+    }
 
     for (const z of allZones) {
       this.zones.set(z.id, z);
@@ -244,6 +261,9 @@ export class World {
       const room = this.rooms.get(entry.roomId);
       if (!room) continue;
 
+      const spawnChance = entry.loadChance ?? 100;
+      if (spawnChance < 100 && Math.random() * 100 >= spawnChance) continue;
+
       if (entry.kind === 'MOB') {
         const proto = this.mobPrototypes.get(entry.templateId);
         if (!proto) continue;
@@ -255,6 +275,17 @@ export class World {
 
         const curRoomCount = Array.from(room.mobs.values()).filter((m) => m.templateId === proto.id).length;
         if (curRoomCount >= roomLimit) continue;
+
+        const equippedItems = [];
+        const inventoryItems = [];
+        for (const loadRule of entry.mobLoads ?? []) {
+          const itemProto = this.itemPrototypes.get(loadRule.itemTemplateId);
+          if (!itemProto) continue;
+          if (loadRule.loadChance < 100 && Math.random() * 100 >= loadRule.loadChance) continue;
+          const builtItem = createLiveItemFromPrototype(itemProto);
+          if (loadRule.location === 'EQUIP') equippedItems.push(builtItem);
+          else inventoryItems.push(builtItem);
+        }
 
         const mob: LiveMob = {
           instanceId: randomUUID(),
@@ -270,6 +301,8 @@ export class World {
           goldReward: proto.goldReward,
           aiFlags: [...proto.aiFlags],
           roomId: room.id,
+          ...(equippedItems.length > 0 ? { equippedItems } : {}),
+          ...(inventoryItems.length > 0 ? { inventoryItems } : {}),
         };
         room.mobs.set(mob.instanceId, mob);
         worldMobCounts.set(proto.id, curWorldCount + 1);
@@ -286,16 +319,7 @@ export class World {
         const curRoomCount = room.items.filter((it) => it.templateId === proto.id).length;
         if (curRoomCount >= roomLimit) continue;
 
-        room.items.push({
-          templateId: proto.id,
-          keywords: proto.keywords,
-          shortDesc: proto.shortDesc,
-          longDesc: proto.longDesc,
-          itemType: proto.itemType,
-          wearSlot: proto.wearSlot,
-          setName: proto.setName,
-          properties: { ...proto.properties },
-        });
+        room.items.push(createLiveItemFromPrototype(proto));
         worldItemCounts.set(proto.id, curWorldCount + 1);
         spawnedCount++;
       }

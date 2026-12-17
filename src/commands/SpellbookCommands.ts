@@ -1,8 +1,8 @@
-import { ABILITIES, AbilityDef } from '../combat/Skills.js';
+import { ABILITIES, type AbilityDef } from '../combat/Skills.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { sprintf } from '../utils/sprintf.js';
-import { LivePlayer } from '../world/Entities.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { getPlayerTier, getRetainedSkills } from './RemortCommands.js';
 
 export const WIZARD_SPELLBOOK_CONFIG = {

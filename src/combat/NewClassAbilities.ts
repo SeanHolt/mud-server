@@ -1,13 +1,13 @@
-import { CommandRegistry } from '../commands/CommandRegistry.js';
+import type { CommandRegistry } from '../commands/CommandRegistry.js';
 import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
-import { LiveMob, LivePlayer } from '../world/Entities.js';
+import type { LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import {
   registerActiveSkillCommands,
   calculateAbilityDamage as scaledClassDamage,
 } from './AbilityHelpers.js';
 import { AffectManager } from './Affects.js';
-import { AbilityDef } from './Skills.js';
+import type { AbilityDef } from './Skills.js';
 
 export const NEW_CLASS_ABILITIES: Record<string, AbilityDef> = {
   // =========================================================================

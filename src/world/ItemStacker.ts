@@ -1,4 +1,4 @@
-import { LiveItem } from './Entities.js';
+import type { LiveItem } from './Entities.js';
 
 export interface StackedItemEntry {
   representative: LiveItem;

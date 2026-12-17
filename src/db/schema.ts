@@ -145,22 +145,45 @@ export const mercenaryEquipment = pgTable(
   }),
 );
 export const characterFactions = pgTable(
-  "character_factions",
+  'character_factions',
   {
-    id: serial("id").primaryKey(),
-    characterId: integer("character_id")
-      .references(() => characters.id, { onDelete: "cascade" })
+    id: serial('id').primaryKey(),
+    characterId: integer('character_id')
+      .references(() => characters.id, { onDelete: 'cascade' })
       .notNull(),
-    factionKey: varchar("faction_key", { length: 24 }).notNull(),
-    standing: integer("standing").default(0).notNull(),
+    factionKey: varchar('faction_key', { length: 24 }).notNull(),
+    standing: integer('standing').default(0).notNull(),
   },
   (table) => ({
-    charFactionUnique: uniqueIndex("char_faction_idx").on(
-      table.characterId,
-      table.factionKey,
-    ),
+    charFactionUnique: uniqueIndex('char_faction_idx').on(table.characterId, table.factionKey),
   }),
 );
+export interface RaidBossConfig {
+  bossKey: string;
+  name: string;
+  keywords: string;
+  level: number;
+  maxHp: number;
+  damageDice: string;
+  expReward: number;
+  goldReward: number;
+  tokenReward: number;
+  telegraphSpell: string;
+  telegraphDamage: number;
+  aiFlags: string[];
+}
+
+export const raidWings = pgTable('raid_wings', {
+  id: serial('id').primaryKey(),
+  wingKey: varchar('wing_key', { length: 32 }).notNull().unique(),
+  name: varchar('name', { length: 120 }).notNull(),
+  minLevel: integer('min_level').default(100).notNull(),
+  recommendedPlayers: varchar('recommended_players', { length: 64 }).default('2-6 Players').notNull(),
+  description: text('description').notNull(),
+  bosses: jsonb('bosses').$type<RaidBossConfig[]>().default([]).notNull(),
+});
+
+export type RaidWingRecord = typeof raidWings.$inferSelect;
 
 export const characterSkillEvolutions = pgTable(
   'character_skill_evolutions',
@@ -442,6 +465,12 @@ export const itemTemplates = pgTable('item_templates', {
   properties: jsonb('properties').$type<Record<string, unknown>>().default({}).notNull(),
 });
 
+export interface RoomSpawnMobLoad {
+  itemTemplateId: number;
+  location: 'EQUIP' | 'INVENTORY';
+  loadChance: number; // 1 - 100 (%)
+}
+
 export const roomSpawns = pgTable('room_spawns', {
   id: serial('id').primaryKey(),
   roomId: integer('room_id')
@@ -451,6 +480,8 @@ export const roomSpawns = pgTable('room_spawns', {
   templateId: integer('template_id').notNull(),
   maxRoom: integer('max_room').default(1).notNull(),
   maxWorld: integer('max_world'),
+  loadChance: integer('load_chance').default(100).notNull(),
+  mobLoads: jsonb('mob_loads').$type<RoomSpawnMobLoad[]>().default([]).notNull(),
 });
 
 export type RoomSpawnRecord = typeof roomSpawns.$inferSelect;

@@ -61,7 +61,7 @@ describe('Monk Martial Arts Stances & Off-Hand Dual-Wielding', () => {
     });
 
     await registry.execute(rogue, 'second dagger', world);
-    expect(rogue.equipment['SECOND']).toBe(offDagger);
+    expect(rogue.equipment.SECOND).toBe(offDagger);
     expect(rogue.inventory).toHaveLength(0);
   });
 });

@@ -2,9 +2,9 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { itemTemplates, marketListings } from '../db/schema.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
-import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function isAtMarket(player: LivePlayer, world: World): boolean {
   if (!FeatureFlags.isEnabled('MARKET')) {

@@ -17,8 +17,8 @@ describe('Crafting Guilds, Equipment Sets & Races', () => {
       profession: { profession: 'BLACKSMITHING', level: 1, exp: 0 },
     });
 
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES['bs_hone_edge'])).toBe(true);
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES['bs_wyrm_plating'])).toBe(false);
+    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_hone_edge)).toBe(true);
+    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_wyrm_plating)).toBe(false);
 
     const needed = getProfessionExpForNextLevel(1);
     awardProfessionExp(smith, needed + 10);
@@ -27,9 +27,9 @@ describe('Crafting Guilds, Equipment Sets & Races', () => {
 
     // Vendor & Boss-drop recipes require both rank and learned recipeKey
     smith.profession!.level = 50;
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES['bs_void_forging'])).toBe(false);
+    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_void_forging)).toBe(false);
     smith.knownRecipes.add('bs_void_forging');
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES['bs_void_forging'])).toBe(true);
+    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_void_forging)).toBe(true);
   });
 
   it('tracks equipped Equipment Set counts and aggregates item bonuses and wearAffects', () => {

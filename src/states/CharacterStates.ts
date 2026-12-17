@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
-import { CharacterClass, CLASS_CONFIG } from '../combat/Skills.js';
+import { type CharacterClass, CLASS_CONFIG } from '../combat/Skills.js';
 import { notifyUnreadMail } from '../commands/BoardMailCommands.js';
 import { db } from '../db/index.js';
 import {
-  accounts,
+  type accounts,
   characterAliases,
   characterBestiary,
+  characterFactions,
   characterKeyring,
   characterKnownRecipes,
   characterMaterials,
@@ -24,11 +25,10 @@ import {
   itemInstances,
   itemTemplates,
   mercenaryEquipment,
-  characterFactions,
 } from '../db/schema.js';
-import { ClientSession } from '../network/ClientSession.js';
+import type { ClientSession } from '../network/ClientSession.js';
 import { ClanManager } from '../world/ClanManager.js';
-import {
+import type {
   LiveItem,
   LiveMercenary,
   LivePlayer,
@@ -39,8 +39,8 @@ import {
   PlayerRelic,
 } from '../world/Entities.js';
 import { createLiveItemFromPrototype } from '../world/PlayerUtils.js';
-import { PlayerRace, RACES } from '../world/Races.js';
-import { ConnectionState, SessionRouter } from './ConnectionState.js';
+import { type PlayerRace, RACES } from '../world/Races.js';
+import type { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 type AccountRow = typeof accounts.$inferSelect;
 type CharacterRow = typeof characters.$inferSelect;

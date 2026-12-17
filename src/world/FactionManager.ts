@@ -1,14 +1,7 @@
-import { LiveMob, LivePlayer } from './Entities.js';
-import { World } from './World.js';
+import type { LiveMob, LivePlayer } from './Entities.js';
+import type { World } from './World.js';
 
-export type FactionKey =
-  | 'MIDGAARD'
-  | 'SYLVAN'
-  | 'SYNDICATE'
-  | 'UNDEAD'
-  | 'DRAGONKIN'
-  | 'ASTRAL'
-  | 'ABYSSAL';
+export type FactionKey = 'MIDGAARD' | 'SYLVAN' | 'SYNDICATE' | 'UNDEAD' | 'DRAGONKIN' | 'ASTRAL' | 'ABYSSAL';
 
 export interface FactionDef {
   key: FactionKey;
@@ -89,14 +82,78 @@ export const FACTIONS: Record<FactionKey, FactionDef> = {
 };
 
 export const REPUTATION_TIERS: ReputationTier[] = [
-  { name: 'Exalted', color: '{M', minRep: 2800, isKos: false, canTrade: true, priceMultiplier: 0.8, rivalXpBonusPct: 10 },
-  { name: 'Revered', color: '{C', minRep: 2000, isKos: false, canTrade: true, priceMultiplier: 0.85, rivalXpBonusPct: 5 },
-  { name: 'Honored', color: '{G', minRep: 1200, isKos: false, canTrade: true, priceMultiplier: 0.9, rivalXpBonusPct: 0 },
-  { name: 'Friendly', color: '{g', minRep: 500, isKos: false, canTrade: true, priceMultiplier: 0.95, rivalXpBonusPct: 0 },
-  { name: 'Neutral', color: '{W', minRep: 0, isKos: false, canTrade: true, priceMultiplier: 1.0, rivalXpBonusPct: 0 },
-  { name: 'Unfriendly', color: '{Y', minRep: -499, isKos: false, canTrade: true, priceMultiplier: 1.25, rivalXpBonusPct: 0 },
-  { name: 'Hostile', color: '{r', minRep: -1499, isKos: false, canTrade: false, priceMultiplier: 1.5, rivalXpBonusPct: 0 },
-  { name: 'Hated (KOS)', color: '{R', minRep: -3000, isKos: true, canTrade: false, priceMultiplier: 2.0, rivalXpBonusPct: 0 },
+  {
+    name: 'Exalted',
+    color: '{M',
+    minRep: 2800,
+    isKos: false,
+    canTrade: true,
+    priceMultiplier: 0.8,
+    rivalXpBonusPct: 10,
+  },
+  {
+    name: 'Revered',
+    color: '{C',
+    minRep: 2000,
+    isKos: false,
+    canTrade: true,
+    priceMultiplier: 0.85,
+    rivalXpBonusPct: 5,
+  },
+  {
+    name: 'Honored',
+    color: '{G',
+    minRep: 1200,
+    isKos: false,
+    canTrade: true,
+    priceMultiplier: 0.9,
+    rivalXpBonusPct: 0,
+  },
+  {
+    name: 'Friendly',
+    color: '{g',
+    minRep: 500,
+    isKos: false,
+    canTrade: true,
+    priceMultiplier: 0.95,
+    rivalXpBonusPct: 0,
+  },
+  {
+    name: 'Neutral',
+    color: '{W',
+    minRep: 0,
+    isKos: false,
+    canTrade: true,
+    priceMultiplier: 1.0,
+    rivalXpBonusPct: 0,
+  },
+  {
+    name: 'Unfriendly',
+    color: '{Y',
+    minRep: -499,
+    isKos: false,
+    canTrade: true,
+    priceMultiplier: 1.25,
+    rivalXpBonusPct: 0,
+  },
+  {
+    name: 'Hostile',
+    color: '{r',
+    minRep: -1499,
+    isKos: false,
+    canTrade: false,
+    priceMultiplier: 1.5,
+    rivalXpBonusPct: 0,
+  },
+  {
+    name: 'Hated (KOS)',
+    color: '{R',
+    minRep: -3000,
+    isKos: true,
+    canTrade: false,
+    priceMultiplier: 2.0,
+    rivalXpBonusPct: 0,
+  },
 ];
 
 export class FactionManager {

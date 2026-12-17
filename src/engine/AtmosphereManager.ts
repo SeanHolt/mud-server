@@ -1,7 +1,7 @@
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { Room } from '../world/Room.js';
-import { World } from '../world/World.js';
+import type { Room } from '../world/Room.js';
+import type { World } from '../world/World.js';
 import { FeatureFlags } from './FeatureFlags.js';
 
 export type WeatherCondition = 'CLEAR' | 'OVERCAST' | 'RAIN' | 'STORM' | 'FOG';

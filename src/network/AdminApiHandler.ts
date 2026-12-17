@@ -1,5 +1,5 @@
 import { scryptSync, timingSafeEqual } from 'node:crypto';
-import http from 'node:http';
+import type http from 'node:http';
 import { desc, eq } from 'drizzle-orm';
 import { AuditLogger } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
@@ -7,7 +7,7 @@ import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { accounts } from '../db/schema.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { World } from '../world/World.js';
+import type { World } from '../world/World.js';
 
 function verifyPassword(password: string, stored: string): boolean {
   const [salt, key] = stored.split(':');

@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { workOrders } from '../db/schema.js';
-import { LiveItem, LivePlayer } from '../world/Entities.js';
+import type { LiveItem, LivePlayer } from '../world/Entities.js';
 import { findInventoryItemWithIndex } from '../world/PlayerUtils.js';
 import {
   awardProfessionExp,
@@ -11,8 +11,8 @@ import {
   isRecipeKnownByPlayer,
   MATERIALS,
 } from '../world/ProfessionCatalog.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { applyUpgradeToItem } from './ProfessionCommands.js';
 
 const MAX_ENHANCEMENTS_PER_ITEM = 3;
@@ -231,7 +231,7 @@ export function registerWorkOrderCommands(registry: CommandRegistry): void {
         }
 
         const [order] = await db.select().from(workOrders).where(eq(workOrders.id, orderId));
-        if (!order || order.status !== 'OPEN') {
+        if (order?.status !== 'OPEN') {
           player.session.sendLine(`Open work order #${orderId} not found.`);
           return;
         }

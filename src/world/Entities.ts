@@ -1,4 +1,4 @@
-import { ClientSession } from '../network/ClientSession.js';
+import type { ClientSession } from '../network/ClientSession.js';
 
 export interface PlayerRelic {
   weaponName: string;
@@ -57,6 +57,8 @@ export interface LiveMob {
   aiFlags: string[];
   roomId: number;
   targetId?: string;
+  equippedItems?: LiveItem[];
+  inventoryItems?: LiveItem[];
 }
 export interface PlayerClanInfo {
   clanId: number;

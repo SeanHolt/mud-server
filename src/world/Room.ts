@@ -1,4 +1,4 @@
-import { LiveItem, LiveMob, LivePlayer, RoomExit } from './Entities.js';
+import type { LiveItem, LiveMob, LivePlayer, RoomExit } from './Entities.js';
 
 export class Room {
   public id: number;

@@ -1,9 +1,9 @@
 import { desc, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { duelRecords } from '../db/schema.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { World } from '../world/World.js';
+import type { World } from '../world/World.js';
 import { AffectManager } from './Affects.js';
 
 export interface PendingDuelChallenge {

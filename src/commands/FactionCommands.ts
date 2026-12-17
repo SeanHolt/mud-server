@@ -1,6 +1,6 @@
-import { CommandRegistry } from './CommandRegistry.js';
-import { FACTIONS, FactionKey, FactionManager, REPUTATION_TIERS } from '../world/FactionManager.js';
 import { sprintf } from '../utils/sprintf.js';
+import { FACTIONS, type FactionKey, FactionManager, REPUTATION_TIERS } from '../world/FactionManager.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export function registerFactionCommands(registry: CommandRegistry): void {
   registry.register(
@@ -14,7 +14,9 @@ export function registerFactionCommands(registry: CommandRegistry): void {
         player.session.sendLine(`\r\n{Y=== ${def.name} (${def.key}) ==={x`);
         player.session.sendLine(`  ${def.description}`);
         player.session.sendLine(`  Current Standing : ${tier.color}${rep} (${tier.name}){x`);
-        player.session.sendLine(`  Vendor Access    : ${tier.canTrade ? `{GAllowed (${Math.round(tier.priceMultiplier * 100)}% price){x` : '{RRefused (Hostile/KOS){x'}`);
+        player.session.sendLine(
+          `  Vendor Access    : ${tier.canTrade ? `{GAllowed (${Math.round(tier.priceMultiplier * 100)}% price){x` : '{RRefused (Hostile/KOS){x'}`,
+        );
         player.session.sendLine(`  Rival Factions   : ${def.rivals.join(', ') || 'None'}`);
         player.session.sendLine(`  Allied Factions  : ${def.allies.join(', ') || 'None'}`);
         return;
@@ -43,14 +45,21 @@ export function registerFactionCommands(registry: CommandRegistry): void {
         );
       }
 
-      player.session.sendLine('\r\n{DTiers: ' + REPUTATION_TIERS.map((t) => `${t.color}${t.name}{D (${t.minRep})`).join(', ') + '{x');
-      player.session.sendLine('Use `reputation <FACTION_KEY>` (e.g. `reputation MIDGAARD`) for detailed diplomacy.');
+      player.session.sendLine(
+        '\r\n{DTiers: ' +
+          REPUTATION_TIERS.map((t) => `${t.color}${t.name}{D (${t.minRep})`).join(', ') +
+          '{x',
+      );
+      player.session.sendLine(
+        'Use `reputation <FACTION_KEY>` (e.g. `reputation MIDGAARD`) for detailed diplomacy.',
+      );
     },
     ['rep', 'factions', 'standing'],
     {
       category: 'General',
       usage: 'reputation [factionKey]',
-      description: 'Displays your standing across all realm factions, vendor discounts/refusals, KOS warnings, and rivalries.',
+      description:
+        'Displays your standing across all realm factions, vendor discounts/refusals, KOS warnings, and rivalries.',
     },
   );
 }

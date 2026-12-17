@@ -1,6 +1,6 @@
-import { Room } from '../world/Room.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { Room } from '../world/Room.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const DIR_OFFSETS: Record<string, { dx: number; dy: number }> = {
   north: { dx: 0, dy: -1 },

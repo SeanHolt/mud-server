@@ -395,12 +395,18 @@ async function seed() {
       .filter((id): id is number => Boolean(id))
       .map((id) => `SHOP_${id}`);
 
-    const lootFlags = (m.lootDrops ?? [])
+    const mobLoads = (m.lootDrops ?? [])
       .map((drop) => {
         const itemId = itemKeyToId.get(drop.itemKey);
-        return itemId ? `LOOT_${itemId}_${drop.chance}` : null;
+        const itemDef = SEED_ITEMS.find((it) => it.key === drop.itemKey);
+        if (!itemId) return null;
+        const location: 'EQUIP' | 'INVENTORY' = itemDef?.wearSlot ? 'EQUIP' : 'INVENTORY';
+        return { itemTemplateId: itemId, location, loadChance: drop.chance };
       })
-      .filter((tag): tag is string => Boolean(tag));
+      .filter(
+        (entry): entry is { itemTemplateId: number; location: 'EQUIP' | 'INVENTORY'; loadChance: number } =>
+          Boolean(entry),
+      );
 
     const [inserted] = await db
       .insert(mobTemplates)
@@ -414,10 +420,11 @@ async function seed() {
         damageDice: m.damageDice,
         expReward: m.expReward,
         goldReward: m.goldReward,
-        aiFlags: [...m.aiFlags, ...shopFlags, ...lootFlags],
+        aiFlags: [...m.aiFlags, ...shopFlags],
       })
       .returning();
     mobKeyToId.set(m.key, inserted.id);
+
     const targetSpawnRoomId = roomKeyToId.get(m.spawnRoomKey);
     if (targetSpawnRoomId) {
       await db.insert(roomSpawns).values({
@@ -426,6 +433,8 @@ async function seed() {
         templateId: inserted.id,
         maxRoom: 1,
         maxWorld: null,
+        loadChance: 100,
+        mobLoads,
       });
     }
   }

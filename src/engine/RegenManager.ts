@@ -1,8 +1,8 @@
 import { BoonManager } from '../world/BoonManager.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { getPlayerRace } from '../world/Races.js';
-import { World } from '../world/World.js';
+import type { World } from '../world/World.js';
 
 export class RegenManager {
   public static processRegenTick(world: World, sendPrompt: (player: LivePlayer) => void): void {

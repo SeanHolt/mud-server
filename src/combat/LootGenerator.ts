@@ -2,10 +2,10 @@ import { getPlayerPref } from '../commands/ConfigCommands.js';
 import { addKeyToKeyring } from '../commands/KeyringCommands.js';
 import { grantMaterial } from '../commands/ProfessionCommands.js';
 import { BoonManager } from '../world/BoonManager.js';
-import { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
+import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
-import { Room } from '../world/Room.js';
-import { World } from '../world/World.js';
+import type { Room } from '../world/Room.js';
+import type { World } from '../world/World.js';
 import { AscensionManager } from './AscensionSinks.js';
 
 export class LootGenerator {

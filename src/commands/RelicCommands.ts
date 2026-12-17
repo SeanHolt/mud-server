@@ -1,9 +1,9 @@
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { findInventoryItem, isAtServiceHub } from '../world/PlayerUtils.js';
 import { MAX_RELIC_LEVEL, RELIC_PERKS, RelicManager, SOULFORGE_GOLD_COST } from '../world/RelicManager.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function isAtSoulforge(player: LivePlayer, world: World): boolean {
   if (isAtServiceHub(player, world, ['FORGE', 'SAFE'])) return true;

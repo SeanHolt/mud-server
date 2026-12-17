@@ -2,7 +2,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
-import { AreaParser } from '../importers/AreaImporterTypes.js';
+import type { AreaParser } from '../importers/AreaImporterTypes.js';
 import { CircleMudParser } from '../importers/CircleMudParser.js';
 import { DikuRomParser } from '../importers/DikuRomParser.js';
 import { db, pool } from './index.js';

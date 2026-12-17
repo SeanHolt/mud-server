@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { findOnlinePlayer, requireAdmin, sendLinesPaged } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export interface ExportedCharacterSeed {
   name: string;
@@ -47,6 +47,26 @@ export interface ExportedCharacterSeed {
   mounts: Array<{ mountKey: string; customName: string | null; isMounted: boolean }>;
   aliases: Record<string, string>;
   spellbook: { scribedSpells: string[]; memorizedSpells: string[] };
+  mercenaries: Array<{
+    role: 'TANK' | 'HEALER' | 'DPS';
+    name: string;
+    level: number;
+    exp: number;
+    hp: number;
+    maxHp: number;
+    mana: number;
+    maxMana: number;
+    stats: { str: number; dex: number; con: number; int: number; wis: number };
+    isSummoned: boolean;
+    isIncapacitated: boolean;
+    equipment: Array<{
+      slot: string;
+      templateId: number;
+      shortDesc: string;
+      overrides: Record<string, unknown>;
+    }>;
+  }>;
+  reputation: Record<string, number>;
 }
 
 function buildCharacterSeedSnapshot(target: LivePlayer): ExportedCharacterSeed {
@@ -102,6 +122,28 @@ function buildCharacterSeedSnapshot(target: LivePlayer): ExportedCharacterSeed {
       scribedSpells: Array.from(target.spellbook.scribedSpells),
       memorizedSpells: Array.from(target.spellbook.memorizedSpells),
     },
+    mercenaries: Array.from(target.mercenaries.values()).map((m) => ({
+      role: m.role,
+      name: m.name,
+      level: m.level,
+      exp: m.exp,
+      hp: m.hp,
+      maxHp: m.maxHp,
+      mana: m.mana,
+      maxMana: m.maxMana,
+      stats: { ...m.stats },
+      isSummoned: m.isSummoned,
+      isIncapacitated: m.isIncapacitated,
+      equipment: Object.entries(m.equipment)
+        .filter(([, item]) => Boolean(item))
+        .map(([slot, item]) => ({
+          slot,
+          templateId: item.templateId,
+          shortDesc: item.shortDesc,
+          overrides: structuredClone(item.properties),
+        })),
+    })),
+    reputation: Object.fromEntries(target.reputation.entries()),
   };
 }
 

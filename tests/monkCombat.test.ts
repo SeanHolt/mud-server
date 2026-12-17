@@ -51,7 +51,7 @@ describe('Monk Martial Arts Combat Scaling & Weapon Restrictions', () => {
       },
     });
 
-    expect(CombatManager.isValidMonkWeapon(swordMonk.equipment['WIELD'])).toBe(false);
+    expect(CombatManager.isValidMonkWeapon(swordMonk.equipment.WIELD)).toBe(false);
     expect(CombatManager.getAttackCount(swordMonk)).toBe(1);
   });
 });

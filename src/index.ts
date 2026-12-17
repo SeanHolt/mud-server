@@ -3,7 +3,7 @@ import { CommandRegistry } from './commands/CommandRegistry.js';
 import { registerOlcCommands } from './commands/OlcCommands.js';
 import { FeatureFlags } from './engine/FeatureFlags.js';
 import { GameEngine } from './engine/GameEngine.js';
-import { ClientSession } from './network/ClientSession.js';
+import type { ClientSession } from './network/ClientSession.js';
 import { TelnetServer } from './network/TelnetServer.js';
 import { WebClientServer } from './network/WebClientServer.js';
 import { WebSocketServer } from './network/WebSocketServer.js';

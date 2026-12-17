@@ -1,8 +1,8 @@
 import { AtmosphereManager } from '../engine/AtmosphereManager.js';
 import { sprintf } from '../utils/sprintf.js';
-import { LiveItem } from '../world/Entities.js';
+import type { LiveItem } from '../world/Entities.js';
 import { findInventoryItem, findRoomMob } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function estimateDiceAvg(diceExpr: string): number {
   const m = /^(\d+)d(\d+)([+-]\d+)?$/i.exec(diceExpr.trim());
@@ -122,13 +122,11 @@ export function registerClassicMudCommands(registry: CommandRegistry): void {
       if (parts[1]) {
         item2 =
           findInventoryItem(player, parts[1]) ??
-          Object.values(player.equipment).find(
-            (eq) =>
-              eq &&
-              eq.keywords
-                .toLowerCase()
-                .split(/\s+/)
-                .some((k) => k.startsWith(parts[1].toLowerCase())),
+          Object.values(player.equipment).find((eq) =>
+            eq?.keywords
+              .toLowerCase()
+              .split(/\s+/)
+              .some((k) => k.startsWith(parts[1].toLowerCase())),
           );
       } else if (item1.wearSlot) {
         item2 = player.equipment[item1.wearSlot];

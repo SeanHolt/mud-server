@@ -1,10 +1,10 @@
 import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
-import http from 'node:http';
+import type http from 'node:http';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { accounts, itemTemplates, mobTemplates, roomSpawns, roomTemplates, zones } from '../db/schema.js';
 import { Room } from '../world/Room.js';
-import { World } from '../world/World.js';
+import type { World } from '../world/World.js';
 
 function verifyPassword(password: string, stored: string): boolean {
   const [salt, key] = stored.split(':');

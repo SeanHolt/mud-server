@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { characterDungeonLockouts } from '../db/schema.js';
-import { LiveMob, LivePlayer } from './Entities.js';
+import type { LiveMob, LivePlayer } from './Entities.js';
 import { Room } from './Room.js';
-import { DungeonTemplate, MobTemplate, World } from './World.js';
+import type { DungeonTemplate, MobTemplate, World } from './World.js';
 
 export interface ActiveDungeonInstance {
   instanceId: string;
@@ -87,7 +87,7 @@ export class DungeonManager {
     }
 
     const ratio = scaledLevel / Math.max(1, proto.level);
-    const scaledMaxHp = Math.round(proto.maxHp * Math.pow(ratio, 1.15));
+    const scaledMaxHp = Math.round(proto.maxHp * ratio ** 1.15);
     const scaledExp = Math.round(proto.expReward * ratio);
     const scaledGold = Math.round(proto.goldReward * ratio);
 

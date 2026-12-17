@@ -1,5 +1,5 @@
-import { LivePlayer } from './Entities.js';
-import { World } from './World.js';
+import type { LivePlayer } from './Entities.js';
+import type { World } from './World.js';
 
 export type AdminLogCategory = 'SYSTEM' | 'COMBAT' | 'BOSS' | 'ECONOMY' | 'PROGRESSION' | 'SECURITY' | 'AI';
 

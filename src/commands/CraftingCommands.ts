@@ -1,6 +1,6 @@
-import { LivePlayer } from '../world/Entities.js';
-import { RecipeRecord } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { RecipeRecord } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const roomGatherCooldowns: Map<number, number> = new Map();
 

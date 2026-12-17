@@ -55,7 +55,7 @@ export function renderMinimap(info) {
 
 export function renderConstellation() {
   const svg = document.getElementById('constellation-svg');
-  if (!latestVitals || !latestVitals.talents) return;
+  if (!latestVitals?.talents) return;
 
   document.getElementById('modal-tp-text').textContent = `Unspent Points: ${latestVitals.talentPoints ?? 0}`;
   const nodes = latestVitals.talents;

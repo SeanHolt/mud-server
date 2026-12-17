@@ -1,9 +1,11 @@
 import { TalentManager } from '../combat/Talents.js';
 import { BoonManager } from '../world/BoonManager.js';
 import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
-import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import { FactionManager } from '../world/FactionManager.js';
+import { createLiveItemFromPrototype, hasRequiredLevel } from '../world/PlayerUtils.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export class QuestTracker {
   public static onMobKilled(player: LivePlayer, mobTemplateId: number, world: World): void {
@@ -122,7 +124,7 @@ export function registerQuestCommands(registry: CommandRegistry): void {
 
       // 1. Not yet accepted
       if (!state) {
-        if (player.level < quest.minLevel) {
+        if (!hasRequiredLevel(player, quest.minLevel)) {
           player.session.sendLine(
             `{C${mob.shortDesc} says, 'Come back when you reach level ${quest.minLevel}.'{x`,
           );
@@ -187,18 +189,16 @@ export function registerQuestCommands(registry: CommandRegistry): void {
       player.session.sendLine(`{G[Quest Completed: ${quest.name}]{x`);
       player.session.sendLine(`{YYou receive ${finalQuestExp} XP and ${finalQuestGold} gold!{x`);
 
+      const giverFaction = FactionManager.getMobFaction(mob, world);
+      if (giverFaction) {
+        const repGain = Math.min(350, Math.max(75, Math.floor(60 + quest.minLevel * 3)) * questMult);
+        FactionManager.adjustReputation(player, giverFaction, repGain, true);
+      }
+
       if (quest.itemRewardId) {
         const rewardProto = world.itemPrototypes.get(quest.itemRewardId);
         if (rewardProto) {
-          player.inventory.push({
-            templateId: rewardProto.id,
-            keywords: rewardProto.keywords,
-            shortDesc: rewardProto.shortDesc,
-            longDesc: rewardProto.longDesc,
-            itemType: rewardProto.itemType,
-            wearSlot: rewardProto.wearSlot,
-            properties: { ...rewardProto.properties },
-          });
+          player.inventory.push(createLiveItemFromPrototype(rewardProto));
           player.session.sendLine(`{G${mob.shortDesc} gives you ${rewardProto.shortDesc}!{x`);
         }
       }

@@ -44,7 +44,9 @@
 - `clans`, `clanMembers`, `clanEquipmentDesigns`: Player Clans (`LEADER` | `OFFICER` | `MEMBER`), private Clan Halls (`-50000 - clan.id`), and level-budgeted custom Clan Armory blueprints (confiscated automatically upon leave/kick)
 - `characterSpellbook`: `characterId` (PK), `scribedSpells` (JSONB `string[]`), `memorizedSpells` (JSONB `string[]`), `updatedAt`
 - `characterMercenaries` & `mercenaryEquipment`: Persistent contracted AI mercenaries per character (up to 1 of each role: `TANK`, `HEALER`, `DPS`; max 1 active at a time), tracking `level`, `exp`, `hp`/`maxHp`, `mana`/`maxMana`, `stats` (JSONB), `isSummoned`, `isIncapacitated`, and full 16-slot equipment (`mercenaryId`, `slot`, `templateId`, `customName`, `overrides`)
+
 * `characterFactions`: Persistent NPC faction standings per character (`characterId`, `factionKey`, `standing` from `-3000` Hated to `+3000` Exalted)
+* `raidWings`: PostgreSQL-persisted endgame raid wings (`id`, `wingKey`, `name`, `minLevel`, `recommendedPlayers`, `description`, and JSONB `bosses` array with `bossKey`, `level`, `maxHp`, `damageDice`, `tokenReward`, `telegraphSpell`, `telegraphDamage`, `aiFlags`)
 
 ## 3. Codebase & Module Architecture
 
@@ -123,6 +125,10 @@
 - [x] Add Monk Martial Arts Stances (`MonkStances.ts`, `StanceCommands.ts`: `stance <mantis|crane|tiger|dragon|none>` mapping to `PIERCE`, `SLASH`, `BLUDGEON`, and `FORCE` damage types with `WEAK_<TYPE>` / `RES_<TYPE>` support) and Off-Hand Dual-Wielding (`second <weapon>` slot for `WARRIOR`, `ROGUE`, `RANGER`, `PALADIN` + `tests/monkStancesAndDualWield.test.ts`)
 - [x] Upgrade Web Client Triggers & JavaScript Scripting Engine (`public/js/triggers.js`: exposed `mud` API with live GMCP vitals/room/mercenary telemetry, persistent `mud.vars`, `mud.delay()`, `mud.beep()`, `mud.echo(msg, color)`, and 5 built-in showcase script presets)
 - [x] Implement NPC Faction Reputation, Dynamic KOS/Vendor Standing & Rivalries (`characterFactions`, `FactionManager.ts`, `FactionCommands.ts`: `reputation [factionKey]`, automatic rival spillover on kills, dynamic KOS aggro & Exalted aggro immunity in `NpcAiManager.ts`, vendor refusal & price multipliers in `ShopCommands.ts` + `tests/factionReputation.test.ts`)
+- [x] Implement NPC Faction Reputation, Dynamic KOS/Vendor Standing & Rivalries (`characterFactions`, `FactionManager.ts`, `FactionCommands.ts`: `reputation [factionKey]`, automatic rival spillover on kills & quest turn-ins in `QuestCommands.ts`, dynamic KOS aggro & Exalted aggro immunity in `NpcAiManager.ts`, vendor refusal & price multipliers in `ShopCommands.ts`, `medit` Option `12) Faction Affiliation` + `tests/factionReputation.test.ts`)
+- [x] Add Level 108–115 Mythic Endgame Zone _The Astral Throne of Eternity_ (`src/db/seedLevel110Zone.ts` hooked via `apex16` in `seedHighTierWorld.ts` — 55 rooms, Level 108–115 mobs & boss _Chronarch Vael'thar_, 6-piece `EternityAscendant` set, and 18 rare-load items covering all 17 equipment slots)
+- [x] Implement Multi-Wing Endgame Raids with Weekly Lockouts, Interruptible Boss Casts & Raid Set Tokens (`RaidManager.ts`, `RaidCommands.ts`: `raid [list|enter|leave|tokens|redeem]`, `interrupt`, 3 instanced 3-boss raid wings `void_vault`, `shattered_sun`, `astral_core`, and `tests/endgameRaids.test.ts`)
+- [x] Migrate Endgame Raid Wings into PostgreSQL (`raidWings` table, `src/db/seedRaids.ts` / `npm run db:seed:raids`, `World.raidWings` hydration, and OasisOLC `raidedit <wingKey>` + `RaidBossEditSubMenuState` editor)
 
 * **Tooling & Diagnostics:** `tsx` for dev/seed execution, `Vitest` (`tests/*.test.ts`), `Biome` (`biome.json`, `npm run lint` / `npm run lint:fix`), `Knip` (`knip.json`, `npm run knip`), and strict TypeScript Compiler Diagnostics (`npm run typecheck`, unified via `npm run check`)
 

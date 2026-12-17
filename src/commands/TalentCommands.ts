@@ -1,14 +1,14 @@
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
 import {
   ASCENSION_EXP_PER_POINT,
-  ConstellationBranch,
+  type ConstellationBranch,
   MAX_TOTAL_TALENT_POINTS,
   RESPEC_GOLD_COST,
   TALENT_NODES,
   TalentManager,
 } from '../combat/Talents.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const BRANCH_TITLES: Record<ConstellationBranch, string> = {
   BULWARK: "{C=== Titan's Bulwark (Raid Tank & Survival) ==={x",

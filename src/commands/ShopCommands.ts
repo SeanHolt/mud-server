@@ -1,10 +1,10 @@
 import { ScriptRunner } from '../engine/ScriptRunner.js';
-import { LiveMob, LivePlayer } from '../world/Entities.js';
-import { ItemStats } from '../world/ItemStats.js';
-import { ItemTemplate, World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LiveMob, LivePlayer } from '../world/Entities.js';
 import { FACTIONS, FactionManager } from '../world/FactionManager.js';
+import { ItemStats } from '../world/ItemStats.js';
 import { createLiveItemFromPrototype } from '../world/PlayerUtils.js';
+import type { ItemTemplate, World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function findShopkeeper(player: LivePlayer, world: World): LiveMob | undefined {
   const room = world.rooms.get(player.roomId);
@@ -56,7 +56,9 @@ export function registerShopCommands(registry: CommandRegistry): void {
     if (!standing.allowed) return;
 
     const stock = getShopStock(keeper, world);
-    const repNote = standing.factionLabel ? ` {D(${standing.factionLabel}: ${Math.round(standing.multiplier * 100)}% price){x` : '';
+    const repNote = standing.factionLabel
+      ? ` {D(${standing.factionLabel}: ${Math.round(standing.multiplier * 100)}% price){x`
+      : '';
     player.session.sendLine(`\r\n{Y=== ${keeper.shortDesc}'s Wares ==={x${repNote}`);
     if (stock.length === 0) {
       player.session.sendLine('  Nothing for sale right now.');

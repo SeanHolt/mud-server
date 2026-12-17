@@ -1,8 +1,8 @@
 import { getExpForNextLevel, MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export const DEFAULT_PROMPT = '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x> ';
 

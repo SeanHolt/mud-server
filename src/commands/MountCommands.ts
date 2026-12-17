@@ -1,11 +1,11 @@
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { DungeonManager } from '../world/DungeonManager.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { getActiveMountDef, MOUNTS } from '../world/MountCatalog.js';
 import { isAtServiceHub } from '../world/PlayerUtils.js';
 import { RiftManager } from '../world/RiftGenerator.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 function isAtStable(player: LivePlayer, world: World): boolean {
   if (isAtServiceHub(player, world, ['SAFE', 'INN', 'STABLE'])) return true;

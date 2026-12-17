@@ -1,16 +1,16 @@
 import {
   AscensionManager,
   PARAGON_XP_COST,
-  ParagonBranch,
+  type ParagonBranch,
   SKILL_EVOLUTION_XP_COST,
   SKILL_EVOLUTIONS,
 } from '../combat/AscensionSinks.js';
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
-import { ABILITIES, CharacterClass } from '../combat/Skills.js';
+import { ABILITIES, type CharacterClass } from '../combat/Skills.js';
 import { MAX_TOTAL_TALENT_POINTS, TalentManager } from '../combat/Talents.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { parseRepeatCount } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { getRetainedSkills } from './RemortCommands.js';
 import { getSkillProficiency } from './TrainPracticeCommands.js';
 

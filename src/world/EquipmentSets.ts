@@ -1,6 +1,6 @@
-import { SetTierConfig } from '../db/schema.js';
-import { LivePlayer } from './Entities.js';
-import { World } from './World.js';
+import type { SetTierConfig } from '../db/schema.js';
+import type { LivePlayer } from './Entities.js';
+import type { World } from './World.js';
 
 export interface EquipmentSetDef {
   id?: number;

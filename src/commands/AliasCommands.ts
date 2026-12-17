@@ -1,6 +1,6 @@
-import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const MAX_ALIASES = 30;
 const MAX_CHAINED_COMMANDS = 6;

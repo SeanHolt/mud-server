@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
-import { AuditTargetType } from '../db/AuditLogger.js';
+import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { recipes } from '../db/schema.js';
-import { LivePlayer } from '../world/Entities.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { SessionRouter } from './ConnectionState.js';
+import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 type RecipeDef = typeof recipes.$inferSelect;
 

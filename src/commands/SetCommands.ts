@@ -1,6 +1,6 @@
 import { sprintf } from '../utils/sprintf.js';
 import { getEquippedSetCounts } from '../world/EquipmentSets.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export function registerSetCommands(registry: CommandRegistry): void {
   registry.register(

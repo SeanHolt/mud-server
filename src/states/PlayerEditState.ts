@@ -1,15 +1,15 @@
 import { eq } from 'drizzle-orm';
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
-import { CharacterClass } from '../combat/Skills.js';
+import type { CharacterClass } from '../combat/Skills.js';
 import { getRemortCount } from '../commands/RemortCommands.js';
-import { AuditTargetType } from '../db/AuditLogger.js';
+import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { characterDungeonLockouts } from '../db/schema.js';
-import { LivePlayer } from '../world/Entities.js';
-import { PlayerRace, RACES } from '../world/Races.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import type { LivePlayer } from '../world/Entities.js';
+import { type PlayerRace, RACES } from '../world/Races.js';
+import type { SessionRouter } from './ConnectionState.js';
+import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 export class PlayerEditState extends MenuOlcState {
   constructor(

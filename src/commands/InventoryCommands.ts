@@ -1,10 +1,10 @@
-import { LiveItem } from '../world/Entities.js';
+import type { LiveItem } from '../world/Entities.js';
 import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from '../world/EquipmentSets.js';
 import { groupItemsForDisplay } from '../world/ItemStacker.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { getBonusMountCapacity } from '../world/MountCatalog.js';
-import { getEffectiveItemMinLevel, resolveWearSlot } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import { getEffectiveItemMinLevel, hasRequiredLevel, resolveWearSlot } from '../world/PlayerUtils.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { takeFromContainer } from './ContainerCommands.js';
 import { addKeyToKeyring } from './KeyringCommands.js';
 import { getPlayerTier } from './RemortCommands.js';
@@ -364,7 +364,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         const tier = getPlayerTier(player);
         const rawMinLevel = typeof item.properties.minLevel === 'number' ? item.properties.minLevel : 1;
         const effectiveMinLevel = getEffectiveItemMinLevel(item, tier);
-        if (player.level < effectiveMinLevel && player.role === 'PLAYER') {
+        if (!hasRequiredLevel(player, effectiveMinLevel)) {
           if (!onlyEmptySlot) {
             const tierNote = tier > 0 ? ` (Tier ${tier} reduced from Lvl ${rawMinLevel})` : '';
             player.session.sendLine(

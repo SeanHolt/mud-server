@@ -1,6 +1,6 @@
 import { FeatureFlags } from '../engine/FeatureFlags.js';
 import { DungeonManager } from '../world/DungeonManager.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { GroupManager } from './GroupCommands.js';
 
 export function registerDungeonCommands(registry: CommandRegistry): void {
@@ -128,7 +128,7 @@ export function registerDungeonCommands(registry: CommandRegistry): void {
         'Usage: `dungeon list` | `dungeon start <id|name>` | `dungeon status` | `dungeon leave`',
       );
     },
-    ['raid', 'dungeons', 'raids'],
+    ['dungeons'],
     { category: 'General' },
   );
 }

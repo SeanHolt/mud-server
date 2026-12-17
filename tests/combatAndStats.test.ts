@@ -43,7 +43,7 @@ describe('Combat & Stat Aggregation', () => {
     const mob = createTestMob();
     expect(CombatManager.isImmortal(admin)).toBe(true);
 
-    admin.flags['godmode'] = false;
+    admin.flags.godmode = false;
     expect(CombatManager.isImmortal(admin)).toBe(false);
     expect(mob.hp).toBe(100);
   });

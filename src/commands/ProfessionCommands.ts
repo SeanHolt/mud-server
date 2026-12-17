@@ -1,5 +1,5 @@
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
-import { LiveItem, LivePlayer } from '../world/Entities.js';
+import type { LiveItem, LivePlayer } from '../world/Entities.js';
 import {
   findInventoryItem,
   findInventoryItemWithIndex,
@@ -10,14 +10,14 @@ import {
   awardProfessionExp,
   GUILD_INFO,
   GUILD_RECIPES,
-  GuildRecipeDef,
+  type GuildRecipeDef,
   getProfessionExpForNextLevel,
   isRecipeKnownByPlayer,
   MATERIALS,
-  ProfessionKey,
+  type ProfessionKey,
 } from '../world/ProfessionCatalog.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const MAX_ENHANCEMENTS_PER_ITEM = 3;
 

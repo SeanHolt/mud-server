@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { AuditTargetType } from '../db/AuditLogger.js';
+import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
-import { roomSpawns, roomTemplates } from '../db/schema.js';
-import { LivePlayer } from '../world/Entities.js';
+import { type RoomSpawnMobLoad, type RoomSpawnRecord, roomSpawns, roomTemplates } from '../db/schema.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { Room } from '../world/Room.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import type { ConnectionState, SessionRouter } from './ConnectionState.js';
+import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 const ROOM_FLAG_OPTIONS = [
   'SAFE',
@@ -113,7 +113,10 @@ export class RoomEditState extends MenuOlcState {
             if (!dir || !target) return;
             const d = dir.toLowerCase();
             if (target.toLowerCase() === 'none') delete this.room.exits[d];
-            else this.room.exits[d] = { targetRoomId: Number.parseInt(target, 10) };
+            else
+              this.room.exits[d] = {
+                targetRoomId: Number.parseInt(target, 10),
+              };
           }),
       },
       {
@@ -211,7 +214,6 @@ export class RoomEditState extends MenuOlcState {
     ];
   }
 }
-
 class RoomSpawnSubMenuState extends MenuOlcState {
   constructor(
     router: SessionRouter,
@@ -224,6 +226,9 @@ class RoomSpawnSubMenuState extends MenuOlcState {
 
   protected getTitle(): string {
     return `OLC Room Spawns [Room #${this.room.id} - ${this.room.title}]`;
+  }
+  protected override getParentState(): ConnectionState | null {
+    return this.parentEditor;
   }
 
   protected getAuditTarget(): {
@@ -238,7 +243,7 @@ class RoomSpawnSubMenuState extends MenuOlcState {
     };
   }
 
-  private getRoomSpawnList() {
+  private getRoomSpawnList(): RoomSpawnRecord[] {
     return Array.from(this.router.world.roomSpawns.values())
       .filter((s) => s.roomId === this.room.id)
       .sort((a, b) => a.id - b.id);
@@ -257,48 +262,69 @@ class RoomSpawnSubMenuState extends MenuOlcState {
           ? (this.router.world.mobPrototypes.get(sp.templateId)?.shortDesc ?? `Unknown Mob #${sp.templateId}`)
           : (this.router.world.itemPrototypes.get(sp.templateId)?.shortDesc ??
             `Unknown Item #${sp.templateId}`);
-      const wText = sp.maxWorld != null ? `WorldMax: ${sp.maxWorld}` : 'WorldMax: Unlimited';
+      const wText = sp.maxWorld != null ? `ZoneMax: ${sp.maxWorld}` : 'ZoneMax: Unlimited';
+      const chanceText = `${sp.loadChance ?? 100}%`;
+      const gearText =
+        sp.kind === 'MOB' && (sp.mobLoads?.length ?? 0) > 0
+          ? ` | Gear/Inv: ${sp.mobLoads.length} item(s)`
+          : '';
       return {
         key: String(idx + 1),
         label: `[${sp.kind}] #${sp.templateId} ${name}`,
-        valuePreview: () => `RoomMax: ${sp.maxRoom}, ${wText} (Select to edit limits)`,
-        onSelect: () =>
+        valuePreview: () => `RoomMax: ${sp.maxRoom}, ${wText}, Load: ${chanceText}${gearText}`,
+        onSelect: () => {
+          if (sp.kind === 'MOB') {
+            this.router.setState(
+              this.player.session,
+              new MobSpawnGearSubMenuState(this.router, this.player, this.room, sp, this),
+            );
+            return;
+          }
           this.promptValue(
             this.player.session,
-            `Edit #${idx + 1} limits "<maxRoom> <maxWorld|unlimited>" (e.g. 2 10)`,
+            `Edit Ground Item #${idx + 1} "<maxRoom> <maxZone|unlimited> [loadChance%]"`,
             async (val) => {
-              const [rmRaw, wRaw] = val.split(/\s+/);
+              const [rmRaw, wRaw, chRaw] = val.split(/\s+/);
               const maxRoom = Math.max(1, Number.parseInt(rmRaw ?? '1', 10) || 1);
               const maxWorld =
                 !wRaw || wRaw.toLowerCase() === 'unlimited' || wRaw.toLowerCase() === 'none'
                   ? null
                   : Math.max(1, Number.parseInt(wRaw, 10) || 1);
-              await db.update(roomSpawns).set({ maxRoom, maxWorld }).where(eq(roomSpawns.id, sp.id));
+              const loadChance = chRaw
+                ? Math.min(100, Math.max(1, Number.parseInt(chRaw, 10) || 100))
+                : (sp.loadChance ?? 100);
+              await db
+                .update(roomSpawns)
+                .set({ maxRoom, maxWorld, loadChance })
+                .where(eq(roomSpawns.id, sp.id));
               sp.maxRoom = maxRoom;
               sp.maxWorld = maxWorld;
+              sp.loadChance = loadChance;
               this.router.world.rebuildSpawnIndex();
-              this.player.session.sendLine(`{GUpdated spawn #${idx + 1} limits.{x`);
+              this.player.session.sendLine(
+                `{GUpdated ground item spawn #${idx + 1} (Load: ${loadChance}%).{x`,
+              );
             },
-          ),
+          );
+        },
       };
     });
-
     return [
       ...spawnRows,
       {
         key: 'A',
-        label: 'Add Spawn Point',
-        valuePreview: () => 'Add a mob or item spawn to this room',
+        label: 'Add Mob or Ground Item Spawn',
+        valuePreview: () => 'Select a spawn # above to attach equipped/inv items to a mob',
         onSelect: () =>
           this.promptValue(
             this.player.session,
-            'Enter "<mob|item> <templateId> [maxRoom] [maxWorld|unlimited]" (e.g. mob 12 2 10)',
+            'Enter "<mob|item> <templateId> [maxRoom] [maxZone|unlimited] [loadChance%]" (e.g. mob 12 2 10 100)',
             async (val) => {
-              const [kindRaw, idRaw, rmRaw, wRaw] = val.split(/\s+/);
+              const [kindRaw, idRaw, rmRaw, wRaw, chRaw] = val.split(/\s+/);
               const kind = (kindRaw || '').toUpperCase();
               const templateId = Number.parseInt(idRaw ?? '', 10);
               if ((kind !== 'MOB' && kind !== 'ITEM') || Number.isNaN(templateId)) {
-                this.player.session.sendLine('{RInvalid format. Example: mob 12 2 10{x');
+                this.player.session.sendLine('{RInvalid format. Example: mob 12 2 10 100{x');
                 return;
               }
               const exists =
@@ -314,16 +340,25 @@ class RoomSpawnSubMenuState extends MenuOlcState {
                 !wRaw || wRaw.toLowerCase() === 'unlimited' || wRaw.toLowerCase() === 'none'
                   ? null
                   : Math.max(1, Number.parseInt(wRaw, 10) || 1);
+              const loadChance = chRaw ? Math.min(100, Math.max(1, Number.parseInt(chRaw, 10) || 100)) : 100;
 
               const [created] = await db
                 .insert(roomSpawns)
-                .values({ roomId: this.room.id, kind, templateId, maxRoom, maxWorld })
+                .values({
+                  roomId: this.room.id,
+                  kind,
+                  templateId,
+                  maxRoom,
+                  maxWorld,
+                  loadChance,
+                  mobLoads: [],
+                })
                 .returning();
               this.router.world.roomSpawns.set(created.id, created);
               this.router.world.rebuildSpawnIndex();
               this.router.world.resetZone(this.room.zoneId);
               this.player.session.sendLine(
-                `{GAdded ${kind} #${templateId} spawn point to Room #${this.room.id}.{x`,
+                `{GAdded ${kind} #${templateId} spawn point to Room #${this.room.id} (Load: ${loadChance}%).{x`,
               );
             },
           ),
@@ -353,6 +388,189 @@ class RoomSpawnSubMenuState extends MenuOlcState {
         onSelect: () => {
           this.router.world.rebuildSpawnIndex();
           this.router.setState(this.player.session, this.parentEditor);
+        },
+      },
+    ];
+  }
+}
+class MobSpawnGearSubMenuState extends MenuOlcState {
+  constructor(
+    router: SessionRouter,
+    player: LivePlayer,
+    private room: Room,
+    private spawn: RoomSpawnRecord,
+    private parentSubMenu: RoomSpawnSubMenuState,
+  ) {
+    super(router, player);
+  }
+
+  protected getTitle(): string {
+    const mobName =
+      this.router.world.mobPrototypes.get(this.spawn.templateId)?.shortDesc ??
+      `Mob #${this.spawn.templateId}`;
+    return `Mob Spawn & Item Loads [Room #${this.room.id} -> ${mobName}]`;
+  }
+  protected override getParentState(): ConnectionState | null {
+    return this.parentSubMenu;
+  }
+
+  protected getAuditTarget(): {
+    targetType: AuditTargetType;
+    targetId: number;
+    snapshot: Record<string, unknown>;
+  } {
+    return {
+      targetType: 'ROOM',
+      targetId: this.room.id,
+      snapshot: structuredClone(this.spawn),
+    };
+  }
+
+  protected async saveToDatabase(): Promise<void> {
+    await db
+      .update(roomSpawns)
+      .set({
+        maxRoom: this.spawn.maxRoom,
+        maxWorld: this.spawn.maxWorld,
+        loadChance: this.spawn.loadChance,
+        mobLoads: this.spawn.mobLoads,
+      })
+      .where(eq(roomSpawns.id, this.spawn.id));
+    this.router.world.rebuildSpawnIndex();
+  }
+
+  protected getEntries(): MenuEntry[] {
+    const loads = this.spawn.mobLoads ?? [];
+    const loadEntries: MenuEntry[] = loads.map((entry, idx) => {
+      const itemName =
+        this.router.world.itemPrototypes.get(entry.itemTemplateId)?.shortDesc ??
+        `Item #${entry.itemTemplateId}`;
+      return {
+        key: String(idx + 1),
+        label: `[${entry.location}] #${entry.itemTemplateId} ${itemName}`,
+        valuePreview: () => `Load Rate: ${entry.loadChance}% (Select to edit)`,
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            `Edit #${idx + 1} "<equip|inv> <loadChance 1-100>" (e.g. equip 15)`,
+            async (val) => {
+              const [locRaw, chRaw] = val.split(/\s+/);
+              const loc = (locRaw || '').toUpperCase();
+              if (loc === 'EQUIP' || loc === 'INV' || loc === 'INVENTORY') {
+                entry.location = loc === 'EQUIP' ? 'EQUIP' : 'INVENTORY';
+              }
+              const pct = Number.parseInt(chRaw ?? '', 10);
+              if (!Number.isNaN(pct)) {
+                entry.loadChance = Math.min(100, Math.max(1, pct));
+              }
+              await this.saveToDatabase();
+              this.player.session.sendLine(
+                `{GUpdated item load #${idx + 1}: [${entry.location}] ${entry.loadChance}%.{x`,
+              );
+            },
+          ),
+      };
+    });
+
+    return [
+      ...loadEntries,
+      {
+        key: 'L',
+        label: 'Mob Spawn Counts & Rate',
+        valuePreview: () =>
+          `RoomMax: ${this.spawn.maxRoom}, ZoneMax: ${this.spawn.maxWorld ?? 'Unlimited'}, SpawnRate: ${this.spawn.loadChance ?? 100}%`,
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<maxRoom> <maxZone|unlimited> [spawnChance%]" (e.g. 2 10 100)',
+            async (val) => {
+              const [rmRaw, wRaw, chRaw] = val.split(/\s+/);
+              this.spawn.maxRoom = Math.max(1, Number.parseInt(rmRaw ?? '1', 10) || 1);
+              this.spawn.maxWorld =
+                !wRaw || wRaw.toLowerCase() === 'unlimited' || wRaw.toLowerCase() === 'none'
+                  ? null
+                  : Math.max(1, Number.parseInt(wRaw, 10) || 1);
+              if (chRaw) {
+                this.spawn.loadChance = Math.min(100, Math.max(1, Number.parseInt(chRaw, 10) || 100));
+              }
+              await this.saveToDatabase();
+              this.player.session.sendLine('{GUpdated mob spawn counts & rate.{x');
+            },
+          ),
+      },
+      {
+        key: 'E',
+        label: 'Load Equipped Item on Mob',
+        valuePreview: () => 'Add equipped item with optional rare-load %',
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter "<itemId> [loadChance%]" (e.g. 357 15)',
+            async (val) => {
+              const [idRaw, chRaw] = val.split(/\s+/);
+              const itemId = Number.parseInt(idRaw ?? '', 10);
+              if (Number.isNaN(itemId) || !this.router.world.itemPrototypes.has(itemId)) {
+                this.player.session.sendLine(`{RItem template #${itemId} does not exist.{x`);
+                return;
+              }
+              const loadChance = chRaw ? Math.min(100, Math.max(1, Number.parseInt(chRaw, 10) || 100)) : 100;
+              const next: RoomSpawnMobLoad = {
+                itemTemplateId: itemId,
+                location: 'EQUIP',
+                loadChance,
+              };
+              this.spawn.mobLoads = [...(this.spawn.mobLoads ?? []), next];
+              await this.saveToDatabase();
+              this.player.session.sendLine(`{GAdded [EQUIP] Item #${itemId} (${loadChance}% load rate).{x`);
+            },
+          ),
+      },
+      {
+        key: 'I',
+        label: 'Load Inventory Item on Mob',
+        valuePreview: () => 'Add inventory item with optional rare-load %',
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter "<itemId> [loadChance%]" (e.g. 3 50)', async (val) => {
+            const [idRaw, chRaw] = val.split(/\s+/);
+            const itemId = Number.parseInt(idRaw ?? '', 10);
+            if (Number.isNaN(itemId) || !this.router.world.itemPrototypes.has(itemId)) {
+              this.player.session.sendLine(`{RItem template #${itemId} does not exist.{x`);
+              return;
+            }
+            const loadChance = chRaw ? Math.min(100, Math.max(1, Number.parseInt(chRaw, 10) || 100)) : 100;
+            const next: RoomSpawnMobLoad = {
+              itemTemplateId: itemId,
+              location: 'INVENTORY',
+              loadChance,
+            };
+            this.spawn.mobLoads = [...(this.spawn.mobLoads ?? []), next];
+            await this.saveToDatabase();
+            this.player.session.sendLine(`{GAdded [INVENTORY] Item #${itemId} (${loadChance}% load rate).{x`);
+          }),
+      },
+      {
+        key: 'R',
+        label: 'Remove Item Load from Mob',
+        valuePreview: () => 'Remove a loaded item by number',
+        onSelect: () =>
+          this.promptValue(this.player.session, 'Enter item load number to remove (e.g. 1)', async (val) => {
+            const idx = Number.parseInt(val, 10) - 1;
+            const current = this.spawn.mobLoads ?? [];
+            if (!current[idx]) {
+              this.player.session.sendLine('{RInvalid item load number.{x');
+              return;
+            }
+            this.spawn.mobLoads = current.filter((_, i) => i !== idx);
+            await this.saveToDatabase();
+            this.player.session.sendLine(`{YRemoved item load #${idx + 1}.{x`);
+          }),
+      },
+      {
+        key: 'B',
+        label: 'Back to Room Spawns',
+        valuePreview: () => `Return to Room #${this.room.id} spawn list`,
+        onSelect: () => {
+          this.router.setState(this.player.session, this.parentSubMenu);
         },
       },
     ];

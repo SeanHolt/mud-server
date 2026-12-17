@@ -1,5 +1,5 @@
-import { ClientSession } from '../../src/network/ClientSession.js';
-import { LiveMob, LivePlayer } from '../../src/world/Entities.js';
+import type { ClientSession } from '../../src/network/ClientSession.js';
+import type { LiveMob, LivePlayer } from '../../src/world/Entities.js';
 import { Room } from '../../src/world/Room.js';
 import { World } from '../../src/world/World.js';
 

@@ -1,6 +1,6 @@
 import { desc, eq } from 'drizzle-orm';
 import { Room } from '../world/Room.js';
-import { ItemTemplate, MobTemplate, World } from '../world/World.js';
+import type { ItemTemplate, MobTemplate, World } from '../world/World.js';
 import { db } from './index.js';
 import {
   auditLogs,

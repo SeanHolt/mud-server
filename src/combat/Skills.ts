@@ -1,7 +1,7 @@
-import { ElementType } from '../commands/BestiaryCommands.js';
-import { LiveMob, LivePlayer } from '../world/Entities.js';
+import type { ElementType } from '../commands/BestiaryCommands.js';
+import type { LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { Room } from '../world/Room.js';
+import type { Room } from '../world/Room.js';
 import { AffectManager } from './Affects.js';
 import { CombatManager } from './CombatManager.js';
 

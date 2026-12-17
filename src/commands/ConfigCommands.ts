@@ -1,5 +1,5 @@
-import { LivePlayer } from '../world/Entities.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export type AutoOptionKey =
   'autogold' | 'autoloot' | 'autosac' | 'autoexit' | 'autoassist' | 'brief' | 'color';

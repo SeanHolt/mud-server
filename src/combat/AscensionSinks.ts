@@ -1,4 +1,4 @@
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 
 export const PARAGON_XP_COST = 2500;
 export const SKILL_EVOLUTION_XP_COST = 5000;

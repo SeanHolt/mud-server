@@ -4,15 +4,15 @@ import { AscensionManager } from '../combat/AscensionSinks.js';
 import { CombatManager } from '../combat/CombatManager.js';
 import { registerHighTierAbilityCommands } from '../combat/HighTierAbilities.js';
 import { registerNewClassAbilityCommands } from '../combat/NewClassAbilities.js';
-import { ABILITIES, CharacterClass } from '../combat/Skills.js';
+import { ABILITIES, type CharacterClass } from '../combat/Skills.js';
 import { TalentManager } from '../combat/Talents.js';
 import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
-import { LiveMob, LivePlayer } from '../world/Entities.js';
+import type { LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { RiftManager } from '../world/RiftGenerator.js';
-import { World } from '../world/World.js';
+import type { World } from '../world/World.js';
 import { BestiaryTracker } from './BestiaryCommands.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { GroupManager } from './GroupCommands.js';
 import { getCompletedClassesInCycle, getPlayerTier, getRetainedSkills } from './RemortCommands.js';
 import { canWizardCastSpell, isWizardSpellbookEligible } from './SpellbookCommands.js';
@@ -81,7 +81,7 @@ export function registerSkillCommands(registry: CommandRegistry): void {
       ...completedCycle,
     ]);
     const isRetained = getRetainedSkills(player).includes(ability?.name ?? '');
-    const hasUnlockedClass = Boolean(ability && ability.classes.some((c) => unlockedClasses.has(c)));
+    const hasUnlockedClass = Boolean(ability?.classes.some((c) => unlockedClasses.has(c)));
     const wizardEligible =
       Boolean(ability) && unlockedClasses.has('WIZARD') && isWizardSpellbookEligible(ability);
 

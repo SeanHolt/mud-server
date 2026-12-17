@@ -267,6 +267,8 @@ export async function seedProceduralZone(
     templateId: number;
     maxRoom: number;
     maxWorld: number | null;
+    loadChance: number;
+    mobLoads: Array<{ itemTemplateId: number; location: 'EQUIP' | 'INVENTORY'; loadChance: number }>;
   }> = [];
 
   // 1. Quartermaster
@@ -291,6 +293,8 @@ export async function seedProceduralZone(
     templateId: qmRow.id,
     maxRoom: 1,
     maxWorld: 1,
+    loadChance: 100,
+    mobLoads: [],
   });
 
   // 2. Wandering Trash Mobs (1 template per trash type, 10 roomSpawns each)
@@ -309,15 +313,15 @@ export async function seedProceduralZone(
         damageDice: `${1 + Math.floor(mLvl / 10)}d8+${Math.max(2, Math.floor(mLvl * 0.7))}`,
         expReward: Math.round(mLvl * 45 * scale),
         goldReward: Math.round(mLvl * 10 * scale),
-        aiFlags: [
-          'WANDER',
-          theme.weakness,
-          theme.resistance,
-          `LOOT_${potion.id}_30`,
-          `LOOT_${dropItem.id}_18`,
-        ],
+        aiFlags: ['WANDER', theme.weakness, theme.resistance],
       })
       .returning();
+
+    const trashLoads: Array<{ itemTemplateId: number; location: 'EQUIP' | 'INVENTORY'; loadChance: number }> =
+      [
+        { itemTemplateId: potion.id, location: 'INVENTORY', loadChance: 100 },
+        { itemTemplateId: dropItem.id, location: 'EQUIP', loadChance: 100 },
+      ];
 
     for (let copy = 0; copy < 10; copy++) {
       const spawnIdx = 1 + ((t * 11 + copy * 5) % 52);
@@ -326,7 +330,9 @@ export async function seedProceduralZone(
         kind: 'MOB',
         templateId: trashRow.id,
         maxRoom: 2,
-        maxWorld: 80,
+        maxWorld: 10,
+        loadChance: 100,
+        mobLoads: trashLoads,
       });
     }
   }
@@ -347,9 +353,12 @@ export async function seedProceduralZone(
         damageDice: `${2 + Math.floor(eLvl / 9)}d8+${Math.max(4, Math.floor(eLvl * 0.9))}`,
         expReward: Math.round(eLvl * 80 * scale),
         goldReward: Math.round(eLvl * 18 * scale),
-        aiFlags: ['SENTINEL', 'AGGRESSIVE', theme.weakness, theme.resistance, `LOOT_${dropItem.id}_32`],
+        aiFlags: ['SENTINEL', 'AGGRESSIVE', theme.weakness, theme.resistance],
       })
       .returning();
+
+    const eliteLoads: Array<{ itemTemplateId: number; location: 'EQUIP' | 'INVENTORY'; loadChance: number }> =
+      [{ itemTemplateId: dropItem.id, location: 'EQUIP', loadChance: 100 }];
 
     for (let copy = 0; copy < 3; copy++) {
       const spawnIdx = 15 + ((e * 17 + copy * 11) % 38);
@@ -359,6 +368,8 @@ export async function seedProceduralZone(
         templateId: eliteRow.id,
         maxRoom: 1,
         maxWorld: 3,
+        loadChance: 100,
+        mobLoads: eliteLoads,
       });
     }
   }
@@ -377,14 +388,7 @@ export async function seedProceduralZone(
       damageDice: `${2 + Math.floor(miniLvl / 8)}d10+${Math.floor(miniLvl * 1.1)}`,
       expReward: Math.round(miniLvl * 140 * scale),
       goldReward: Math.round(miniLvl * 38 * scale),
-      aiFlags: [
-        'SENTINEL',
-        'AGGRESSIVE',
-        'ENRAGE_50',
-        theme.weakness,
-        `LOOT_${bossKey.id}_100`,
-        `LOOT_${plate.id}_45`,
-      ],
+      aiFlags: ['SENTINEL', 'AGGRESSIVE', 'ENRAGE_50', theme.weakness],
     })
     .returning();
   spawnInserts.push({
@@ -393,6 +397,11 @@ export async function seedProceduralZone(
     templateId: miniRow.id,
     maxRoom: 1,
     maxWorld: 1,
+    loadChance: 100,
+    mobLoads: [
+      { itemTemplateId: bossKey.id, location: 'INVENTORY', loadChance: 100 },
+      { itemTemplateId: plate.id, location: 'EQUIP', loadChance: 100 },
+    ],
   });
 
   const bossLvl = Math.min(MAX_PLAYER_LEVEL, theme.maxLevel);
@@ -408,16 +417,7 @@ export async function seedProceduralZone(
       damageDice: `${3 + Math.floor(bossLvl / 8)}d12+${Math.floor(bossLvl * 1.4)}`,
       expReward: Math.round(bossLvl * 260 * scale),
       goldReward: Math.round(bossLvl * 90 * scale),
-      aiFlags: [
-        'SENTINEL',
-        'AGGRESSIVE',
-        'ENRAGE_50',
-        theme.bossAbility,
-        theme.weakness,
-        theme.resistance,
-        `LOOT_${bossWeapon.id}_75`,
-        `LOOT_${plate.id}_50`,
-      ],
+      aiFlags: ['SENTINEL', 'AGGRESSIVE', 'ENRAGE_50', theme.bossAbility, theme.weakness, theme.resistance],
     })
     .returning();
   spawnInserts.push({
@@ -426,6 +426,11 @@ export async function seedProceduralZone(
     templateId: bossRow.id,
     maxRoom: 1,
     maxWorld: 1,
+    loadChance: 100,
+    mobLoads: [
+      { itemTemplateId: bossWeapon.id, location: 'EQUIP', loadChance: 100 },
+      { itemTemplateId: plate.id, location: 'EQUIP', loadChance: 100 },
+    ],
   });
 
   await db.insert(roomSpawns).values(spawnInserts);

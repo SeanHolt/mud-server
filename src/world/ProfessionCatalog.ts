@@ -1,4 +1,4 @@
-import { LivePlayer, PlayerProfession } from './Entities.js';
+import type { LivePlayer, PlayerProfession } from './Entities.js';
 
 export type ProfessionKey = PlayerProfession['profession'];
 

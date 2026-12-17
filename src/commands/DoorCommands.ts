@@ -1,6 +1,6 @@
-import { RoomExit } from '../world/Entities.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { RoomExit } from '../world/Entities.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { hasKeyForDoor } from './KeyringCommands.js';
 
 const OPPOSITE_DIR: Record<string, string> = {
@@ -16,26 +16,16 @@ function syncReverseExit(world: World, targetRoomId: number, dir: string, exit: 
   const revDir = OPPOSITE_DIR[dir];
   const destRoom = world.rooms.get(targetRoomId);
   const revExit = revDir ? destRoom?.exits[revDir] : undefined;
-  if (revExit && revExit.doorFlags) {
+  if (revExit?.doorFlags) {
     revExit.doorFlags = [...(exit.doorFlags ?? [])];
   }
 }
-/*
-function playerHasKey(player: LivePlayer, keyItemId?: number): boolean {
-  if (!keyItemId) return false;
-  const carried = [...player.inventory, ...Object.values(player.equipment)];
-  return carried.some(
-    (item) =>
-      item.templateId === keyItemId || item.properties.keyId === keyItemId,
-  );
-}
-*/
 export function registerDoorCommands(registry: CommandRegistry): void {
   registry.register('open', (player, args, world) => {
     const dir = args.trim().toLowerCase();
     const room = world.rooms.get(player.roomId);
     const exit = room?.exits[dir];
-    if (!room || !exit || !exit.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
+    if (!room || !exit?.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
       return player.session.sendLine('There is no door in that direction.');
     }
     if (exit.doorFlags.includes('LOCKED')) {
@@ -55,7 +45,7 @@ export function registerDoorCommands(registry: CommandRegistry): void {
     const dir = args.trim().toLowerCase();
     const room = world.rooms.get(player.roomId);
     const exit = room?.exits[dir];
-    if (!room || !exit || !exit.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
+    if (!room || !exit?.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
       return player.session.sendLine('There is no door in that direction.');
     }
     if (exit.doorFlags.includes('CLOSED')) {
@@ -72,7 +62,7 @@ export function registerDoorCommands(registry: CommandRegistry): void {
     const dir = args.trim().toLowerCase();
     const room = world.rooms.get(player.roomId);
     const exit = room?.exits[dir];
-    if (!room || !exit || !exit.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
+    if (!room || !exit?.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
       return player.session.sendLine('There is no door in that direction.');
     }
     if (!exit.doorFlags.includes('LOCKED')) {
@@ -93,7 +83,7 @@ export function registerDoorCommands(registry: CommandRegistry): void {
     const dir = args.trim().toLowerCase();
     const room = world.rooms.get(player.roomId);
     const exit = room?.exits[dir];
-    if (!room || !exit || !exit.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
+    if (!room || !exit?.doorFlags?.some((f) => f === 'DOOR' || f === 'CLOSED' || f === 'LOCKED')) {
       return player.session.sendLine('There is no door in that direction.');
     }
     if (!exit.doorFlags.includes('CLOSED')) {

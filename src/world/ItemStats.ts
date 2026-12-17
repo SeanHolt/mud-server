@@ -1,14 +1,14 @@
-import { AffectManager, AffectType } from '../combat/Affects.js';
+import { AffectManager, type AffectType } from '../combat/Affects.js';
 import { AscensionManager } from '../combat/AscensionSinks.js';
 import { CombatManager } from '../combat/CombatManager.js';
 import { getActiveMonkStance } from '../combat/MonkStances.js';
 import { TalentManager } from '../combat/Talents.js';
 import { BoonManager } from './BoonManager.js';
-import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
+import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { getActiveSetTiers, getEquippedSetCounts } from './EquipmentSets.js';
 import { getPlayerRace } from './Races.js';
 import { RiftManager } from './RiftGenerator.js';
-import { Room } from './Room.js';
+import type { Room } from './Room.js';
 
 export const EQUIPMENT_SLOTS = [
   'LIGHT',

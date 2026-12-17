@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { AuditTargetType } from '../db/AuditLogger.js';
+import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { zones } from '../db/schema.js';
-import { LivePlayer } from '../world/Entities.js';
-import { ZoneRecord } from '../world/World.js';
-import { SessionRouter } from './ConnectionState.js';
-import { MenuEntry, MenuOlcState } from './MenuOlcBase.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { ZoneRecord } from '../world/World.js';
+import type { SessionRouter } from './ConnectionState.js';
+import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 export class ZoneEditState extends MenuOlcState {
   constructor(

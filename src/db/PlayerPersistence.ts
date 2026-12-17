@@ -1,9 +1,10 @@
 import { eq, sql } from 'drizzle-orm';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { db } from './index.js';
 import {
   characterAliases,
   characterBestiary,
+  characterFactions,
   characterKeyring,
   characterKnownRecipes,
   characterMaterials,
@@ -18,7 +19,6 @@ import {
   characterTalents,
   itemInstances,
   mercenaryEquipment,
-  characterFactions,
 } from './schema.js';
 
 export class PlayerPersistence {
@@ -289,9 +289,7 @@ export class PlayerPersistence {
         }
       }
       // Sync faction reputation standings
-      await tx
-        .delete(characterFactions)
-        .where(eq(characterFactions.characterId, player.characterId));
+      await tx.delete(characterFactions).where(eq(characterFactions.characterId, player.characterId));
 
       if (player.reputation.size > 0) {
         await tx.insert(characterFactions).values(
@@ -302,7 +300,6 @@ export class PlayerPersistence {
           })),
         );
       }
-
     });
   }
 }

@@ -1,5 +1,5 @@
-import { LivePlayer } from './Entities.js';
-import { Room } from './Room.js';
+import type { LivePlayer } from './Entities.js';
+import type { Room } from './Room.js';
 
 export interface MountDef {
   key: string;

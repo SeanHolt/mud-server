@@ -1,7 +1,12 @@
-import { LiveItem, LiveMob, LivePlayer } from './Entities.js';
+import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { MercenaryManager } from './MercenaryManager.js';
-import { Room } from './Room.js';
-import { ItemTemplate, World } from './World.js';
+import type { Room } from './Room.js';
+import type { ItemTemplate, World } from './World.js';
+
+export function hasRequiredLevel(player: LivePlayer, requiredLevel: number): boolean {
+  if (player.role === 'ADMIN' || player.role === 'BUILDER') return true;
+  return player.level >= requiredLevel;
+}
 
 /**
  * Parses an optional repeat count argument (e.g., "5", "all", "max") clamped to [1, maxAllowed].
@@ -139,7 +144,11 @@ export function teleportPlayerToRoom(
   departMsg?: string,
   arriveMsg?: string,
 ): void {
-  movePlayerToRoom(player, destRoom, world, { departMsg, arriveMsg, notifyPlayerMercFollow: true });
+  movePlayerToRoom(player, destRoom, world, {
+    departMsg,
+    arriveMsg,
+    notifyPlayerMercFollow: true,
+  });
 }
 
 /**

@@ -1,4 +1,4 @@
-import { LiveItem, LivePlayer } from './Entities.js';
+import type { LiveItem, LivePlayer } from './Entities.js';
 
 export const MAX_RELIC_LEVEL = 10;
 export const SOULFORGE_GOLD_COST = 1000;
@@ -50,7 +50,7 @@ export class RelicManager {
 
   public static findEquippedRelicItem(player: LivePlayer): LiveItem | undefined {
     const wielded = player.equipment['WIELD'];
-    if (wielded && wielded.properties.isRelic) return wielded;
+    if (wielded?.properties.isRelic) return wielded;
     return undefined;
   }
 

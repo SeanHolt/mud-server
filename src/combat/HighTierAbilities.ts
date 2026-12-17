@@ -1,10 +1,10 @@
-import { CommandRegistry } from '../commands/CommandRegistry.js';
+import type { CommandRegistry } from '../commands/CommandRegistry.js';
 import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
-import { LiveMob, LivePlayer } from '../world/Entities.js';
+import type { LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { calculateAbilityDamage as calcScaledDamage, registerActiveSkillCommands } from './AbilityHelpers.js';
 import { AffectManager } from './Affects.js';
-import { AbilityDef } from './Skills.js';
+import type { AbilityDef } from './Skills.js';
 
 export const HIGH_TIER_ABILITIES: Record<string, AbilityDef> = {
   // =========================================================================

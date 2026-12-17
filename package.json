@@ -16,14 +16,15 @@
     "db:expand:endgame": "tsx src/db/seedHighTierWorld.ts",
     "db:expand:quests": "tsx src/db/seedExpansionQuests.ts",
     "db:restore:exports": "tsx src/db/restoreExportedCharacters.ts",
-    "db:reset:all": "npm run db:push && npm run db:seed -- --fresh && npm run db:expand && npm run db:expand:endgame && npm run db:expand:quests && npm run db:restore:exports",
+    "db:reset:all": "npm run db:push && npm run db:seed -- --fresh && npm run db:expand && npm run db:expand:endgame && npm run db:expand:quests && npm run db:restore:exports && npm run db:seed:raids",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit --pretty",
     "lint": "biome check .",
-    "lint:fix": "biome format --write . && biome check --write --only=assist/source/organizeImports .",
+    "lint:fix": "biome format --write . && biome check --write --only=assist/source/organizeImports . && biome lint --write --unsafe --only=style/useImportType --only=style/useConst --only=style/useExponentiationOperator --only=complexity/useOptionalChain .",
     "knip": "knip",
-    "check": "npm run typecheck && npm run lint && npm run knip && npm test"
+    "check": "npm run typecheck && npm run lint && npm run knip && npm test",
+    "db:seed:raids": "tsx src/db/seedRaids.ts"
   },
   "keywords": [],
   "author": "",

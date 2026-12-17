@@ -1,4 +1,4 @@
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { MAX_PLAYER_LEVEL } from './CombatManager.js';
 
 export type ConstellationBranch = 'BULWARK' | 'EXECUTIONER' | 'ASTRAL';

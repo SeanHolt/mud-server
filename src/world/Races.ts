@@ -1,4 +1,4 @@
-import { LivePlayer } from './Entities.js';
+import type { LivePlayer } from './Entities.js';
 
 export type PlayerRace = 'HUMAN' | 'ELF' | 'DWARF' | 'HALFLING';
 

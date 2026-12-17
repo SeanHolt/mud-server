@@ -1,21 +1,22 @@
 import { eq } from 'drizzle-orm';
-import { AuditTargetType } from '../db/AuditLogger.js';
+import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import { characterMercenaries } from '../db/schema.js';
-import { SessionRouter } from '../states/ConnectionState.js';
-import { MenuEntry, MenuOlcState } from '../states/MenuOlcBase.js';
-import { LiveMercenary, LivePlayer, MercenaryRole } from '../world/Entities.js';
+import type { SessionRouter } from '../states/ConnectionState.js';
+import { type MenuEntry, MenuOlcState } from '../states/MenuOlcBase.js';
+import type { LiveMercenary, LivePlayer, MercenaryRole } from '../world/Entities.js';
 import { MERC_ROLE_TEMPLATES, MercenaryManager } from '../world/MercenaryManager.js';
 import {
   findInventoryItem,
   findOnlinePlayer,
   getEffectiveItemMinLevel,
+  hasRequiredLevel,
   isAtServiceHub,
   requireBuilder,
   resolveWearSlot,
 } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const VALID_ROLES: MercenaryRole[] = ['TANK', 'HEALER', 'DPS'];
 
@@ -63,7 +64,7 @@ export function registerMercenaryCommands(registry: CommandRegistry, router?: Se
       }
 
       const desiredLvl = parts[1] ? Number.parseInt(parts[1], 10) : player.level;
-      if (Number.isNaN(desiredLvl) || desiredLvl < 1 || desiredLvl > player.level) {
+      if (Number.isNaN(desiredLvl) || desiredLvl < 1 || !hasRequiredLevel(player, desiredLvl)) {
         player.session.sendLine(
           `{RMercenary contract level must be between 1 and your current level (${player.level}).{x`,
         );
@@ -243,7 +244,7 @@ export function registerMercenaryCommands(registry: CommandRegistry, router?: Se
           return;
         }
         const item = findInventoryItem(player, itemQuery);
-        if (!item || !item.wearSlot) {
+        if (!item?.wearSlot) {
           player.session.sendLine('You are not carrying a wearable or wieldable item by that name.');
           return;
         }

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { LiveMob, LivePlayer } from '../world/Entities.js';
+import type { LiveMob, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { Room } from '../world/Room.js';
-import { World } from '../world/World.js';
+import type { Room } from '../world/Room.js';
+import type { World } from '../world/World.js';
 import { AffectManager } from './Affects.js';
 
 export const BOSS_ABILITY_OPTIONS = [

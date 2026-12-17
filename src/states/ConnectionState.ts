@@ -1,6 +1,6 @@
-import { ClientSession } from '../network/ClientSession.js';
-import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
+import type { ClientSession } from '../network/ClientSession.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { World } from '../world/World.js';
 
 export interface ConnectionState {
   enter(session: ClientSession): void | Promise<void>;

@@ -9,7 +9,7 @@ describe('Hired AI NPC Mercenaries (Leveling, Gear, Combat AI & Death Penalty)',
 
     expect(MercenaryManager.getHireCost(10)).toBe(25000);
     const tank = MercenaryManager.buildScaledMercenary('TANK', 10, 'Vanguard Thorne');
-    tank.equipment['WIELD'] = {
+    tank.equipment.WIELD = {
       templateId: 5,
       keywords: 'steel sword',
       shortDesc: 'a steel sword',

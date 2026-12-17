@@ -74,8 +74,8 @@ describe('Inventory Bulk Filters (get all.<item>, drop all.<item>, wear all empt
 
     // wear all equips boots into empty FEET slot, but does NOT overwrite HEAD
     await registry.execute(hero, 'wear all', world);
-    expect(hero.equipment['HEAD']).toBe(existingHelm);
-    expect(hero.equipment['FEET']).toBe(emptySlotBoots);
+    expect(hero.equipment.HEAD).toBe(existingHelm);
+    expect(hero.equipment.FEET).toBe(emptySlotBoots);
     expect(hero.inventory).toContain(spareHelm);
 
     // get all.potion picks up both potions and leaves the rock

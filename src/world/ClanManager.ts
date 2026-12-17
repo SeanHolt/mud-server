@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { clanEquipmentDesigns } from '../db/schema.js';
-import { LivePlayer } from './Entities.js';
+import type { LivePlayer } from './Entities.js';
 import { Room } from './Room.js';
-import { World } from './World.js';
+import type { World } from './World.js';
 
 export const CLAN_FOUND_COST = 5000;
 export const CLAN_DESIGN_COST = 1500;

@@ -68,7 +68,7 @@ const SHOWCASE_TRIGGERS = [
 ];
 
 let triggers = loadTriggers();
-let triggerVars = loadTriggerVars();
+const triggerVars = loadTriggerVars();
 let sendCmdFn = null;
 let appendLocalFn = null;
 let renderListFn = null;

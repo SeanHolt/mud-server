@@ -1,7 +1,7 @@
 import { sprintf } from '../utils/sprintf.js';
-import { BOON_CATALOG, BoonKey, BoonManager } from '../world/BoonManager.js';
+import { BOON_CATALOG, type BoonKey, BoonManager } from '../world/BoonManager.js';
 import { findOnlinePlayer } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export function registerBoonCommands(registry: CommandRegistry): void {
   // Player & Staff command: inspect active realm-wide and personal divine blessings

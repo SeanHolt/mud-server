@@ -1,5 +1,5 @@
-import { AdminLogCategory, AdminLogManager } from '../world/AdminLogManager.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import { type AdminLogCategory, AdminLogManager } from '../world/AdminLogManager.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const ALL_CATEGORIES: AdminLogCategory[] = [
   'SYSTEM',

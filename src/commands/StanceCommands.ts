@@ -1,7 +1,7 @@
-import { getActiveMonkStance, MONK_STANCES, MonkStanceDef } from '../combat/MonkStances.js';
+import { getActiveMonkStance, MONK_STANCES, type MonkStanceDef } from '../combat/MonkStances.js';
 import { ItemStats } from '../world/ItemStats.js';
-import { findInventoryItem, getEffectiveItemMinLevel } from '../world/PlayerUtils.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import { findInventoryItem, getEffectiveItemMinLevel, hasRequiredLevel } from '../world/PlayerUtils.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { getPlayerTier } from './RemortCommands.js';
 
 const DUAL_WIELD_CLASSES = new Set(['WARRIOR', 'ROGUE', 'RANGER', 'PALADIN']);
@@ -49,7 +49,7 @@ export function registerStanceCommands(registry: CommandRegistry): void {
         return;
       }
 
-      if (player.level < chosen.minLevel) {
+      if (!hasRequiredLevel(player, chosen.minLevel)) {
         player.session.sendLine(`{RYou must reach Level ${chosen.minLevel} to adopt ${chosen.name}.{x`);
         return;
       }
@@ -101,7 +101,7 @@ export function registerStanceCommands(registry: CommandRegistry): void {
 
       const tier = getPlayerTier(player);
       const effMinLevel = getEffectiveItemMinLevel(item, tier);
-      if (player.level < effMinLevel && player.role === 'PLAYER') {
+      if (!hasRequiredLevel(player, effMinLevel)) {
         player.session.sendLine(
           `{RYou must be at least Level ${effMinLevel} to off-hand ${item.shortDesc}.{x`,
         );

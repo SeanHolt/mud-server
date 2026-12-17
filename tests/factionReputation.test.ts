@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
-import { FactionManager } from '../src/world/FactionManager.js';
-import { NpcAiManager } from '../src/engine/NpcAiManager.js';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
+import { NpcAiManager } from '../src/engine/NpcAiManager.js';
+import { FactionManager } from '../src/world/FactionManager.js';
+import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('NPC Faction Reputation, Dynamic KOS & Vendor Standing', () => {
   it('shifts standing & rival spillover on kills, triggers KOS aggro when Hated, and adjusts vendor trade/prices', async () => {
@@ -46,5 +46,46 @@ describe('NPC Faction Reputation, Dynamic KOS & Vendor Standing', () => {
     await registry.execute(player, 'list', world);
     const out = (player.session as unknown as { sentLines: string[] }).sentLines.join('\n');
     expect(out).toContain('do not deal with');
+  });
+  it('awards positive faction standing and rival spillover when completing a quest', async () => {
+    const { world, room } = createTestWorld();
+    const giver = createTestMob({
+      templateId: 77,
+      keywords: 'captain valen',
+      shortDesc: 'Captain Valen',
+      aiFlags: ['SENTINEL', 'FACTION_MIDGAARD'],
+    });
+    room.mobs.set(giver.instanceId, giver);
+
+    world.quests.set(901, {
+      id: 901,
+      giverMobId: 77,
+      name: 'Clear the Outskirts',
+      introText: 'Help us!',
+      progressText: 'Defeat 1 bandit.',
+      completeText: 'Well done!',
+      minLevel: 1,
+      questType: 'KILL_MOB',
+      targetId: 5,
+      targetCount: 1,
+      expReward: 200,
+      goldReward: 50,
+      itemRewardId: null,
+    });
+
+    const player = createTestPlayer();
+    player.flags['quest_901'] = 'ACTIVE';
+    player.flags['quest_901_count'] = 1;
+    room.players.set(player.characterId, player);
+
+    const startMidgaard = FactionManager.getStanding(player, 'MIDGAARD');
+    const startSyndicate = FactionManager.getStanding(player, 'SYNDICATE');
+
+    const registry = new CommandRegistry();
+    await registry.execute(player, 'talk captain', world);
+
+    expect(player.flags.quest_901).toBe('COMPLETED');
+    expect(FactionManager.getStanding(player, 'MIDGAARD')).toBeGreaterThan(startMidgaard);
+    expect(FactionManager.getStanding(player, 'SYNDICATE')).toBeLessThan(startSyndicate);
   });
 });

@@ -1,9 +1,9 @@
 import { db } from '../db/index.js';
 import { notes, playerMail } from '../db/schema.js';
-import { ClientSession } from '../network/ClientSession.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { ClientSession } from '../network/ClientSession.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { PlayingState } from './CharacterStates.js';
-import { ConnectionState, SessionRouter } from './ConnectionState.js';
+import type { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 export type ComposeTarget =
   | { kind: 'NOTE'; boardName: string; subject: string }

@@ -1,8 +1,8 @@
-import { AuditLogger, AuditTargetType } from '../db/AuditLogger.js';
-import { ClientSession } from '../network/ClientSession.js';
-import { LivePlayer } from '../world/Entities.js';
+import { AuditLogger, type AuditTargetType } from '../db/AuditLogger.js';
+import type { ClientSession } from '../network/ClientSession.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { PlayingState } from './CharacterStates.js';
-import { ConnectionState, SessionRouter } from './ConnectionState.js';
+import type { ConnectionState, SessionRouter } from './ConnectionState.js';
 
 export type MenuInputMode =
   | { kind: 'MAIN' }
@@ -41,6 +41,10 @@ export abstract class MenuOlcState implements ConnectionState {
     snapshot: Record<string, unknown>;
   };
 
+  protected getParentState(): ConnectionState | null {
+    return null;
+  }
+
   private async commitWithAudit(): Promise<void> {
     const before = this.getAuditTarget();
     await this.saveToDatabase();
@@ -66,7 +70,8 @@ export abstract class MenuOlcState implements ConnectionState {
         `  {G[${entry.key.padStart(2)}]{x ${entry.label.padEnd(18)}: {W${entry.valuePreview()}{x`,
       );
     }
-    session.sendLine(`  {R[ 0]{x Exit Editor`);
+    const exitLabel = this.getParentState() ? 'Back to Previous Menu' : 'Exit Editor';
+    session.sendLine(`  {R[ 0]{x ${exitLabel}`);
     session.send('Select option: ');
   }
 
@@ -175,7 +180,13 @@ export abstract class MenuOlcState implements ConnectionState {
 
     // MAIN MENU
     if (trimmed === '0' || trimmed.toLowerCase() === 'done') {
-      this.router.setState(session, new PlayingState(this.player));
+      const parent = this.getParentState();
+      if (parent) {
+        this.router.world.rebuildSpawnIndex();
+        this.router.setState(session, parent);
+      } else {
+        this.router.setState(session, new PlayingState(this.player));
+      }
       return;
     }
 

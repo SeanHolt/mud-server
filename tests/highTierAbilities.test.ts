@@ -5,14 +5,14 @@ import { createTestMob, createTestPlayer, createTestWorld } from './helpers/test
 
 describe('High-Tier Class Abilities (Levels 25 -> MAX_PLAYER_LEVEL)', () => {
   it('merges all 34 new Warrior, Mage, Cleric, and Rogue abilities into ABILITIES up to MAX_PLAYER_LEVEL', () => {
-    expect(ABILITIES['whirlwind']?.minLevel).toBe(25);
-    expect(ABILITIES['worldbreaker']?.minLevel).toBe(MAX_PLAYER_LEVEL);
+    expect(ABILITIES.whirlwind?.minLevel).toBe(25);
+    expect(ABILITIES.worldbreaker?.minLevel).toBe(MAX_PLAYER_LEVEL);
     expect(ABILITIES['meteor swarm']?.minLevel).toBe(55);
-    expect(ABILITIES['supernova']?.minLevel).toBe(MAX_PLAYER_LEVEL);
+    expect(ABILITIES.supernova?.minLevel).toBe(MAX_PLAYER_LEVEL);
     expect(ABILITIES['mass heal']?.minLevel).toBe(35);
-    expect(ABILITIES['apotheosis']?.minLevel).toBe(MAX_PLAYER_LEVEL);
-    expect(ABILITIES['eviscerate']?.minLevel).toBe(55);
-    expect(ABILITIES['nightfall']?.minLevel).toBe(MAX_PLAYER_LEVEL);
+    expect(ABILITIES.apotheosis?.minLevel).toBe(MAX_PLAYER_LEVEL);
+    expect(ABILITIES.eviscerate?.minLevel).toBe(55);
+    expect(ABILITIES.nightfall?.minLevel).toBe(MAX_PLAYER_LEVEL);
   });
 
   it('executes AoE and Apex abilities cleanly against room targets', () => {
@@ -34,7 +34,7 @@ describe('High-Tier Class Abilities (Levels 25 -> MAX_PLAYER_LEVEL)', () => {
     expect(mob1.hp).toBeLessThan(2000);
     expect(mob2.hp).toBeLessThan(2000);
 
-    ABILITIES['supernova'].execute(mage, mob1, room);
+    ABILITIES.supernova.execute(mage, mob1, room);
     expect(mob1.hp).toBeLessThan(mob2.hp);
   });
 });

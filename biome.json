@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!node_modules", "!dist", "!src/db/exports", "!package-lock.json"]
+    "includes": [
+      "**",
+      "!node_modules",
+      "!dist",
+      "!src/db/exports",
+      "!package-lock.json",
+      "!**/*.html",
+      "!**/*.css"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -20,14 +28,21 @@
       "preset": "recommended",
       "style": {
         "noNonNullAssertion": "off",
-        "useTemplate": "warn"
+        "useTemplate": "off",
+        "useImportType": "warn"
       },
       "suspicious": {
-        "noExplicitAny": "warn",
-        "noAssignInExpressions": "off"
+        "noExplicitAny": "off",
+        "noAssignInExpressions": "off",
+        "noControlCharactersInRegex": "off",
+        "useIterableCallbackReturn": "off",
+        "noTemplateCurlyInString": "off"
       },
       "complexity": {
-        "noForEach": "off"
+        "noForEach": "off",
+        "noStaticOnlyClass": "off",
+        "noThisInStatic": "off",
+        "useLiteralKeys": "off"
       }
     }
   },

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { World } from '../world/World.js';
+import type { World } from '../world/World.js';
 import { AdminApiHandler } from './AdminApiHandler.js';
 import { BuilderApiHandler } from './BuilderApiHandler.js';
 

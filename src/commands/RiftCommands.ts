@@ -1,7 +1,7 @@
 import { FeatureFlags } from '../engine/FeatureFlags.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { RiftManager } from '../world/RiftGenerator.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { GroupManager } from './GroupCommands.js';
 
 export function registerRiftCommands(registry: CommandRegistry): void {

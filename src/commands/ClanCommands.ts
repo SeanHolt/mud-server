@@ -5,7 +5,7 @@ import { characters, clanEquipmentDesigns, clanMembers, clans } from '../db/sche
 import { CLAN_DESIGN_COST, CLAN_FOUND_COST, ClanManager } from '../world/ClanManager.js';
 import { DungeonManager } from '../world/DungeonManager.js';
 import { RiftManager } from '../world/RiftGenerator.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 const VALID_CLAN_SLOTS = [
   'WIELD',

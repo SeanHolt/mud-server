@@ -1,6 +1,6 @@
-import { LiveMob, LivePlayer } from '../world/Entities.js';
-import { MobTemplate } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LiveMob, LivePlayer } from '../world/Entities.js';
+import type { MobTemplate } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export type ElementType = 'FIRE' | 'ICE' | 'LIGHTNING' | 'HOLY' | 'SHADOW' | 'PHYSICAL';
 

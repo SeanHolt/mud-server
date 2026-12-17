@@ -1,6 +1,6 @@
 import { getExpForNextLevel } from '../combat/CombatManager.js';
 import { getPlayerTier, getRemortCount } from '../commands/RemortCommands.js';
-import { LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { MercenaryManager } from '../world/MercenaryManager.js';
 import { stripRomColorTags } from '../world/PlayerUtils.js';

@@ -1,5 +1,5 @@
 import { sprintf } from '../utils/sprintf.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 
 export function registerQuestFinderCommands(registry: CommandRegistry): void {
   registry.register(

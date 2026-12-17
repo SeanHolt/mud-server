@@ -1,5 +1,5 @@
-import net from 'node:net';
-import { ClientSession } from './ClientSession.js';
+import type net from 'node:net';
+import type { ClientSession } from './ClientSession.js';
 
 const IAC = 255;
 const DONT = 254;

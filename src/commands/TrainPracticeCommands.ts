@@ -1,8 +1,8 @@
-import { ABILITIES, CharacterClass } from '../combat/Skills.js';
+import { ABILITIES, type CharacterClass } from '../combat/Skills.js';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
-import { LivePlayer } from '../world/Entities.js';
-import { World } from '../world/World.js';
-import { CommandRegistry } from './CommandRegistry.js';
+import type { LivePlayer } from '../world/Entities.js';
+import type { World } from '../world/World.js';
+import type { CommandRegistry } from './CommandRegistry.js';
 import { getRetainedSkills } from './RemortCommands.js';
 
 export const MAX_STAT_VALUE = 25;

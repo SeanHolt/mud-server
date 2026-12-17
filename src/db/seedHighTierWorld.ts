@@ -3,6 +3,7 @@ import { eq, like } from 'drizzle-orm';
 import { MAX_PLAYER_LEVEL } from '../combat/CombatManager.js';
 import { db, pool } from './index.js';
 import { roomTemplates } from './schema.js';
+import { seedLevel110MythicZone } from './seedLevel110Zone.js';
 import { seedProceduralZone } from './ZoneSeederBuilder.js';
 
 interface EndgameZoneDef {
@@ -369,19 +370,26 @@ async function seedHighTierWorld() {
     highNexusExits[portalKey] = { targetRoomId: res.entranceRoomId };
   }
 
-  const portalLines = ALL_ENDGAME_ZONES.map(
-    (t, idx) => `  {Mapex${idx + 1}{x -> ${t.name} (Lvl ${t.minLevel}-${t.maxLevel})`,
-  ).join('\r\n');
+  const mythicZone = await seedLevel110MythicZone(highNexusRoom.id);
+  highNexusExits['apex16'] = { targetRoomId: mythicZone.entranceRoomId };
+
+  const portalLines = [
+    ...ALL_ENDGAME_ZONES.map(
+      (t, idx) => `  {Mapex${idx + 1}{x -> ${t.name} (Lvl ${t.minLevel}-${t.maxLevel})`,
+    ),
+    `  {Rapex16{x -> ${mythicZone.name} (Lvl 108-115 — Mythic Rare-Load Raid Zone)`,
+  ].join('\r\n');
+
   await db
     .update(roomTemplates)
     .set({
       exits: highNexusExits,
-      description: `Fifteen radiant cosmic archways lead to Level 50-${MAX_PLAYER_LEVEL} & Re-Tier domains (type 'apex1' through 'apex15' to enter, or '${returnDirToParent}' to return):\r\n${portalLines}`,
+      description: `Sixteen radiant cosmic archways lead to Level 50-115 & Re-Tier domains (type 'apex1' through 'apex16' to enter, or '${returnDirToParent}' to return):\r\n${portalLines}`,
     })
     .where(eq(roomTemplates.id, highNexusRoom.id));
 
   console.log(
-    '\nHigh-Tier World Expansion Complete! Added 15 Endgame zones (825 rooms) via High Astral Sanctum.',
+    '\nHigh-Tier World Expansion Complete! Added 16 Endgame & Mythic zones (880 rooms) via High Astral Sanctum.',
   );
   await pool.end();
 }
