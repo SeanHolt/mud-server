@@ -1,3 +1,4 @@
+import { GmcpEmitter } from '../network/GmcpEmitter.js';
 import type { LivePlayer } from '../world/Entities.js';
 import { FactionManager } from '../world/FactionManager.js';
 import type { World } from '../world/World.js';
@@ -100,6 +101,8 @@ export class NpcAiManager {
           mob.roomId = destRoom.id;
           destRoom.mobs.set(mob.instanceId, mob);
           destRoom.broadcast(`${mob.shortDesc} arrives.`);
+          GmcpEmitter.broadcastRoomInfo(room, world);
+          GmcpEmitter.broadcastRoomInfo(destRoom, world);
         }
       }
     }

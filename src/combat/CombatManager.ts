@@ -6,10 +6,12 @@ import { getMentorXpMultiplier } from '../commands/MentorCommands.js';
 import { QuestTracker } from '../commands/QuestCommands.js';
 import { getSkillProficiency, tryImproveSkillPassive } from '../commands/TrainPracticeCommands.js';
 import { ScriptRunner } from '../engine/ScriptRunner.js';
+import { GmcpEmitter } from '../network/GmcpEmitter.js';
 import { AdminLogManager } from '../world/AdminLogManager.js';
 import { BoonManager } from '../world/BoonManager.js';
 import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
 import { DungeonManager } from '../world/DungeonManager.js';
+import { EndlessTowerManager } from '../world/EndlessTowerManager.js';
 import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { FactionManager } from '../world/FactionManager.js';
 import { ItemStats } from '../world/ItemStats.js';
@@ -344,6 +346,9 @@ export class CombatManager {
         if (ItemStats.hasAffect(targetPlayer, 'SANCTUARY')) {
           damage = Math.max(1, Math.floor(damage * 0.65));
         }
+        if (ItemStats.hasAffect(targetPlayer, 'ICESHIELD')) {
+          damage = Math.max(1, Math.floor(damage * 0.9));
+        }
         const targetTalents = TalentManager.getBonuses(targetPlayer);
         if (targetTalents.damageMitigationPct > 0) {
           const mitMult = Math.max(0.25, 1 - targetTalents.damageMitigationPct / 100);
@@ -378,6 +383,40 @@ export class CombatManager {
           if (mob.hp <= 0) {
             this.handleMobDeath(targetPlayer, mob, room, world);
             continue;
+          }
+        }
+        if (mob.hp > 0 && ItemStats.hasAffect(targetPlayer, 'FIRESHIELD')) {
+          let fireReflect = Math.max(12 + targetPlayer.level, Math.floor(damage * 0.25));
+          if (mob.aiFlags.includes('WEAK_FIRE')) fireReflect = Math.floor(fireReflect * 1.4);
+          if (mob.aiFlags.includes('RES_FIRE')) fireReflect = Math.max(1, Math.floor(fireReflect * 0.5));
+          mob.hp -= fireReflect;
+          targetPlayer.session.sendLine(
+            `{RYour Fireshield sears ${mob.shortDesc} for ${fireReflect} fire damage!{x`,
+          );
+          if (mob.hp <= 0) {
+            this.handleMobDeath(targetPlayer, mob, room, world);
+            continue;
+          }
+        }
+        if (mob.hp > 0 && ItemStats.hasAffect(targetPlayer, 'ICESHIELD')) {
+          let iceReflect = Math.max(10 + targetPlayer.level, Math.floor(damage * 0.2));
+          if (mob.aiFlags.includes('WEAK_ICE')) iceReflect = Math.floor(iceReflect * 1.4);
+          if (mob.aiFlags.includes('RES_ICE')) iceReflect = Math.max(1, Math.floor(iceReflect * 0.5));
+          mob.hp -= iceReflect;
+          targetPlayer.session.sendLine(
+            `{CYour Iceshield pierces ${mob.shortDesc} for ${iceReflect} frost damage!{x`,
+          );
+          if (mob.hp <= 0) {
+            this.handleMobDeath(targetPlayer, mob, room, world);
+            continue;
+          }
+        }
+        if (targetPlayer.hp > 0 && ItemStats.hasAffect(targetPlayer, 'REGENERATION')) {
+          const maxHp = ItemStats.getEffectiveMaxHp(targetPlayer);
+          if (targetPlayer.hp < maxHp) {
+            const regenAmt = Math.min(maxHp - targetPlayer.hp, 25 + targetPlayer.level);
+            targetPlayer.hp += regenAmt;
+            targetPlayer.session.sendLine(`{GYour Regeneration aura restores ${regenAmt} health!{x`);
           }
         }
         void ScriptRunner.trigger('ON_FIGHT_TICK', 'MOB', mob.templateId, {
@@ -476,6 +515,7 @@ export class CombatManager {
       MercenaryManager.awardMercenaryExp(killer, activeMerc, mercExpShare);
       FactionManager.onMobKilled(killer, mob, world);
       RaidManager.onRaidBossKilled(mob, room);
+      EndlessTowerManager.onMobKilledInTower(mob, room, world);
     }
 
     BestiaryTracker.recordKill(killer, mob);
@@ -495,6 +535,7 @@ export class CombatManager {
     ];
 
     LootGenerator.createAndProcessCorpse(killer, mob, room, corpseContents);
+    GmcpEmitter.broadcastRoomInfo(room, world);
     QuestTracker.onMobKilled(killer, mob.templateId, world);
 
     // Check immediate level-up for solo or party recipients under Level 50

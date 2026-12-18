@@ -7,7 +7,10 @@ import { db, pool } from './index.js';
 import {
   characterFactions,
   characterMercenaries,
+  characterSkills,
+  characterSpellbook,
   characters,
+  characterTalents,
   itemInstances,
   itemTemplates,
   mercenaryEquipment,
@@ -34,6 +37,63 @@ export async function restoreAllExportedCharacterGear(): Promise<void> {
       const [charRow] = await db.select().from(characters).where(eq(characters.name, snap.name));
       if (!charRow) continue;
 
+      // 1. Restore core character progression, stats, vitals, currencies & flags
+      await db
+        .update(characters)
+        .set({
+          characterClass: snap.characterClass,
+          level: snap.level,
+          exp: snap.exp,
+          hp: snap.hp,
+          maxHp: snap.maxHp,
+          mana: snap.mana,
+          maxMana: snap.maxMana,
+          moves: snap.moves,
+          maxMoves: snap.maxMoves,
+          gold: snap.gold,
+          bankGold: snap.bankGold,
+          trains: snap.trains,
+          practices: snap.practices,
+          talentPoints: snap.talentPoints,
+          ascensionExp: snap.ascensionExp,
+          ...(snap.paragon ? { paragon: snap.paragon } : {}),
+          ...(Array.isArray(snap.evolvedSkills) ? { evolvedSkills: snap.evolvedSkills } : {}),
+          stats: snap.stats,
+          flags: snap.flags,
+        })
+        .where(eq(characters.id, charRow.id));
+
+      // 2. Restore skills, talents & Wizard spellbook
+      if (snap.skills && typeof snap.skills === 'object') {
+        await db.delete(characterSkills).where(eq(characterSkills.characterId, charRow.id));
+        const skillRows = Object.entries(snap.skills).map(([skillName, proficiency]) => ({
+          characterId: charRow.id,
+          skillName,
+          proficiency,
+        }));
+        if (skillRows.length > 0) await db.insert(characterSkills).values(skillRows);
+      }
+
+      if (snap.talents && typeof snap.talents === 'object') {
+        await db.delete(characterTalents).where(eq(characterTalents.characterId, charRow.id));
+        const talentRows = Object.entries(snap.talents).map(([nodeKey, rank]) => ({
+          characterId: charRow.id,
+          nodeKey,
+          rank,
+        }));
+        if (talentRows.length > 0) await db.insert(characterTalents).values(talentRows);
+      }
+
+      if (snap.spellbook) {
+        await db.delete(characterSpellbook).where(eq(characterSpellbook.characterId, charRow.id));
+        await db.insert(characterSpellbook).values({
+          characterId: charRow.id,
+          scribedSpells: snap.spellbook.scribedSpells ?? [],
+          memorizedSpells: snap.spellbook.memorizedSpells ?? [],
+        });
+      }
+
+      // 3. Restore equipped & inventory item instances
       await db.delete(itemInstances).where(eq(itemInstances.ownerCharacterId, charRow.id));
 
       const rowsToInsert = [
@@ -115,7 +175,7 @@ export async function restoreAllExportedCharacterGear(): Promise<void> {
       }
 
       console.log(
-        `  [Restore] Restored ${snap.equipment.length} equipped & ${snap.inventory.length} inventory item(s) for ${snap.name}.`,
+        `  [Restore] Restored ${snap.name} (Lvl ${snap.level} ${snap.characterClass}, ${snap.equipment.length} equipped, ${snap.inventory.length} inv).`,
       );
     } catch (err) {
       console.warn(`  [Restore] Failed processing ${file}:`, err);

@@ -44,9 +44,11 @@
 - `clans`, `clanMembers`, `clanEquipmentDesigns`: Player Clans (`LEADER` | `OFFICER` | `MEMBER`), private Clan Halls (`-50000 - clan.id`), and level-budgeted custom Clan Armory blueprints (confiscated automatically upon leave/kick)
 - `characterSpellbook`: `characterId` (PK), `scribedSpells` (JSONB `string[]`), `memorizedSpells` (JSONB `string[]`), `updatedAt`
 - `characterMercenaries` & `mercenaryEquipment`: Persistent contracted AI mercenaries per character (up to 1 of each role: `TANK`, `HEALER`, `DPS`; max 1 active at a time), tracking `level`, `exp`, `hp`/`maxHp`, `mana`/`maxMana`, `stats` (JSONB), `isSummoned`, `isIncapacitated`, and full 16-slot equipment (`mercenaryId`, `slot`, `templateId`, `customName`, `overrides`)
-
-* `characterFactions`: Persistent NPC faction standings per character (`characterId`, `factionKey`, `standing` from `-3000` Hated to `+3000` Exalted)
-* `raidWings`: PostgreSQL-persisted endgame raid wings (`id`, `wingKey`, `name`, `minLevel`, `recommendedPlayers`, `description`, and JSONB `bosses` array with `bossKey`, `level`, `maxHp`, `damageDice`, `tokenReward`, `telegraphSpell`, `telegraphDamage`, `aiFlags`)
+- `characterFactions`: Persistent NPC faction standings per character (`characterId`, `factionKey`, `standing` from `-3000` Hated to `+3000` Exalted)
+- `raidWings`: PostgreSQL-persisted endgame raid wings (`id`, `wingKey`, `name`, `minLevel`, `recommendedPlayers`, `description`, and JSONB `bosses` array with `bossKey`, `level`, `maxHp`, `damageDice`, `tokenReward`, `telegraphSpell`, `telegraphDamage`, `aiFlags`)
+- `helpEntries`: PostgreSQL-backed dynamic help & lore entries (`id`, `topic` unique, `category`, JSONB `aliases`, `usage`, `description`, `builderOnly`, `updatedAt`)
+- `socials`: PostgreSQL-backed custom social emotes (`id`, `verb` unique, `charNoArg`, `othersNoArg`, `charFound`, `othersFound`, `victFound`, `charAuto`, `othersAuto`)
+- `factions`: PostgreSQL-backed realm factions (`id`, `factionKey` unique, `name`, `description`, JSONB `rivals`, JSONB `allies`, `defaultStanding`)
 
 ## 3. Codebase & Module Architecture
 
@@ -54,10 +56,14 @@
 
 - `index.ts` & `schema.ts`: PostgreSQL pool + Drizzle schema definitions.
 - `PlayerPersistence.ts`: `savePlayer(player)` — atomically persists character vitals, stats, inventory/equipment, talents, keyring, skills, paragon ranks, evolved skills, professions, materials, known recipes, relics, mounts, and aliases.
-- `seed.ts`, `seedWorldData.ts`, `seedCatalogData.ts`: `npm run db:seed [-- --fresh]` — seeds 4 core zones, 42 rooms, 22 mobs with explicit `LOOT_*` drop tables & Boss Abilities, 27 items (including the 5-piece `CelestialAscendant` endgame set), quests, recipes, plus `admin`/`admin123` (`Aurelius`) and `player`/`player123` (`Roland` + `Mordist`).
+
+* `src/db/seedAll.ts` & `src/db/seeds/01_zones.ts` .. `09_accounts.ts` (`npm run db:seed` / `npm run db:seed:all` / `npm run db:reset:all`): Modular OLC-domain seeder suite populating core zones, rooms, equipment sets & items, mobs, room spawns + `mobLoads`, quests, crafting recipes, endgame raid wings, default accounts (`admin`/`admin123`, `player`/`player123`), and `src/db/exports/*_seed.ts` character snapshots in strict foreign-key dependency order.
+
 - `seedExpandedWorld.ts`: `npm run db:expand` — generates 18 original, copyright-free zones spanning Levels 1–50 (`55` rooms each = `990` rooms, `180` items, `~880` live mob spawns & Boss encounters) connected via the _Grand Astral Nexus of Realms_ north of Town Square (`#1`).
 - `seedHighTierWorld.ts` & `seedExpansionQuests.ts`: `npm run db:expand:endgame` generates 15 original Level 50–100 & Re-Tier endgame zones (`825` rooms); `npm run db:expand:quests` auto-generates 2 thematic quests (Cull + Boss Bounty) for every expansion zone Quartermaster from Level 1 to 100; `npm run db:reset:all` runs a full schema push + fresh base seed + all world and quest expansions.
 - `src/importers/DikuRomParser.ts`, `CircleMudParser.ts`, `importCli.ts`: `npm run db:import -- <file>` — imports legacy ROM 2.4 `.are` and CircleMUD `.wld`/`.mob`/`.obj`/`.zon` world files into PostgreSQL.
+
+* `src/db/seedAll.ts` (`npm run db:seed:all` / `npm run db:reset:all`): Unified 6-stage seeder pipeline running `seed.ts --fresh` -> `seedExpandedWorld.ts` -> `seedHighTierWorld.ts` (including `seedLevel110Zone.ts`) -> `seedExpansionQuests.ts` -> `seedRaids.ts` -> `restoreExportedCharacters.ts` in strict foreign-key dependency order.
 
 ### Networking, Utils & Web Interfaces (`src/network/`, `src/utils/`, `public/`)
 
@@ -129,13 +135,23 @@
 - [x] Add Level 108–115 Mythic Endgame Zone _The Astral Throne of Eternity_ (`src/db/seedLevel110Zone.ts` hooked via `apex16` in `seedHighTierWorld.ts` — 55 rooms, Level 108–115 mobs & boss _Chronarch Vael'thar_, 6-piece `EternityAscendant` set, and 18 rare-load items covering all 17 equipment slots)
 - [x] Implement Multi-Wing Endgame Raids with Weekly Lockouts, Interruptible Boss Casts & Raid Set Tokens (`RaidManager.ts`, `RaidCommands.ts`: `raid [list|enter|leave|tokens|redeem]`, `interrupt`, 3 instanced 3-boss raid wings `void_vault`, `shattered_sun`, `astral_core`, and `tests/endgameRaids.test.ts`)
 - [x] Migrate Endgame Raid Wings into PostgreSQL (`raidWings` table, `src/db/seedRaids.ts` / `npm run db:seed:raids`, `World.raidWings` hydration, and OasisOLC `raidedit <wingKey>` + `RaidBossEditSubMenuState` editor)
+- [x] Upgrade Web Client Tactical Sidebar (`public/index.html`, `public/js/hud.js`) with live GMCP Active Mercenary Vitals (`#merc-card`), Combat Target HP% + `Interrupt`/`Flee` action buttons, and real-time `Char.Status` Attributes/AC/Hitroll/Damroll & `NL` XP grid (`#stats-card`)
+- [x] Broadcast real-time GMCP `Room.Info` updates (`GmcpEmitter.emitRoomInfo` & `broadcastRoomInfo`) on mob deaths (`CombatManager.ts`), NPC wandering (`NpcAiManager.ts`), and player room transitions (`PlayerUtils.ts`) so Web Client NPC/item/player lists update live without requiring `look`
+- [x] Restore zone doors to their default `CLOSED` / `LOCKED` state on periodic and admin `zreset` zone resets (`World.defaultRoomDoorFlags` + `World.resetZone()` + `tests/zoneResetDoors.test.ts`)
+- [x] Add `resets` (`resetlist`) builder command in `src/commands/OlcCommands.ts` displaying all zone mob spawns, `[E]` equipped & `[I]` inventory item load rates, `[O]` ground object spawns, and `[D]` door reset states
+- [x] Add OasisOLC `shopedit <mobTemplateId>` (`src/states/ShopEditState.ts`, `OlcCommands.ts`) for live shopkeeper stock management, buy/sell price multipliers (`SHOP_BUY_<pct>` / `SHOP_SELL_<pct>`), and operating hours (`SHOP_HOURS_<open>_<close>`)
+- [x] Add OasisOLC `helpedit <topic|create <newTopic>>`, `helpdel <topic>`, and `helpimport [overwrite]` converter (`helpEntries` table, `src/states/HelpEditState.ts`, `World.helpEntries` cache, and live DB-first lookup in `CommandRegistry.ts` `help`)
+- [x] Add OasisOLC `socialedit <verb|create <newVerb>>`, `socialdel <verb>`, `socialimport`, and player `socials` command (`socials` table, `SocialManager.ts` with default Diku/ROM socials, `SocialEditState.ts`, and `CommandRegistry.ts` fallback execution)
+- [x] Add OasisOLC `factionedit <KEY|create <NEW_KEY>>`, `factiondel <KEY>`, and `factionimport` (`factions` table, `src/states/FactionEditState.ts`, `World.factions` cache, and live DB-merged diplomacy in `FactionManager.ts` & `FactionCommands.ts`)
+- [x] Implement Endless Astral Spire Challenge (`EndlessTowerManager.ts`, `TowerCommands.ts`: `tower [start|leave|loot|roll|pass|shop|redeem]`, auto-advancing floors with escalating mobs & every-5th-floor bosses, post-climb group loot roll queue, Tower Tokens, full 17-slot floor-scaled `AstralSpire` set gear + 16-piece capstone set bonus + `tests/endlessTower.test.ts`)
+- [x] Implement reactive & sustain combat affects (`FIRESHIELD` 25% melee fire reflection, `ICESHIELD` 10% melee mitigation + 20% frost reflection, and `REGENERATION` per-round HP restore) in `CombatManager.ts` alongside castable class spells `fireshield`, `iceshield`, and `regeneration` in `Skills.ts`
 
 * **Tooling & Diagnostics:** `tsx` for dev/seed execution, `Vitest` (`tests/*.test.ts`), `Biome` (`biome.json`, `npm run lint` / `npm run lint:fix`), `Knip` (`knip.json`, `npm run knip`), and strict TypeScript Compiler Diagnostics (`npm run typecheck`, unified via `npm run check`)
 
 ### Upcoming Feature Ideas
 
-- [ ] **Hired AI NPC Mercenaries** (`hire <tank|healer|dps>`, `mercenary`, `dismiss` — solo dungeon companions that tank, heal, or deal DPS)
 - [ ] **Monster Taming & Evolving Combat Pets** (`characterPets` table, `tame`, `pet`, `order <attack|guard|stay>`)
 - [ ] **Ambient Traps, Detection & Rogue Disarming** (`TRAP_*` room/door/chest flags, `disarm`)
 - [ ] **Moon Phases & Zodiac Shrine Blessings** (`AtmosphereManager` lunar cycle, `stargaze`, `pray`)
 - [ ] **Automated Elimination Bracket Tournaments** (`tournament create/join/start` in `ArenaManager`)
+- [ ] Add OasisOLC `mountedit <mountKey>` (PostgreSQL-backed Mounts, Stables & Travel Perks Editor)

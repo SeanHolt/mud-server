@@ -149,6 +149,48 @@
           <div class="bar-bg">
             <div id="target-fill" class="bar-fill"></div>
           </div>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <button type="button" class="mini-btn" data-cmd="interrupt" style="flex:1;">Interrupt</button>
+            <button type="button" class="mini-btn atk" data-cmd="flee" style="flex:1;">Flee</button>
+          </div>
+        </div>
+
+        <div class="hud-card" id="merc-card" style="display:none;">
+          <div class="hud-title">
+            <span id="merc-name-label">Mercenary</span><span id="merc-role-lvl">--</span>
+          </div>
+          <div class="vital-label">
+            <span>Merc HP</span><span id="merc-hp-text">--/--</span>
+          </div>
+          <div class="bar-bg">
+            <div id="merc-hp-fill" class="bar-fill" style="background:#3fb950;"></div>
+          </div>
+          <div class="vital-label" style="margin-top:4px;">
+            <span>Merc Mana</span><span id="merc-mana-text">--/--</span>
+          </div>
+          <div class="bar-bg">
+            <div id="merc-mana-fill" class="bar-fill" style="background:#58a6ff;"></div>
+          </div>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <button type="button" class="mini-btn" data-cmd="merc status" style="flex:1;">Status</button>
+            <button type="button" class="mini-btn" data-cmd="merc eq" style="flex:1;">Gear</button>
+          </div>
+        </div>
+
+        <div class="hud-card" id="stats-card">
+          <div class="hud-title">
+            <span>Character Stats</span><span id="stat-nl-label">NL: --</span>
+          </div>
+          <div id="stats-grid" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; font-size:0.75rem; color:#c9d1d9;">
+            <span>STR: <strong id="st-str">--</strong></span>
+            <span>DEX: <strong id="st-dex">--</strong></span>
+            <span>CON: <strong id="st-con">--</strong></span>
+            <span>INT: <strong id="st-int">--</strong></span>
+            <span>WIS: <strong id="st-wis">--</strong></span>
+            <span>AC: <strong id="st-ac">--</strong></span>
+            <span>HIT: <strong id="st-hit">--</strong></span>
+            <span>DAM: <strong id="st-dam">--</strong></span>
+          </div>
         </div>
 
         <div class="hud-card">

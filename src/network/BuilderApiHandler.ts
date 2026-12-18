@@ -1,53 +1,14 @@
-import { randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type http from 'node:http';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { accounts, itemTemplates, mobTemplates, roomSpawns, roomTemplates, zones } from '../db/schema.js';
+import { itemTemplates, mobTemplates, roomSpawns, roomTemplates, zones } from '../db/schema.js';
 import { Room } from '../world/Room.js';
 import type { World } from '../world/World.js';
-
-function verifyPassword(password: string, stored: string): boolean {
-  const [salt, key] = stored.split(':');
-  if (!salt || !key) return false;
-  const derived = scryptSync(password, salt, 64);
-  return timingSafeEqual(Buffer.from(key, 'hex'), derived);
-}
+import { authenticateStaffAccount, readJsonBody, sendJson } from './AdminApiHandler.js';
 
 async function authenticateStaff(req: http.IncomingMessage): Promise<boolean> {
-  const authHeader = req.headers['authorization'] ?? '';
-  if (!authHeader.startsWith('Basic ')) return false;
-  const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');
-  const sep = decoded.indexOf(':');
-  if (sep === -1) return false;
-
-  const username = decoded.slice(0, sep).toLowerCase();
-  const password = decoded.slice(sep + 1);
-  const [acc] = await db.select().from(accounts).where(eq(accounts.username, username));
-  if (!acc || acc.isBanned) return false;
-  if (acc.role !== 'BUILDER' && acc.role !== 'ADMIN') return false;
-  return verifyPassword(password, acc.passwordHash);
-}
-
-function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', (chunk) => {
-      raw += chunk;
-    });
-    req.on('end', () => {
-      try {
-        resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
-      } catch (err) {
-        reject(err);
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
-  res.writeHead(status, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(payload));
+  return (await authenticateStaffAccount(req, ['BUILDER', 'ADMIN'])) !== null;
 }
 
 export class BuilderApiHandler {

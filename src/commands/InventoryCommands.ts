@@ -10,13 +10,15 @@ import { addKeyToKeyring } from './KeyringCommands.js';
 import { getPlayerTier } from './RemortCommands.js';
 
 function matchItem(items: LiveItem[], keyword: string): LiveItem | undefined {
-  const kw = keyword.toLowerCase();
-  return items.find((item) =>
-    item.keywords
+  const kw = keyword.trim().toLowerCase();
+  return items.find((item) => {
+    const cleanShort = item.shortDesc
+      .replace(/\{[a-zA-Z]/g, '')
       .toLowerCase()
-      .split(/\s+/)
-      .some((k) => k.startsWith(kw)),
-  );
+      .replace(/[^a-z0-9\s]/g, ' ');
+    const searchable = `${item.keywords.toLowerCase()} ${cleanShort}`;
+    return searchable.split(/\s+/).some((k) => k.startsWith(kw));
+  });
 }
 const EQUIPMENT_DISPLAY_ORDER: Array<{ slot: string; label: string }> = [
   { slot: 'LIGHT', label: '<used as light>' },
@@ -36,6 +38,7 @@ const EQUIPMENT_DISPLAY_ORDER: Array<{ slot: string; label: string }> = [
   { slot: 'WIELD', label: '<wielded>' },
   { slot: 'SECOND', label: '<wielded off-hand>' },
   { slot: 'SHIELD', label: '<worn as shield>' },
+  { slot: 'HOLD', label: '<held>' },
 ];
 
 export function registerInventoryCommands(registry: CommandRegistry): void {
@@ -96,7 +99,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       if (trimmedGet === 'all' || trimmedGet.startsWith('all.')) {
         const subFilter = trimmedGet.startsWith('all.') ? trimmedGet.slice(4).trim() : '';
         const takeable = room.items.filter((i) => {
-          if (i.templateId === 0) return false; // skip corpses
+          if (i.templateId === 0 && i.itemType === 'CONTAINER' && !i.wearSlot) return false; // skip corpses
           if (!subFilter) return true;
           return matchItem([i], subFilter) !== undefined;
         });
@@ -348,6 +351,58 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
   );
 
   registry.register(
+    'junk',
+    (player, args) => {
+      const trimmed = args.trim();
+      if (!trimmed) {
+        player.session.sendLine('Usage: `junk <item> confirm` (Admins: `junk soulbound` or `junk <item>`)');
+        return;
+      }
+
+      const isAdmin = player.role === 'ADMIN';
+      const lower = trimmed.toLowerCase();
+
+      // Admin bulk cleanup: `junk soulbound` (or `junk all soulbound`)
+      if (lower === 'soulbound' || lower === 'all soulbound') {
+        if (!isAdmin) {
+          player.session.sendLine('{ROnly Admins can bulk-junk all soulbound items at once.{x');
+          return;
+        }
+        const boundItems = player.inventory.filter((i) => Boolean(i.properties.bound));
+        if (boundItems.length === 0) {
+          player.session.sendLine('You have no soulbound items in your inventory.');
+          return;
+        }
+        player.inventory = player.inventory.filter((i) => !i.properties.bound);
+        player.session.sendLine(
+          `{Y[Admin Junk] Destroyed ${boundItems.length} soulbound item(s) from your inventory.{x`,
+        );
+        return;
+      }
+
+      const hasConfirm = lower.endsWith(' confirm');
+      const itemQuery = hasConfirm ? trimmed.slice(0, -' confirm'.length).trim() : trimmed;
+      const item = matchItem(player.inventory, itemQuery);
+      if (!item) {
+        player.session.sendLine("You aren't carrying that.");
+        return;
+      }
+
+      if (!isAdmin && !hasConfirm) {
+        player.session.sendLine(
+          `{YWarning: Permanently destroying ${item.shortDesc} cannot be undone. Type \`junk ${itemQuery} confirm\` to proceed.{x`,
+        );
+        return;
+      }
+
+      player.inventory = player.inventory.filter((i) => i !== item);
+      player.session.sendLine(`{YYou permanently destroy ${item.shortDesc}.{x`);
+    },
+    ['destroy'],
+    { category: 'Items' },
+  );
+
+  registry.register(
     'wear',
     (player, args, world) => {
       if (!args) {
@@ -396,8 +451,45 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return true;
       };
 
+      const playerTier = getPlayerTier(player);
+      const scoreWearable = (it: LiveItem): number => {
+        const p = it.properties;
+        const minLvl = typeof p.minLevel === 'number' ? p.minLevel : 1;
+        const floorScale = typeof p.spireFloorScale === 'number' ? p.spireFloorScale : 0;
+        const ac = typeof p.ac === 'number' ? p.ac : 0;
+        const hit = typeof p.hitroll === 'number' ? p.hitroll : 0;
+        const dam = typeof p.damroll === 'number' ? p.damroll : 0;
+        const hp = typeof p.maxHp === 'number' ? p.maxHp : 0;
+        const mana = typeof p.maxMana === 'number' ? p.maxMana : 0;
+        let avgDmg = 0;
+        if (typeof p.damageDice === 'string') {
+          const m = /^(\d+)d(\d+)(?:\+(\d+))?$/i.exec(p.damageDice.trim());
+          if (m) {
+            avgDmg = Number(m[1]) * ((Number(m[2]) + 1) / 2) + Number(m[3] ?? 0);
+          }
+        }
+        let statSum = 0;
+        for (const k of ['str', 'dex', 'con', 'int', 'wis']) {
+          if (typeof p[k] === 'number') statSum += p[k] as number;
+        }
+        return (
+          minLvl * 100 +
+          floorScale * 25 +
+          ac * 8 +
+          avgDmg * 6 +
+          (hit + dam) * 12 +
+          statSum * 15 +
+          Math.floor((hp + mana) / 20)
+        );
+      };
+
+      const canEquipLevel = (it: LiveItem): boolean =>
+        hasRequiredLevel(player, getEffectiveItemMinLevel(it, playerTier));
+
       if (args.trim().toLowerCase() === 'all') {
-        const wearables = player.inventory.filter((i) => Boolean(i.wearSlot));
+        const wearables = player.inventory
+          .filter((i) => Boolean(i.wearSlot))
+          .sort((a, b) => scoreWearable(b) - scoreWearable(a));
         if (wearables.length === 0) {
           player.session.sendLine('You have nothing wearable in your inventory.');
           return;
@@ -412,16 +504,32 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return;
       }
 
-      const item = matchItem(player.inventory, args);
-      if (!item) {
+      const cleanQuery = args.trim().toLowerCase();
+      const allMatches = player.inventory.filter((it) => {
+        const cleanShort = it.shortDesc
+          .replace(/\{[a-zA-Z]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, ' ');
+        const searchable = `${it.keywords.toLowerCase()} ${cleanShort}`;
+        return searchable.split(/\s+/).some((k) => k.startsWith(cleanQuery));
+      });
+
+      if (allMatches.length === 0) {
         player.session.sendLine("You aren't carrying that.");
         return;
       }
-      if (!item.wearSlot) {
+
+      const wearableMatches = allMatches.filter((i) => Boolean(i.wearSlot));
+      if (wearableMatches.length === 0) {
         player.session.sendLine("You can't wear or wield that.");
         return;
       }
-      equipSingle(item);
+
+      const eligibleMatches = wearableMatches.filter(canEquipLevel);
+      const pool = eligibleMatches.length > 0 ? eligibleMatches : wearableMatches;
+      pool.sort((a, b) => scoreWearable(b) - scoreWearable(a));
+
+      equipSingle(pool[0]);
     },
     ['wield'],
     { category: 'Items' },
@@ -433,13 +541,34 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       return;
     }
     const equippedItems = Object.entries(player.equipment);
-    const kw = args.toLowerCase();
-    const match = equippedItems.find(([, item]) =>
-      item.keywords
+    const kw = args.trim().toLowerCase();
+
+    if (kw === 'all') {
+      if (equippedItems.length === 0) {
+        player.session.sendLine('You are not wearing or wielding anything.');
+        return;
+      }
+      for (const [slot, item] of equippedItems) {
+        delete player.equipment[slot];
+        player.inventory.push(item);
+        ItemStats.removeWearEffects(player, item);
+        player.session.sendLine(`You stop using ${item.shortDesc}.`);
+      }
+      world.rooms
+        .get(player.roomId)
+        ?.broadcast(`${player.name} removes all of their equipment.`, player.characterId);
+      return;
+    }
+
+    const match = equippedItems.find(([slot, item]) => {
+      if (slot.toLowerCase() === kw) return true;
+      const cleanShort = item.shortDesc
+        .replace(/\{[a-zA-Z]/g, '')
         .toLowerCase()
-        .split(/\s+/)
-        .some((k) => k.startsWith(kw)),
-    );
+        .replace(/[^a-z0-9\s]/g, ' ');
+      const searchable = `${item.keywords.toLowerCase()} ${cleanShort}`;
+      return searchable.split(/\s+/).some((k) => k.startsWith(kw));
+    });
 
     if (!match) {
       player.session.sendLine("You aren't wearing or wielding that.");

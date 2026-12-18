@@ -489,9 +489,7 @@ export type RoomSpawnRecord = typeof roomSpawns.$inferSelect;
 // --- PERSISTENT INSTANCES & CUSTOM SCRIPTS ---
 export const itemInstances = pgTable('item_instances', {
   id: serial('id').primaryKey(),
-  templateId: integer('template_id')
-    .references(() => itemTemplates.id, { onDelete: 'cascade' })
-    .notNull(),
+  templateId: integer('template_id').references(() => itemTemplates.id, { onDelete: 'cascade' }),
   ownerCharacterId: integer('owner_character_id').references(() => characters.id, { onDelete: 'cascade' }),
   containerInstanceId: integer('container_instance_id'),
   equippedSlot: varchar('equipped_slot', { length: 24 }),
@@ -678,3 +676,41 @@ export const characterMentorships = pgTable('character_mentorships', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   graduatedAt: timestamp('graduated_at'),
 });
+export const helpEntries = pgTable('help_entries', {
+  id: serial('id').primaryKey(),
+  topic: varchar('topic', { length: 64 }).notNull().unique(),
+  category: varchar('category', { length: 48 }).default('General').notNull(),
+  aliases: jsonb('aliases').$type<string[]>().default([]).notNull(),
+  usage: text('usage').notNull(),
+  description: text('description').notNull(),
+  builderOnly: boolean('builder_only').default(false).notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export type HelpEntryRecord = typeof helpEntries.$inferSelect;
+
+export const socials = pgTable('socials', {
+  id: serial('id').primaryKey(),
+  verb: varchar('verb', { length: 32 }).notNull().unique(),
+  charNoArg: text('char_no_arg').notNull(),
+  othersNoArg: text('others_no_arg').notNull(),
+  charFound: text('char_found').notNull(),
+  othersFound: text('others_found').notNull(),
+  victFound: text('vict_found').notNull(),
+  charAuto: text('char_auto').notNull(),
+  othersAuto: text('others_auto').notNull(),
+});
+
+export type SocialRecord = typeof socials.$inferSelect;
+
+export const factions = pgTable('factions', {
+  id: serial('id').primaryKey(),
+  factionKey: varchar('faction_key', { length: 24 }).notNull().unique(),
+  name: varchar('name', { length: 80 }).notNull(),
+  description: text('description').notNull(),
+  rivals: jsonb('rivals').$type<string[]>().default([]).notNull(),
+  allies: jsonb('allies').$type<string[]>().default([]).notNull(),
+  defaultStanding: integer('default_standing').default(0).notNull(),
+});
+
+export type FactionRecord = typeof factions.$inferSelect;

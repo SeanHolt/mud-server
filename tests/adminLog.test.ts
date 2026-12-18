@@ -4,14 +4,19 @@ import { CommandRegistry } from '../src/commands/CommandRegistry.js';
 import { AdminLogManager } from '../src/world/AdminLogManager.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
-describe('Admin Log Channel & Filtering', () => {
-  it('streams live logs only to subscribed ADMIN/BUILDER sessions and respects category filters', async () => {
+export function createWorldAndUsers() {
     AdminLogManager.clearHistory();
     const { world } = createTestWorld();
     const admin = createTestPlayer({ characterId: 1, name: 'Aurelius', role: 'ADMIN' });
     const mortal = createTestPlayer({ characterId: 2, name: 'Roland', role: 'PLAYER' });
     world.players.set(admin.characterId, admin);
     world.players.set(mortal.characterId, mortal);
+    return { world, admin, mortal }
+}
+describe('Admin Log Channel & Filtering', () => {
+  it('streams live logs only to subscribed ADMIN/BUILDER sessions and respects category filters', async () => {
+    AdminLogManager.clearHistory();
+    const { world, admin, mortal } = createWorldAndUsers()
 
     const registry = new CommandRegistry();
     registerAdminLogCommands(registry);

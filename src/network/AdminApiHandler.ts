@@ -16,7 +16,10 @@ function verifyPassword(password: string, stored: string): boolean {
   return timingSafeEqual(Buffer.from(key, 'hex'), derived);
 }
 
-async function authenticateAdmin(req: http.IncomingMessage): Promise<string | null> {
+export async function authenticateStaffAccount(
+  req: http.IncomingMessage,
+  allowedRoles: ReadonlyArray<'BUILDER' | 'ADMIN'>,
+): Promise<string | null> {
   const authHeader = req.headers['authorization'] ?? '';
   if (!authHeader.startsWith('Basic ')) return null;
   const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf8');
@@ -26,11 +29,11 @@ async function authenticateAdmin(req: http.IncomingMessage): Promise<string | nu
   const username = decoded.slice(0, sep).toLowerCase();
   const password = decoded.slice(sep + 1);
   const [acc] = await db.select().from(accounts).where(eq(accounts.username, username));
-  if (!acc || acc.isBanned || acc.role !== 'ADMIN') return null;
+  if (!acc || acc.isBanned || !allowedRoles.includes(acc.role as 'BUILDER' | 'ADMIN')) return null;
   return verifyPassword(password, acc.passwordHash) ? acc.username : null;
 }
 
-function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+export function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
@@ -47,7 +50,7 @@ function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown
   });
 }
 
-function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
+export function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(payload));
 }
@@ -63,7 +66,7 @@ export class AdminApiHandler {
       return true;
     }
 
-    const adminName = await authenticateAdmin(req);
+    const adminName = await authenticateStaffAccount(req, ['ADMIN']);
     if (!adminName) {
       sendJson(res, 401, { error: 'Unauthorized: ADMIN credentials required.' });
       return true;

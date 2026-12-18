@@ -1,4 +1,6 @@
+import { AtmosphereManager } from '../engine/AtmosphereManager.js';
 import { ScriptRunner } from '../engine/ScriptRunner.js';
+import { parseShopConfigFromFlags } from '../states/ShopEditState.js';
 import type { LiveMob, LivePlayer } from '../world/Entities.js';
 import { FACTIONS, FactionManager } from '../world/FactionManager.js';
 import { ItemStats } from '../world/ItemStats.js';
@@ -13,13 +15,11 @@ function findShopkeeper(player: LivePlayer, world: World): LiveMob | undefined {
 }
 
 function getShopStock(shopkeeper: LiveMob, world: World): ItemTemplate[] {
+  const cfg = parseShopConfigFromFlags(shopkeeper.aiFlags);
   const stock: ItemTemplate[] = [];
-  for (const flag of shopkeeper.aiFlags) {
-    if (flag.startsWith('SHOP_')) {
-      const id = Number.parseInt(flag.slice(5), 10);
-      const proto = world.itemPrototypes.get(id);
-      if (proto) stock.push(proto);
-    }
+  for (const id of cfg.stockItemIds) {
+    const proto = world.itemPrototypes.get(id);
+    if (proto) stock.push(proto);
   }
   return stock;
 }
@@ -27,22 +27,57 @@ function getShopStock(shopkeeper: LiveMob, world: World): ItemTemplate[] {
 function getItemValue(props: Record<string, unknown>): number {
   return typeof props.value === 'number' ? props.value : 10;
 }
+
+function isShopOpenNow(openHour: number | null, closeHour: number | null): boolean {
+  if (openHour === null || closeHour === null) return true;
+  const h = AtmosphereManager.hour;
+  if (openHour <= closeHour) {
+    return h >= openHour && h < closeHour;
+  }
+  return h >= openHour || h < closeHour;
+}
+
 function checkVendorStanding(
   player: LivePlayer,
   keeper: LiveMob,
   world: World,
-): { allowed: boolean; multiplier: number; factionLabel?: string } {
+): { allowed: boolean; buyMultiplier: number; sellMultiplier: number; factionLabel?: string } {
+  const cfg = parseShopConfigFromFlags(keeper.aiFlags);
+  const shopBuyMult = cfg.buyPct / 100;
+  const shopSellMult = cfg.sellPct / 100;
+
+  if (!isShopOpenNow(cfg.openHour, cfg.closeHour)) {
+    const openStr = `${String(cfg.openHour).padStart(2, '0')}:00`;
+    const closeStr = `${String(cfg.closeHour).padStart(2, '0')}:00`;
+    const nowStr = `${String(AtmosphereManager.hour).padStart(2, '0')}:00`;
+    player.session.sendLine(
+      `{Y${keeper.shortDesc} says, 'Sorry, we're closed right now! Come back between ${openStr} and ${closeStr} (current time: ${nowStr}).'{x`,
+    );
+    return { allowed: false, buyMultiplier: shopBuyMult, sellMultiplier: shopSellMult };
+  }
+
   const faction = FactionManager.getMobFaction(keeper, world);
-  if (!faction) return { allowed: true, multiplier: 1.0 };
+  if (!faction) {
+    return { allowed: true, buyMultiplier: shopBuyMult, sellMultiplier: shopSellMult };
+  }
   const tier = FactionManager.getPlayerTierForFaction(player, faction);
   const fName = FACTIONS[faction].name;
   if (!tier.canTrade) {
     player.session.sendLine(
       `{R${keeper.shortDesc} glares at you: 'We do not deal with ${tier.name} enemies of ${fName}!' ({x`,
     );
-    return { allowed: false, multiplier: tier.priceMultiplier };
+    return {
+      allowed: false,
+      buyMultiplier: tier.priceMultiplier * shopBuyMult,
+      sellMultiplier: shopSellMult,
+    };
   }
-  return { allowed: true, multiplier: tier.priceMultiplier, factionLabel: `${fName} — ${tier.name}` };
+  return {
+    allowed: true,
+    buyMultiplier: tier.priceMultiplier * shopBuyMult,
+    sellMultiplier: shopSellMult,
+    factionLabel: `${fName} — ${tier.name}`,
+  };
 }
 
 export function registerShopCommands(registry: CommandRegistry): void {
@@ -57,7 +92,7 @@ export function registerShopCommands(registry: CommandRegistry): void {
 
     const stock = getShopStock(keeper, world);
     const repNote = standing.factionLabel
-      ? ` {D(${standing.factionLabel}: ${Math.round(standing.multiplier * 100)}% price){x`
+      ? ` {D(${standing.factionLabel}: ${Math.round(standing.buyMultiplier * 100)}% price){x`
       : '';
     player.session.sendLine(`\r\n{Y=== ${keeper.shortDesc}'s Wares ==={x${repNote}`);
     if (stock.length === 0) {
@@ -66,7 +101,7 @@ export function registerShopCommands(registry: CommandRegistry): void {
     }
 
     stock.forEach((item, idx) => {
-      const price = Math.max(1, Math.round(getItemValue(item.properties) * standing.multiplier));
+      const price = Math.max(1, Math.round(getItemValue(item.properties) * standing.buyMultiplier));
       player.session.sendLine(`  [{G${idx + 1}{x] ${item.shortDesc.padEnd(32)} - {Y${price} gold{x`);
     });
   });
@@ -86,7 +121,7 @@ export function registerShopCommands(registry: CommandRegistry): void {
 
     if (!proto) return player.session.sendLine(`${keeper.shortDesc} doesn't sell that.`);
 
-    const price = Math.max(1, Math.round(getItemValue(proto.properties) * standing.multiplier));
+    const price = Math.max(1, Math.round(getItemValue(proto.properties) * standing.buyMultiplier));
     if (player.gold < price) {
       player.session.sendLine(`{RYou need ${price} gold, but only have ${player.gold}.{x`);
       return;
@@ -118,7 +153,7 @@ export function registerShopCommands(registry: CommandRegistry): void {
       return;
     }
 
-    const offer = Math.max(1, Math.floor(getItemValue(item.properties) * 0.5));
+    const offer = Math.max(1, Math.floor(getItemValue(item.properties) * standing.sellMultiplier));
     player.inventory = player.inventory.filter((i) => i !== item);
     player.gold += offer;
 
@@ -193,7 +228,9 @@ export function registerShopCommands(registry: CommandRegistry): void {
       );
       if (!item) return player.session.sendLine("You aren't carrying that.");
 
-      const offer = Math.max(1, Math.floor(getItemValue(item.properties) * 0.5));
+      const standing = checkVendorStanding(player, keeper, world);
+      if (!standing.allowed) return;
+      const offer = Math.max(1, Math.floor(getItemValue(item.properties) * standing.sellMultiplier));
       player.session.sendLine(
         `{C${keeper.shortDesc} inspects ${item.shortDesc} and says, 'I'll give you ${offer} gold for it.'{x`,
       );

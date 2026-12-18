@@ -44,6 +44,7 @@ import { registerSocialCommands } from './SocialCommands.js';
 import { registerSpellbookCommands } from './SpellbookCommands.js';
 import { registerStanceCommands } from './StanceCommands.js';
 import { registerTalentCommands } from './TalentCommands.js';
+import { registerTowerCommands } from './TowerCommands.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
 import { registerWorkOrderCommands } from './WorkOrderCommands.js';
 
@@ -91,6 +92,7 @@ export function registerAllCoreCommands(registry: CommandRegistry): void {
   registerCharExportCommands(registry);
   registerStanceCommands(registry);
   registerFactionCommands(registry);
+  registerTowerCommands(registry);
 }
 
 export function registerAllRouterCommands(registry: CommandRegistry, router: SessionRouter): void {

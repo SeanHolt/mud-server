@@ -108,7 +108,7 @@ export class CharacterSelectState implements ConnectionState {
       db
         .select({ instance: itemInstances, template: itemTemplates })
         .from(itemInstances)
-        .innerJoin(itemTemplates, eq(itemInstances.templateId, itemTemplates.id))
+        .leftJoin(itemTemplates, eq(itemInstances.templateId, itemTemplates.id))
         .where(eq(itemInstances.ownerCharacterId, charRow.id)),
       db.select().from(characterBestiary).where(eq(characterBestiary.characterId, charRow.id)),
       db.select().from(characterAliases).where(eq(characterAliases.characterId, charRow.id)),
@@ -139,12 +139,51 @@ export class CharacterSelectState implements ConnectionState {
     const inventory: LiveItem[] = [];
     const equipment: Record<string, LiveItem> = {};
     for (const { instance, template } of ownedRows) {
-      const liveItem = createLiveItemFromPrototype(
-        template,
-        instance.overrides,
-        instance.customName,
-        instance.id,
-      );
+      let liveItem: LiveItem;
+      if (!template) {
+        const ov = (instance.overrides ?? {}) as Record<string, unknown>;
+        const cleanProps = { ...ov };
+        const keywords =
+          typeof ov._dynKeywords === 'string'
+            ? ov._dynKeywords
+            : (instance.customName ?? 'dynamic item')
+                .replace(/\{[a-zA-Z]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9\s]/g, '');
+        const longDesc =
+          typeof ov._dynLongDesc === 'string'
+            ? ov._dynLongDesc
+            : `${instance.customName ?? 'A custom item'} lies here.`;
+        const itemType = typeof ov._dynItemType === 'string' ? ov._dynItemType : 'ARMOR';
+        const wearSlot = typeof ov._dynWearSlot === 'string' ? ov._dynWearSlot : null;
+        const setName = typeof ov._dynSetName === 'string' ? ov._dynSetName : null;
+
+        delete cleanProps._dynKeywords;
+        delete cleanProps._dynLongDesc;
+        delete cleanProps._dynItemType;
+        delete cleanProps._dynWearSlot;
+        delete cleanProps._dynSetName;
+
+        liveItem = {
+          instanceId: instance.id,
+          templateId: 0,
+          keywords,
+          shortDesc: instance.customName ?? 'A custom item',
+          longDesc,
+          itemType,
+          wearSlot,
+          setName,
+          properties: cleanProps,
+        };
+      } else {
+        liveItem = createLiveItemFromPrototype(
+          template,
+          instance.overrides,
+          instance.customName,
+          instance.id,
+        );
+      }
+
       if (instance.equippedSlot) {
         equipment[instance.equippedSlot] = liveItem;
       } else {

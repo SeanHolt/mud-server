@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
+import { registerAllCoreCommands } from '../src/commands/index.js';
+import { registerRaidCommands } from '../src/commands/RaidCommands.js';
 import { RaidManager } from '../src/world/RaidManager.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
@@ -15,6 +17,8 @@ describe('Multi-Wing Endgame Raids, Interrupts & Weekly Lockout Tokens', () => {
     expect(leader.roomId).toBe(inst!.roomIds[0]);
 
     const registry = new CommandRegistry();
+    registerAllCoreCommands(registry);
+    registerRaidCommands(registry);
     // Move north into Boss 1 chamber
     await registry.execute(leader, 'north', world);
     const bossRoom = world.rooms.get(leader.roomId)!;

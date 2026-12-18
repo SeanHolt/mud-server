@@ -55,26 +55,33 @@ export class PlayerPersistence {
       // Sync owned inventory & equipped items
       await tx.delete(itemInstances).where(eq(itemInstances.ownerCharacterId, player.characterId));
 
+      const serializeItemRow = (item: LivePlayer['inventory'][number], equippedSlot: string | null) => {
+        const isDynamic = item.templateId <= 0;
+        const overrides = isDynamic
+          ? {
+              ...item.properties,
+              _dynKeywords: item.keywords,
+              _dynLongDesc: item.longDesc,
+              _dynItemType: item.itemType,
+              _dynWearSlot: item.wearSlot ?? null,
+              _dynSetName: item.setName ?? null,
+            }
+          : item.properties;
+        return {
+          templateId: isDynamic ? null : item.templateId,
+          ownerCharacterId: player.characterId,
+          equippedSlot,
+          customName: item.shortDesc,
+          overrides,
+        };
+      };
+
       const rowsToInsert: (typeof itemInstances.$inferInsert)[] = [];
       for (const item of player.inventory) {
-        const safeTemplateId = item.templateId > 0 ? item.templateId : 1;
-        rowsToInsert.push({
-          templateId: safeTemplateId,
-          ownerCharacterId: player.characterId,
-          equippedSlot: null,
-          customName: item.shortDesc,
-          overrides: item.properties,
-        });
+        rowsToInsert.push(serializeItemRow(item, null));
       }
       for (const [slot, item] of Object.entries(player.equipment)) {
-        const safeTemplateId = item.templateId > 0 ? item.templateId : 1;
-        rowsToInsert.push({
-          templateId: safeTemplateId,
-          ownerCharacterId: player.characterId,
-          equippedSlot: slot,
-          customName: item.shortDesc,
-          overrides: item.properties,
-        });
+        rowsToInsert.push(serializeItemRow(item, slot));
       }
 
       if (rowsToInsert.length > 0) {

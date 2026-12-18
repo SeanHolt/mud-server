@@ -5,6 +5,8 @@ import { ItemStats } from '../world/ItemStats.js';
 import { MercenaryManager } from '../world/MercenaryManager.js';
 import { stripRomColorTags } from '../world/PlayerUtils.js';
 import { getPlayerRace } from '../world/Races.js';
+import type { Room } from '../world/Room.js';
+import type { World } from '../world/World.js';
 
 export class GmcpEmitter {
   public static emitCharStatusAndBase(player: LivePlayer): void {
@@ -86,5 +88,45 @@ export class GmcpEmitter {
       mana: merc.mana,
       maxMana: MercenaryManager.getEffectiveMaxMana(merc),
     };
+  }
+  public static emitRoomInfo(player: LivePlayer, world: World, minimap?: unknown): void {
+    const room = world.rooms.get(player.roomId);
+    if (!room) return;
+
+    player.session.sendGmcp('Room.Info', {
+      id: room.id,
+      zoneId: room.zoneId,
+      zoneName: world.zones.get(room.zoneId)?.name ?? `Zone #${room.zoneId}`,
+      title: stripRomColorTags(room.title),
+      exits: Object.keys(room.exits),
+      mobs: Array.from(room.mobs.values()).map((m) => ({
+        keyword: m.keywords.split(/\s+/)[0] ?? 'mob',
+        name: stripRomColorTags(m.shortDesc),
+        level: m.level,
+        hp: m.hp,
+        maxHp: m.maxHp,
+        isShop: m.aiFlags.includes('SHOPKEEPER'),
+      })),
+      items: room.items.map((i) => ({
+        keyword: i.keywords.split(/\s+/)[0] ?? 'item',
+        name: stripRomColorTags(i.shortDesc),
+        isCorpse: i.templateId === 0 && i.itemType === 'CONTAINER',
+      })),
+      players: Array.from(room.players.values())
+        .filter((p) => p.characterId !== player.characterId)
+        .map((p) => ({
+          name: p.name,
+          level: p.level,
+          characterClass: p.characterClass,
+        })),
+      ...(minimap !== undefined ? { minimap } : {}),
+    });
+  }
+
+  public static broadcastRoomInfo(room: Room | undefined, world: World): void {
+    if (!room) return;
+    for (const p of room.players.values()) {
+      this.emitRoomInfo(p, world);
+    }
   }
 }

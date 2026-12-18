@@ -629,4 +629,51 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     usage: 'raidedit <wingKey>',
     description: 'Opens an OasisOLC editor for an endgame raid wing and its 3 bosses.',
   },
+  resets: {
+    usage: 'resets [zoneId]',
+    description:
+      'Lists all mob spawns, equipped/inventory mob item loads, ground item resets, and door states in a zone.',
+  },
+  shopedit: {
+    usage: 'shopedit <mobTemplateId>',
+    description:
+      'Opens an OasisOLC shopkeeper editor to configure stocked items, buy/sell markup rates, and operating hours.',
+  },
+  helpedit: {
+    usage: 'helpedit <topic> | helpedit create <newTopic>',
+    description:
+      'Opens an OasisOLC editor to create or customize PostgreSQL-backed help files and world lore entries.',
+  },
+  helpdel: {
+    usage: 'helpdel <topic>',
+    description: 'Deletes a custom or imported help entry from PostgreSQL.',
+  },
+  helpimport: {
+    usage: 'helpimport [overwrite]',
+    description:
+      'Converts all registered commands and CommandHelpCatalog descriptions into PostgreSQL help_entries rows.',
+  },
+  factionedit: {
+    usage: 'factionedit <FACTION_KEY> | factionedit create <NEW_KEY>',
+    description:
+      'Opens an OasisOLC editor to create or customize PostgreSQL-backed realm factions, starting standings, rivals, and allies.',
+  },
+  factiondel: {
+    usage: 'factiondel <FACTION_KEY>',
+    description: 'Deletes a custom faction record from PostgreSQL.',
+  },
+  factionimport: {
+    usage: 'factionimport',
+    description: 'Imports the 7 built-in realm factions into PostgreSQL for live OLC customization.',
+  },
+  tower: {
+    usage: 'tower [status|start|leave|loot|roll <#>|pass <#>|shop|redeem <slot>]',
+    description:
+      'Climbs the Endless Astral Spire with auto-advancing floors, group loot roll chests, and floor-scaled Tower Set gear.',
+  },
+  junk: {
+    usage: 'junk <item> confirm | junk soulbound (Admin)',
+    description:
+      'Permanently destroys an unwanted item (including soulbound gear) from your inventory. Admins can run `junk soulbound` to clear all soulbound items at once.',
+  },
 };

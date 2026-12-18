@@ -1,3 +1,4 @@
+import { GmcpEmitter } from '../network/GmcpEmitter.js';
 import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { MercenaryManager } from './MercenaryManager.js';
 import type { Room } from './Room.js';
@@ -135,6 +136,8 @@ export function movePlayerToRoom(
       player.session.sendLine(`{C${activeMerc.name} follows closely behind you.{x`);
     }
   }
+  GmcpEmitter.broadcastRoomInfo(oldRoom, world);
+  GmcpEmitter.broadcastRoomInfo(destRoom, world);
 }
 
 export function teleportPlayerToRoom(

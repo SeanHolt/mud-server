@@ -1,0 +1,15 @@
+{
+  "threshold": 15,
+  "minLines": 8,
+  "minTokens": 60,
+  "reporters": ["console"],
+  "ignore": [
+    "node_modules/**",
+    "dist/**",
+    "src/db/exports/**",
+    "src/db/seedWorldData.ts",
+    "src/db/seedCatalogData.ts",
+    "package-lock.json"
+  ],
+  "format": ["typescript", "javascript"]
+}

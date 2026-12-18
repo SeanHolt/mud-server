@@ -504,6 +504,88 @@ export const ABILITIES: Record<string, AbilityDef> = {
       room.broadcast(`${recipient.name} begins moving with blinding speed!`, recipient.characterId);
     },
   },
+  fireshield: {
+    name: 'fireshield',
+    classes: ['MAGE', 'WIZARD', 'NECROMANCER'],
+    minLevel: 28,
+    manaCost: 45,
+    waitTicks: 6,
+    targetType: 'SELF_OR_ALLY',
+    description:
+      'Surrounds the target in roaring flames for 3 minutes, reflecting 25% of incoming melee damage back as fire damage.',
+    execute(player, target, room) {
+      const recipient = target as LivePlayer;
+      AffectManager.applyToPlayer(recipient, {
+        type: 'FIRESHIELD',
+        label: 'Fireshield',
+        isDebuff: false,
+        durationSeconds: 180,
+      });
+      recipient.session.sendLine(
+        '{RRoaring tongues of flame erupt around your body, forming a blazing fireshield!{x',
+      );
+      if (recipient.characterId !== player.characterId) {
+        player.session.sendLine(`{RYou wreathe ${recipient.name} in a blazing shield of fire!{x`);
+      }
+      room.broadcast(`${recipient.name} is surrounded by a roaring shield of flames!`, recipient.characterId);
+    },
+  },
+  iceshield: {
+    name: 'iceshield',
+    classes: ['WIZARD', 'MAGE', 'CLERIC'],
+    minLevel: 32,
+    manaCost: 50,
+    waitTicks: 6,
+    targetType: 'SELF_OR_ALLY',
+    description:
+      'Encases the target in razor-sharp frost for 3 minutes, reducing melee damage by 10% and reflecting 20% back as ice damage.',
+    execute(player, target, room) {
+      const recipient = target as LivePlayer;
+      AffectManager.applyToPlayer(recipient, {
+        type: 'ICESHIELD',
+        label: 'Iceshield',
+        isDebuff: false,
+        durationSeconds: 180,
+      });
+      recipient.session.sendLine('{CShards of razor-sharp frost orbit your body in a crystalline barrier!{x');
+      if (recipient.characterId !== player.characterId) {
+        player.session.sendLine(
+          `{CYou surround ${recipient.name} with a protective barrier of razor frost!{x`,
+        );
+      }
+      room.broadcast(
+        `${recipient.name} is encircled by a shimmering shield of frost!`,
+        recipient.characterId,
+      );
+    },
+  },
+  regeneration: {
+    name: 'regeneration',
+    classes: ['DRUID', 'CLERIC', 'PALADIN', 'RANGER'],
+    minLevel: 26,
+    manaCost: 42,
+    waitTicks: 6,
+    targetType: 'SELF_OR_ALLY',
+    description:
+      'Infuses the target with surging vitality for 3 minutes, restoring health every combat round.',
+    execute(player, target, room) {
+      const recipient = target as LivePlayer;
+      AffectManager.applyToPlayer(recipient, {
+        type: 'REGENERATION',
+        label: 'Regeneration',
+        isDebuff: false,
+        durationSeconds: 180,
+      });
+      recipient.session.sendLine('{GWarm, restorative vitality courses through your veins!{x');
+      if (recipient.characterId !== player.characterId) {
+        player.session.sendLine(`{GYou channel a surging aura of regeneration into ${recipient.name}!{x`);
+      }
+      room.broadcast(
+        `${recipient.name} glows with a vibrant emerald aura of regeneration!`,
+        recipient.characterId,
+      );
+    },
+  },
 };
 
 import { HIGH_TIER_ABILITIES } from './HighTierAbilities.js';

@@ -6,8 +6,9 @@ import { updateAbilityData } from './modals.js';
 let latestVitals = null;
 
 export function renderMinimap(info) {
+  if (!Array.isArray(info.minimap)) return;
   const svg = document.getElementById('minimap-svg');
-  const nodes = info.minimap || [];
+  const nodes = info.minimap;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const step = 48;
   let markup = '';
@@ -153,17 +154,61 @@ export function handleGmcpPacket(pkg, data) {
       renderConstellation();
     }
 
+    const nlEl = document.getElementById('stat-nl-label');
+    if (nlEl && typeof data.nl === 'number') {
+      nlEl.textContent = `NL: ${data.nl.toLocaleString()} XP`;
+    }
+
     const tCard = document.getElementById('target-card');
     if (data.target) {
+      const pct = Math.max(
+        0,
+        Math.min(100, Math.round((data.target.hp / Math.max(1, data.target.maxHp)) * 100)),
+      );
       tCard.style.display = 'block';
       document.getElementById('target-name').textContent = data.target.name;
-      document.getElementById('target-lvl').textContent = `Lvl ${data.target.level}`;
+      document.getElementById('target-lvl').textContent = `Lvl ${data.target.level} (${pct}%)`;
       document.getElementById('target-hp-text').textContent =
         `${Math.max(0, data.target.hp)}/${data.target.maxHp}`;
-      document.getElementById('target-fill').style.width =
-        `${Math.max(0, Math.min(100, (data.target.hp / Math.max(1, data.target.maxHp)) * 100))}%`;
+      document.getElementById('target-fill').style.width = `${pct}%`;
     } else {
       tCard.style.display = 'none';
+    }
+
+    const mCard = document.getElementById('merc-card');
+    if (mCard) {
+      if (data.mercenary) {
+        const m = data.mercenary;
+        mCard.style.display = 'block';
+        document.getElementById('merc-name-label').textContent = m.name;
+        document.getElementById('merc-role-lvl').textContent = `L${m.level} ${m.role}`;
+        document.getElementById('merc-hp-text').textContent = `${Math.max(0, m.hp)}/${m.maxHp}`;
+        document.getElementById('merc-mana-text').textContent = `${Math.max(0, m.mana)}/${m.maxMana}`;
+        document.getElementById('merc-hp-fill').style.width =
+          `${Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100))}%`;
+        document.getElementById('merc-mana-fill').style.width =
+          `${Math.max(0, Math.min(100, (m.mana / Math.max(1, m.maxMana)) * 100))}%`;
+      } else {
+        mCard.style.display = 'none';
+      }
+    }
+  }
+
+  if (pkg === 'Char.Status' && data) {
+    const setStat = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined) el.textContent = String(val);
+    };
+    setStat('st-str', data.str);
+    setStat('st-dex', data.dex);
+    setStat('st-con', data.con);
+    setStat('st-int', data.int);
+    setStat('st-wis', data.wis);
+    setStat('st-ac', data.ac);
+    setStat('st-hit', data.hitroll >= 0 ? `+${data.hitroll}` : data.hitroll);
+    setStat('st-dam', data.damroll >= 0 ? `+${data.damroll}` : data.damroll);
+    if (typeof data.nl === 'number') {
+      setStat('stat-nl-label', `NL: ${data.nl.toLocaleString()} XP`);
     }
   }
 

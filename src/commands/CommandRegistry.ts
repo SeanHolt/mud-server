@@ -10,6 +10,7 @@ import { playerHouses } from '../db/schema.js';
 import { AtmosphereManager } from '../engine/AtmosphereManager.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
 import { ScriptRunner } from '../engine/ScriptRunner.js';
+import { GmcpEmitter } from '../network/GmcpEmitter.js';
 import type { SessionRouter } from '../states/ConnectionState.js';
 import { sprintf } from '../utils/sprintf.js';
 import { DungeonManager } from '../world/DungeonManager.js';
@@ -22,6 +23,7 @@ import { movePlayerToRoom, sendLinesPaged } from '../world/PlayerUtils.js';
 import { getPlayerRace } from '../world/Races.js';
 import { RiftManager } from '../world/RiftGenerator.js';
 import type { Room } from '../world/Room.js';
+import { SocialManager } from '../world/SocialManager.js';
 import type { World } from '../world/World.js';
 import { tryExecuteAlias } from './AliasCommands.js';
 import { COMMAND_HELP } from './CommandHelpCatalog.js';
@@ -32,6 +34,7 @@ import { QuestTracker } from './QuestCommands.js';
 import { getCompletedClasses, getRemortCount, getRetainedSkills } from './RemortCommands.js';
 
 export type CommandHandler = (player: LivePlayer, args: string, world: World) => void | Promise<void>;
+
 export interface CommandMeta {
   name: string;
   aliases: string[];
@@ -159,6 +162,7 @@ export class CommandRegistry {
         this.handleMove(player, verb, world);
         return;
       }
+      if (SocialManager.tryExecuteSocial(player, verb, args, world)) return;
       player.session.sendLine("Huh? Type 'help' for a list of commands.");
       return;
     }
@@ -532,11 +536,31 @@ export class CommandRegistry {
 
     this.register(
       'help',
-      (player, args) => {
+      (player, args, world) => {
         const isStaff = player.role === 'BUILDER' || player.role === 'ADMIN';
         const query = args.trim().toLowerCase();
 
         if (query) {
+          const dbHelp =
+            world.helpEntries.get(query) ??
+            Array.from(world.helpEntries.values()).find(
+              (h) =>
+                (!h.builderOnly || isStaff) &&
+                (h.topic === query || h.aliases.includes(query) || h.topic.startsWith(query)),
+            );
+
+          if (dbHelp && (!dbHelp.builderOnly || isStaff)) {
+            const aliasText = dbHelp.aliases.length > 0 ? dbHelp.aliases.join(', ') : 'None';
+            player.session.sendLine(`\r\n{Y=== Help: ${dbHelp.topic.toUpperCase()} ==={x`);
+            player.session.sendLine(
+              `  {WCategory   :{x {C${dbHelp.category}{x${dbHelp.builderOnly ? ' {R(Staff Only){x' : ''}`,
+            );
+            player.session.sendLine(`  {WAliases    :{x {c${aliasText}{x`);
+            player.session.sendLine(`  {WUsage      :{x ${dbHelp.usage}`);
+            player.session.sendLine(`  {WDescription:{x ${dbHelp.description}`);
+            return;
+          }
+
           const meta =
             this.registryMeta.find((m) => m.name === query || m.aliases.includes(query)) ??
             this.registryMeta.find((m) => m.name.startsWith(query));
@@ -634,7 +658,13 @@ export class CommandRegistry {
             }
           }
         }
-
+        const extraTopics = Array.from(world.helpEntries.values())
+          .filter((h) => (!h.builderOnly || isStaff) && !this.registryMeta.some((m) => m.name === h.topic))
+          .sort((a, b) => a.topic.localeCompare(b.topic));
+        if (extraTopics.length > 0) {
+          lines.push('\r\n  {Y[ Lore & Custom Guides ]{x');
+          lines.push(`    {W${extraTopics.map((h) => h.topic).join(', ')}{x`);
+        }
         lines.push('');
         player.session.sendPaged(lines);
       },
@@ -644,6 +674,35 @@ export class CommandRegistry {
         usage: 'help [command|spell|skill]',
         description:
           'Lists all available commands by category or displays detailed syntax and descriptions for any command, spell, or skill.',
+      },
+    );
+    this.register(
+      'socials',
+      (player, _args, world) => {
+        const verbs = Array.from(world.socials.keys()).sort();
+        if (verbs.length === 0) {
+          player.session.sendLine(
+            'No custom socials loaded yet. Staff can run `socialimport` to load defaults.',
+          );
+          return;
+        }
+        const cols = Math.max(3, Math.floor((player.session.terminalWidth - 4) / 15));
+        const lines = [`\r\n{Y=== Available Social Emotes (${verbs.length}) ==={x`];
+        for (let i = 0; i < verbs.length; i += cols) {
+          const row = verbs
+            .slice(i, i + cols)
+            .map((v) => sprintf('%-15.14s', `{c${v}{x`))
+            .join('');
+          lines.push(`  ${row.trimEnd()}`);
+        }
+        lines.push('\r\nUsage: `<socialVerb> [player|mob|self]` (e.g. `bow`, `highfive roland`)');
+        player.session.sendPaged(lines);
+      },
+      ['emotes'],
+      {
+        category: 'Social',
+        usage: 'socials',
+        description: 'Lists all available social emote verbs.',
       },
     );
 
@@ -867,34 +926,7 @@ export class CommandRegistry {
       }
     }
 
-    player.session.sendGmcp('Room.Info', {
-      id: room.id,
-      zoneId: room.zoneId,
-      zoneName: world.zones.get(room.zoneId)?.name ?? `Zone #${room.zoneId}`,
-      title: room.title.replace(/\{[a-zA-Z]/g, ''),
-      exits: Object.keys(room.exits),
-      mobs: Array.from(room.mobs.values()).map((m) => ({
-        keyword: m.keywords.split(/\s+/)[0] ?? 'mob',
-        name: m.shortDesc.replace(/\{[a-zA-Z]/g, ''),
-        level: m.level,
-        hp: m.hp,
-        maxHp: m.maxHp,
-        isShop: m.aiFlags.includes('SHOPKEEPER'),
-      })),
-      items: room.items.map((i) => ({
-        keyword: i.keywords.split(/\s+/)[0] ?? 'item',
-        name: i.shortDesc.replace(/\{[a-zA-Z]/g, ''),
-        isCorpse: i.templateId === 0 && i.itemType === 'CONTAINER',
-      })),
-      players: Array.from(room.players.values())
-        .filter((p) => p.characterId !== player.characterId)
-        .map((p) => ({
-          name: p.name,
-          level: p.level,
-          characterClass: p.characterClass,
-        })),
-      minimap: this.buildMinimapSnapshot(room, world),
-    });
+    GmcpEmitter.emitRoomInfo(player, world, this.buildMinimapSnapshot(room, world));
   }
 
   private async handleMove(player: LivePlayer, direction: string, world: World): Promise<void> {
@@ -1014,5 +1046,8 @@ export class CommandRegistry {
     if (xpLoss > 0) player.exp -= xpLoss;
     player.session.sendLine(`{YYou flee ${dir} from combat!${xpLoss > 0 ? ` (Lost ${xpLoss} XP)` : ''}{x`);
     return true;
+  }
+  public getRegisteredMetas(): CommandMeta[] {
+    return [...this.registryMeta];
   }
 }

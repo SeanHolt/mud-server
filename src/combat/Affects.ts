@@ -14,6 +14,8 @@ export type AffectType =
   | 'STUN'
   | 'BLINDNESS'
   | 'CHILLED'
+  | 'ICESHIELD'
+  | 'FIRESHIELD'
   | 'CURSE';
 
 export interface ActiveAffect {

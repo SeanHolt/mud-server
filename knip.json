@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com",
   "entry": [
     "src/index.ts",
-    "src/db/seed.ts",
+    "src/db/seedAll.ts",
     "src/db/importArea.ts",
     "src/db/seedExpandedWorld.ts",
     "src/db/seedHighTierWorld.ts",
@@ -14,5 +14,5 @@
   ],
   "project": ["src/**/*.ts", "public/js/**/*.js", "tests/**/*.ts"],
   "ignore": ["src/db/exports/**"],
-  "ignoreDependencies": ["tsx", "vite"]
+  "ignoreDependencies": ["tsx", "vite", "jscpd"]
 }

@@ -5,6 +5,8 @@ import { db } from '../db/index.js';
 import {
   dungeonTemplates,
   equipmentSets,
+  factions,
+  helpEntries,
   itemTemplates,
   mobTemplates,
   quests,
@@ -12,22 +14,29 @@ import {
   roomSpawns,
   roomTemplates,
   scripts,
+  socials,
   zones,
 } from '../db/schema.js';
 import type { SessionRouter } from '../states/ConnectionState.js';
 import { CraftEditState } from '../states/CraftEditState.js';
 import { DungeonEditState } from '../states/DungeonEditState.js';
+import { FactionEditState } from '../states/FactionEditState.js';
+import { HelpEditState, importCommandsToHelpEntries } from '../states/HelpEditState.js';
 import { ItemEditState, MobEditState } from '../states/OlcEntityStates.js';
 import { RoomEditState } from '../states/OlcStates.js';
 import { PlayerEditState } from '../states/PlayerEditState.js';
 import { QuestEditState } from '../states/QuestEditState.js';
 import { ScriptEditState } from '../states/ScriptEditState.js';
 import { SetEditState } from '../states/SetEditState.js';
+import { ShopEditState } from '../states/ShopEditState.js';
+import { SocialEditState } from '../states/SocialEditState.js';
 import { ZoneEditState } from '../states/ZoneEditState.js';
 import { sprintf } from '../utils/sprintf.js';
 import type { LivePlayer } from '../world/Entities.js';
+import { FactionManager } from '../world/FactionManager.js';
 import { createLiveItemFromPrototype } from '../world/PlayerUtils.js';
 import { Room } from '../world/Room.js';
+import { SocialManager } from '../world/SocialManager.js';
 import type { World } from '../world/World.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
@@ -821,6 +830,125 @@ export function registerOlcCommands(registry: CommandRegistry, router: SessionRo
     { category: 'OLC / Admin', builderOnly: true },
   );
 
+  registry.register(
+    'resets',
+    (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const targetZoneId = resolveTargetZoneId(player, args, world);
+      if (targetZoneId === null) return;
+
+      const zoneName = world.zones.get(targetZoneId)?.name ?? `Zone #${targetZoneId}`;
+      const zoneRoomIds = new Set(
+        Array.from(world.rooms.values())
+          .filter((r) => r.id > 0 && r.zoneId === targetZoneId)
+          .map((r) => r.id),
+      );
+
+      const spawns = Array.from(world.roomSpawns.values())
+        .filter((sp) => zoneRoomIds.has(sp.roomId))
+        .sort((a, b) => a.roomId - b.roomId || a.id - b.id);
+
+      const lines: string[] = [
+        sprintf(
+          '\r\n{Y=== Zone Resets for Zone #%d: %s (%d spawn rules) ==={x',
+          targetZoneId,
+          zoneName,
+          spawns.length,
+        ),
+      ];
+
+      if (spawns.length === 0) {
+        lines.push('  {DNo mob or ground item spawn rules configured in this zone.{x');
+      }
+
+      for (const sp of spawns) {
+        const roomTitle = world.rooms.get(sp.roomId)?.title ?? `Room #${sp.roomId}`;
+        const maxW = sp.maxWorld !== null && sp.maxWorld !== undefined ? String(sp.maxWorld) : 'Inf';
+        const rate = sp.loadChance ?? 100;
+
+        if (sp.kind === 'MOB') {
+          const mobName =
+            world.mobPrototypes.get(sp.templateId)?.shortDesc ?? `Unknown Mob #${sp.templateId}`;
+          lines.push(
+            sprintf(
+              '  {C[M]{x Mob {G#%-4d{x %-28.28s -> Room {W#%-4d{x (%s) {D[Room:%d Zone:%s %d%%]{x',
+              sp.templateId,
+              mobName,
+              sp.roomId,
+              roomTitle,
+              sp.maxRoom,
+              maxW,
+              rate,
+            ),
+          );
+          for (const load of sp.mobLoads ?? []) {
+            const itemName =
+              world.itemPrototypes.get(load.itemTemplateId)?.shortDesc ??
+              `Unknown Item #${load.itemTemplateId}`;
+            const tag = load.location === 'EQUIP' ? '{M[E]{x' : '{Y[I]{x';
+            lines.push(
+              sprintf(
+                '      %s Item {G#%-4d{x %-30.30s {D(%s | %d%% load){x',
+                tag,
+                load.itemTemplateId,
+                itemName,
+                load.location,
+                load.loadChance,
+              ),
+            );
+          }
+        } else {
+          const itemName =
+            world.itemPrototypes.get(sp.templateId)?.shortDesc ?? `Unknown Item #${sp.templateId}`;
+          lines.push(
+            sprintf(
+              '  {g[O]{x Obj {G#%-4d{x %-28.28s -> Room {W#%-4d{x (%s) {D[Room:%d Zone:%s %d%%]{x',
+              sp.templateId,
+              itemName,
+              sp.roomId,
+              roomTitle,
+              sp.maxRoom,
+              maxW,
+              rate,
+            ),
+          );
+        }
+      }
+
+      // Also list default doors in this zone that reset to CLOSED / LOCKED
+      const doorLines: string[] = [];
+      const sortedRooms = Array.from(world.rooms.values())
+        .filter((r) => r.id > 0 && r.zoneId === targetZoneId)
+        .sort((a, b) => a.id - b.id);
+      for (const r of sortedRooms) {
+        for (const [dir, ex] of Object.entries(r.exits)) {
+          if (ex.doorFlags?.includes('DOOR')) {
+            const keyNote = ex.keyItemId ? ` (Key #${ex.keyItemId})` : '';
+            doorLines.push(
+              sprintf(
+                '  {y[D]{x Room {W#%-4d{x %-6s -> Room #%-4d {D[%s]%s{x',
+                r.id,
+                dir,
+                ex.targetRoomId,
+                ex.doorFlags.join(', '),
+                keyNote,
+              ),
+            );
+          }
+        }
+      }
+
+      if (doorLines.length > 0) {
+        lines.push('\r\n{Y--- Zone Door Resets ---{x');
+        lines.push(...doorLines);
+      }
+
+      player.session.sendPaged(lines);
+    },
+    ['resetlist'],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
   // --- SAFE PROTOTYPE DELETION ---
   registry.register(
     'rdel',
@@ -1291,6 +1419,261 @@ export function registerOlcCommands(registry: CommandRegistry, router: SessionRo
       await db.delete(scripts).where(eq(scripts.id, id));
       world.activeScripts = world.activeScripts.filter((s) => s.id !== id);
       player.session.sendLine(`{YDeleted Script #${id}.{x`);
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
+  registry.register(
+    'shopedit',
+    async (player, args) => {
+      if (!isBuilder(player)) return;
+      const id = Number.parseInt(args.trim(), 10);
+      if (Number.isNaN(id)) return player.session.sendLine('Usage: shopedit <mobTemplateId>');
+      const [found] = await db.select().from(mobTemplates).where(eq(mobTemplates.id, id));
+      if (!found) return player.session.sendLine(`Mob #${id} not found.`);
+      router.setState(player.session, new ShopEditState(router, player, found));
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+  registry.register(
+    'helpedit',
+    async (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const raw = args.trim().toLowerCase();
+      if (!raw) {
+        return player.session.sendLine('Usage: helpedit <topic> OR helpedit create <newTopic>');
+      }
+
+      if (raw.startsWith('create ')) {
+        const topic = raw.slice(7).trim().replace(/\s+/g, '_');
+        if (!topic) return player.session.sendLine('Usage: helpedit create <newTopic>');
+        const [created] = await db
+          .insert(helpEntries)
+          .values({
+            topic,
+            category: 'Lore',
+            aliases: [],
+            usage: `help ${topic}`,
+            description: 'Enter lore or help text here.',
+            builderOnly: false,
+          })
+          .onConflictDoNothing()
+          .returning();
+        if (!created) {
+          return player.session.sendLine(`Help topic '${topic}' already exists. Use \`helpedit ${topic}\`.`);
+        }
+        world.helpEntries.set(created.topic, created);
+        router.setState(player.session, new HelpEditState(router, player, created));
+        return;
+      }
+
+      let found = world.helpEntries.get(raw);
+      if (!found) {
+        const meta = registry.getRegisteredMetas().find((m) => m.name === raw || m.aliases.includes(raw));
+        if (meta) {
+          await importCommandsToHelpEntries([meta], world, false);
+          found = world.helpEntries.get(meta.name);
+        }
+      }
+      if (!found) {
+        return player.session.sendLine(
+          `Help topic '${raw}' not found. Use \`helpedit create ${raw}\` to create it.`,
+        );
+      }
+      router.setState(player.session, new HelpEditState(router, player, found));
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
+  registry.register(
+    'helpdel',
+    async (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const topic = args.trim().toLowerCase();
+      if (!topic) return player.session.sendLine('Usage: helpdel <topic>');
+      const existing = world.helpEntries.get(topic);
+      if (!existing) return player.session.sendLine(`Help topic '${topic}' not found in database.`);
+      await db.delete(helpEntries).where(eq(helpEntries.id, existing.id));
+      world.helpEntries.delete(topic);
+      player.session.sendLine(`{YDeleted help entry '${topic}'.{x`);
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
+  registry.register(
+    'helpimport',
+    async (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const overwrite = args.trim().toLowerCase() === 'overwrite';
+      const stats = await importCommandsToHelpEntries(registry.getRegisteredMetas(), world, overwrite);
+      player.session.sendLine(
+        `{G[Help Import] Imported ${stats.inserted} new, updated ${stats.updated}, skipped ${stats.skipped} existing entries.{x`,
+      );
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+  registry.register(
+    'socialedit',
+    async (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const raw = args.trim().toLowerCase();
+      if (!raw) {
+        return player.session.sendLine('Usage: socialedit <verb> OR socialedit create <newVerb>');
+      }
+
+      if (raw.startsWith('create ')) {
+        const verb = raw
+          .slice(7)
+          .trim()
+          .replace(/[^a-z0-9_-]/g, '');
+        if (!verb) return player.session.sendLine('Usage: socialedit create <newVerb>');
+        const [created] = await db
+          .insert(socials)
+          .values({
+            verb,
+            charNoArg: `You ${verb}.`,
+            othersNoArg: `$n ${verb}s.`,
+            charFound: `You ${verb} at $N.`,
+            othersFound: `$n ${verb}s at $N.`,
+            victFound: `$n ${verb}s at you.`,
+            charAuto: `You ${verb} at yourself.`,
+            othersAuto: `$n ${verb}s at themselves.`,
+          })
+          .onConflictDoNothing()
+          .returning();
+        if (!created) {
+          return player.session.sendLine(`Social '${verb}' already exists. Use \`socialedit ${verb}\`.`);
+        }
+        world.socials.set(created.verb, created);
+        router.setState(player.session, new SocialEditState(router, player, created));
+        return;
+      }
+
+      const found = world.socials.get(raw);
+      if (!found) {
+        return player.session.sendLine(
+          `Social '${raw}' not found. Use \`socialedit create ${raw}\` or \`socialimport\`.`,
+        );
+      }
+      router.setState(player.session, new SocialEditState(router, player, found));
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
+  registry.register(
+    'socialdel',
+    async (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const verb = args.trim().toLowerCase();
+      if (!verb) return player.session.sendLine('Usage: socialdel <verb>');
+      const existing = world.socials.get(verb);
+      if (!existing) return player.session.sendLine(`Social '${verb}' not found.`);
+      await db.delete(socials).where(eq(socials.id, existing.id));
+      world.socials.delete(verb);
+      player.session.sendLine(`{YDeleted social '${verb}'.{x`);
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
+  registry.register(
+    'socialimport',
+    async (player, _args, world) => {
+      if (!isBuilder(player)) return;
+      const count = await SocialManager.importDefaultSocials(world);
+      player.session.sendLine(`{G[Social Import] Imported ${count} default MUD socials into PostgreSQL.{x`);
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+  registry.register(
+    'factionedit',
+    async (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const raw = args.trim();
+      if (!raw) {
+        const keys = Object.keys(FactionManager.getAllFactions(world)).join(', ');
+        player.session.sendLine('Usage: factionedit <FACTION_KEY> OR factionedit create <NEW_KEY>');
+        return player.session.sendLine(`  {CAvailable Faction Keys:{x ${keys}`);
+      }
+
+      if (raw.toLowerCase().startsWith('create ')) {
+        const key = raw
+          .slice(7)
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_]/g, '');
+        if (!key) return player.session.sendLine('Usage: factionedit create <NEW_KEY>');
+        const [created] = await db
+          .insert(factions)
+          .values({
+            factionKey: key,
+            name: key
+              .split('_')
+              .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+              .join(' '),
+            description: 'Enter faction lore and alignment details here.',
+            rivals: [],
+            allies: [],
+            defaultStanding: 0,
+          })
+          .onConflictDoNothing()
+          .returning();
+        if (!created) {
+          return player.session.sendLine(`Faction '${key}' already exists. Use \`factionedit ${key}\`.`);
+        }
+        world.factions.set(created.factionKey, created);
+        router.setState(player.session, new FactionEditState(router, player, created));
+        return;
+      }
+
+      const key = raw.toUpperCase();
+      let found = world.factions.get(key);
+      if (!found && FactionManager.getFactionDef(key, world)) {
+        await FactionManager.importDefaultFactions(world);
+        found = world.factions.get(key);
+      }
+      if (!found) {
+        return player.session.sendLine(
+          `Faction '${key}' not found. Use \`factionedit create ${key}\` or \`factionimport\`.`,
+        );
+      }
+      router.setState(player.session, new FactionEditState(router, player, found));
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
+  registry.register(
+    'factiondel',
+    async (player, args, world) => {
+      if (!isBuilder(player)) return;
+      const key = args.trim().toUpperCase();
+      if (!key) return player.session.sendLine('Usage: factiondel <FACTION_KEY>');
+      const existing = world.factions.get(key);
+      if (!existing) return player.session.sendLine(`Faction '${key}' not found in database.`);
+      await db.delete(factions).where(eq(factions.id, existing.id));
+      world.factions.delete(key);
+      player.session.sendLine(`{YDeleted faction '${key}' from PostgreSQL.{x`);
+    },
+    [],
+    { category: 'OLC / Admin', builderOnly: true },
+  );
+
+  registry.register(
+    'factionimport',
+    async (player, _args, world) => {
+      if (!isBuilder(player)) return;
+      const count = await FactionManager.importDefaultFactions(world);
+      player.session.sendLine(
+        `{G[Faction Import] Imported ${count} default realm factions into PostgreSQL.{x`,
+      );
     },
     [],
     { category: 'OLC / Admin', builderOnly: true },

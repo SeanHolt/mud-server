@@ -1,15 +1,16 @@
 import { sprintf } from '../utils/sprintf.js';
-import { FACTIONS, type FactionKey, FactionManager, REPUTATION_TIERS } from '../world/FactionManager.js';
+import { type FactionKey, FactionManager, REPUTATION_TIERS } from '../world/FactionManager.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
 export function registerFactionCommands(registry: CommandRegistry): void {
   registry.register(
     'reputation',
-    (player, args) => {
+    async (player, args, world) => {
+      const allFactions = FactionManager.getAllFactions(world);
       const query = args.trim().toUpperCase() as FactionKey;
-      if (query && FACTIONS[query]) {
-        const def = FACTIONS[query];
-        const rep = FactionManager.getStanding(player, query);
+      if (query && allFactions[query]) {
+        const def = allFactions[query];
+        const rep = FactionManager.getStanding(player, query, world);
         const tier = FactionManager.getTier(rep);
         player.session.sendLine(`\r\n{Y=== ${def.name} (${def.key}) ==={x`);
         player.session.sendLine(`  ${def.description}`);
@@ -24,17 +25,26 @@ export function registerFactionCommands(registry: CommandRegistry): void {
 
       player.session.sendLine('\r\n{Y=== Realm Faction Standings ==={x');
       player.session.sendLine(
-        sprintf('  %-24s | %-8s | %-15s | %-12s | %s', 'Faction', 'Points', 'Standing', 'Vendor', 'Rivals'),
+        sprintf(
+          '  %-12s | %-24s | %-7s | %-14s | %-10s | %s',
+          'Key',
+          'Faction',
+          'Points',
+          'Standing',
+          'Vendor',
+          'Rivals',
+        ),
       );
-      player.session.sendLine('  ' + '-'.repeat(84));
+      player.session.sendLine('  ' + '-'.repeat(94));
 
-      for (const def of Object.values(FACTIONS)) {
-        const rep = FactionManager.getStanding(player, def.key);
+      for (const def of Object.values(allFactions)) {
+        const rep = FactionManager.getStanding(player, def.key, world);
         const tier = FactionManager.getTier(rep);
-        const vendorText = tier.canTrade ? `${Math.round(tier.priceMultiplier * 100)}% price` : 'REFUSED';
+        const vendorText = tier.canTrade ? `${Math.round(tier.priceMultiplier * 100)}%` : 'REFUSED';
         player.session.sendLine(
           sprintf(
-            '  {W%-24s{x | %-8d | %s%-15s{x | %-12s | {D%s{x',
+            '  {C%-12s{x | {W%-24s{x | %-7d | %s%-14s{x | %-10s | {D%s{x',
+            def.key,
             def.name,
             rep,
             tier.color,

@@ -3,6 +3,10 @@ import { db } from '../db/index.js';
 import {
   dungeonTemplates,
   equipmentSets,
+  type FactionRecord,
+  factions,
+  type HelpEntryRecord,
+  helpEntries,
   itemTemplates,
   mobTemplates,
   quests,
@@ -14,13 +18,16 @@ import {
   roomSpawns,
   roomTemplates,
   type SetTierConfig,
+  type SocialRecord,
   scripts,
+  socials,
   zones,
 } from '../db/schema.js';
 import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { syncEquipmentSetsFromWorld } from './EquipmentSets.js';
 import { createLiveItemFromPrototype } from './PlayerUtils.js';
 import { Room } from './Room.js';
+import { ASTRAL_SPIRE_SET_DEF } from './EndlessTowerManager.js';
 
 export type MobTemplate = typeof mobTemplates.$inferSelect;
 export type ItemTemplate = typeof itemTemplates.$inferSelect;
@@ -58,6 +65,10 @@ export class World {
   public spawnsByZone: Map<number, ZoneSpawnEntry[]> = new Map();
   public roomSpawns: Map<number, RoomSpawnRecord> = new Map();
   public zoneLastResetAt: Map<number, number> = new Map();
+  private defaultRoomDoorFlags: Map<number, Record<string, string[]>> = new Map();
+  public helpEntries: Map<string, HelpEntryRecord> = new Map();
+  public socials: Map<string, SocialRecord> = new Map();
+  public factions: Map<string, FactionRecord> = new Map();
 
   public rebuildSpawnIndex(): void {
     this.spawnsByZone.clear();
@@ -146,6 +157,10 @@ export class World {
     this.spawnsByZone.clear();
     this.roomSpawns.clear();
     this.zoneLastResetAt.clear();
+    this.defaultRoomDoorFlags.clear();
+    this.helpEntries.clear();
+    this.socials.clear();
+    this.factions.clear();
 
     const [
       allZones,
@@ -159,6 +174,9 @@ export class World {
       allDungeons,
       allRoomSpawns,
       allRaidWings,
+      allHelpEntries,
+      allSocials,
+      allFactions,
     ] = await Promise.all([
       db.select().from(zones),
       db.select().from(roomTemplates),
@@ -171,8 +189,21 @@ export class World {
       db.select().from(dungeonTemplates),
       db.select().from(roomSpawns),
       db.select().from(raidWings),
+      db.select().from(helpEntries),
+      db.select().from(socials),
+      db.select().from(factions),
     ]);
 
+    for (const f of allFactions) {
+      this.factions.set(f.factionKey.toUpperCase(), f);
+    }
+    for (const s of allSocials) {
+      this.socials.set(s.verb.toLowerCase(), s);
+    }
+
+    for (const h of allHelpEntries) {
+      this.helpEntries.set(h.topic.toLowerCase(), h);
+    }
     this.raidWings.clear();
     for (const rw of allRaidWings) {
       this.raidWings.set(rw.wingKey, rw);
@@ -185,12 +216,26 @@ export class World {
       this.equipmentSets.set(eqsets.name.trim().toLowerCase(), eqsets);
     }
     syncEquipmentSetsFromWorld(this);
+    if (!this.equipmentSets.has('astralspire')) {
+      this.equipmentSets.set('astralspire', {
+        id: 0,
+        ...ASTRAL_SPIRE_SET_DEF,
+      });
+      syncEquipmentSetsFromWorld(this);
+    }
 
     for (const d of allDungeons) {
       this.dungeonPrototypes.set(d.id, d);
     }
     for (const r of allRooms) {
       this.rooms.set(r.id, new Room(r));
+      const snap: Record<string, string[]> = {};
+      for (const [dir, ex] of Object.entries(r.exits ?? {})) {
+        if (Array.isArray(ex.doorFlags)) {
+          snap[dir] = [...ex.doorFlags];
+        }
+      }
+      this.defaultRoomDoorFlags.set(r.id, snap);
     }
     for (const m of allMobs) {
       this.mobPrototypes.set(m.id, m);
@@ -256,6 +301,38 @@ export class World {
     const entries = this.spawnsByZone.get(zoneId) ?? [];
     const { worldMobCounts, worldItemCounts } = sharedCounts ?? this.computeLiveWorldCounts();
     let spawnedCount = 0;
+
+    // Restore all doors in this zone to their default closed/locked state
+    for (const room of this.rooms.values()) {
+      if (room.zoneId !== zoneId) continue;
+      let defaults = this.defaultRoomDoorFlags.get(room.id);
+      if (!defaults) {
+        // Fallback for dynamically constructed rooms (e.g., unit tests): infer from doorFlags/keyItemId
+        defaults = {};
+        for (const [dir, ex] of Object.entries(room.exits)) {
+          if (ex.doorFlags?.includes('DOOR')) {
+            const restored = ['DOOR', 'CLOSED'];
+            if (ex.keyItemId || ex.doorFlags.includes('LOCKED')) restored.push('LOCKED');
+            defaults[dir] = restored;
+          }
+        }
+        this.defaultRoomDoorFlags.set(room.id, defaults);
+      }
+
+      for (const [dir, ex] of Object.entries(room.exits)) {
+        const origFlags = defaults[dir];
+        if (!origFlags) continue;
+        const curFlags = ex.doorFlags ?? [];
+        const changed = origFlags.length !== curFlags.length || origFlags.some((f) => !curFlags.includes(f));
+        if (changed) {
+          ex.doorFlags = [...origFlags];
+          if (origFlags.includes('CLOSED')) {
+            const lockNote = origFlags.includes('LOCKED') ? ' and locks' : '';
+            room.broadcast(`{YWith a heavy mechanical click, the ${dir} door swings shut${lockNote}.{x`);
+          }
+        }
+      }
+    }
 
     for (const entry of entries) {
       const room = this.rooms.get(entry.roomId);

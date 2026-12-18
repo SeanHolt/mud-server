@@ -1,7 +1,9 @@
+import { db } from '../db/index.js';
+import { factions } from '../db/schema.js';
 import type { LiveMob, LivePlayer } from './Entities.js';
 import type { World } from './World.js';
 
-export type FactionKey = 'MIDGAARD' | 'SYLVAN' | 'SYNDICATE' | 'UNDEAD' | 'DRAGONKIN' | 'ASTRAL' | 'ABYSSAL';
+export type FactionKey = string;
 
 export interface FactionDef {
   key: FactionKey;
@@ -157,8 +159,68 @@ export const REPUTATION_TIERS: ReputationTier[] = [
 ];
 
 export class FactionManager {
-  public static getStanding(player: LivePlayer, faction: FactionKey): number {
-    return player.reputation.get(faction) ?? FACTIONS[faction].defaultStanding;
+  public static getAllFactions(world?: World): Record<string, FactionDef> {
+    const merged: Record<string, FactionDef> = { ...FACTIONS };
+    if (world && world.factions.size > 0) {
+      for (const rec of world.factions.values()) {
+        const key = rec.factionKey.toUpperCase();
+        merged[key] = {
+          key,
+          name: rec.name,
+          description: rec.description,
+          rivals: [...rec.rivals],
+          allies: [...rec.allies],
+          defaultStanding: rec.defaultStanding,
+        };
+      }
+    }
+    return merged;
+  }
+
+  public static getFactionDef(faction: FactionKey, world?: World): FactionDef | undefined {
+    const key = faction.toUpperCase();
+    const dbRec = world?.factions.get(key);
+    if (dbRec) {
+      return {
+        key,
+        name: dbRec.name,
+        description: dbRec.description,
+        rivals: [...dbRec.rivals],
+        allies: [...dbRec.allies],
+        defaultStanding: dbRec.defaultStanding,
+      };
+    }
+    return FACTIONS[key];
+  }
+
+  public static async importDefaultFactions(world: World): Promise<number> {
+    let inserted = 0;
+    for (const def of Object.values(FACTIONS)) {
+      if (world.factions.has(def.key)) continue;
+      const [created] = await db
+        .insert(factions)
+        .values({
+          factionKey: def.key,
+          name: def.name,
+          description: def.description,
+          rivals: def.rivals,
+          allies: def.allies,
+          defaultStanding: def.defaultStanding,
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (created) {
+        world.factions.set(created.factionKey.toUpperCase(), created);
+        inserted++;
+      }
+    }
+    return inserted;
+  }
+
+  public static getStanding(player: LivePlayer, faction: FactionKey, world?: World): number {
+    const key = faction.toUpperCase();
+    const def = this.getFactionDef(key, world);
+    return player.reputation.get(key) ?? def?.defaultStanding ?? 0;
   }
 
   public static getTier(standing: number): ReputationTier {
@@ -180,7 +242,7 @@ export class FactionManager {
     for (const flag of mob.aiFlags) {
       if (flag.startsWith('FACTION_')) {
         const key = flag.slice(8).toUpperCase() as FactionKey;
-        if (FACTIONS[key]) return key;
+        if (this.getFactionDef(key, world)) return key;
       }
     }
 
@@ -207,15 +269,17 @@ export class FactionManager {
     faction: FactionKey,
     delta: number,
     includeSpillover = true,
+    world?: World,
   ): void {
     if (delta === 0) return;
-    const oldRep = this.getStanding(player, faction);
+    const oldRep = this.getStanding(player, faction, world);
     const oldTier = this.getTier(oldRep);
     const newRep = Math.max(-3000, Math.min(3000, oldRep + delta));
     player.reputation.set(faction, newRep);
     const newTier = this.getTier(newRep);
 
-    const def = FACTIONS[faction];
+    const def = this.getFactionDef(faction, world);
+    if (!def) return;
     const sign = delta > 0 ? '+' : '';
     player.session.sendLine(
       `{D[Reputation] ${def.name}: ${sign}${delta} (${newRep} — ${newTier.color}${newTier.name}{D){x`,
@@ -231,13 +295,13 @@ export class FactionManager {
       const rivalDelta = Math.round(-delta * 0.5);
       if (rivalDelta !== 0) {
         for (const rivalKey of def.rivals) {
-          this.adjustReputation(player, rivalKey, rivalDelta, false);
+          this.adjustReputation(player, rivalKey, rivalDelta, false, world);
         }
       }
       const allyDelta = Math.round(delta * 0.25);
       if (allyDelta !== 0) {
         for (const allyKey of def.allies) {
-          this.adjustReputation(player, allyKey, allyDelta, false);
+          this.adjustReputation(player, allyKey, allyDelta, false, world);
         }
       }
     }
@@ -247,6 +311,6 @@ export class FactionManager {
     const faction = this.getMobFaction(mob, world);
     if (!faction) return;
     const loss = Math.min(80, Math.max(12, Math.floor(10 + mob.level * 0.7)));
-    this.adjustReputation(player, faction, -loss, true);
+    this.adjustReputation(player, faction, -loss, true, world);
   }
 }

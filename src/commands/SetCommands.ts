@@ -1,4 +1,5 @@
 import { sprintf } from '../utils/sprintf.js';
+import { TOWER_SET_SHOP } from '../world/EndlessTowerManager.js';
 import { getEquippedSetCounts } from '../world/EquipmentSets.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
@@ -15,9 +16,11 @@ export function registerSetCommands(registry: CommandRegistry): void {
 
       const equippedCounts = getEquippedSetCounts(player);
       for (const s of allSets) {
-        const totalPieces = Array.from(world.itemPrototypes.values()).filter(
+        const protoCount = Array.from(world.itemPrototypes.values()).filter(
           (it) => it.setName?.toLowerCase() === s.name.toLowerCase(),
         ).length;
+        const maxTierReq = s.tiers.reduce((max, t) => Math.max(max, t.piecesRequired), 0);
+        const totalPieces = protoCount > 0 ? protoCount : maxTierReq;
         const wornCount = equippedCounts.get(s.name.toLowerCase())?.count ?? 0;
 
         player.session.sendLine(
@@ -68,7 +71,35 @@ export function registerSetCommands(registry: CommandRegistry): void {
       );
       player.session.sendLine('  {CSet Pieces:{x');
 
-      if (memberItems.length === 0) {
+      const equippedList = Object.values(player.equipment).filter((eq): eq is NonNullable<typeof eq> =>
+        Boolean(eq),
+      );
+      const wornSetCount = getEquippedSetCounts(player).get(matchedSet.name.toLowerCase())?.count ?? 0;
+
+      if (memberItems.length === 0 && matchedSet.name.toLowerCase() === 'astralspire') {
+        for (const entry of TOWER_SET_SHOP) {
+          const baseClean = entry.name.replace(/\{[a-zA-Z]/g, '').toLowerCase();
+          const isWorn = equippedList.some(
+            (eq) =>
+              eq.setName?.toLowerCase() === 'astralspire' &&
+              eq.shortDesc
+                .replace(/\{[a-zA-Z]/g, '')
+                .toLowerCase()
+                .startsWith(baseClean),
+          );
+          const statusTag = isWorn ? '{G[EQUIPPED]{x' : '{D[Missing] {x';
+          player.session.sendLine(
+            sprintf(
+              '    %s [{C%-7.7s{x] %-8.8s | %s (%d Tower Tokens)',
+              statusTag,
+              entry.key,
+              entry.wearSlot,
+              entry.name,
+              entry.cost,
+            ),
+          );
+        }
+      } else if (memberItems.length === 0) {
         player.session.sendLine('    (No item templates assigned to this set yet)');
       } else {
         for (const item of memberItems) {
@@ -90,9 +121,7 @@ export function registerSetCommands(registry: CommandRegistry): void {
       player.session.sendLine('\r\n  {CTier Bonuses:{x');
       const sortedTiers = [...matchedSet.tiers].sort((a, b) => a.piecesRequired - b.piecesRequired);
       for (const t of sortedTiers) {
-        const active =
-          equippedTemplateIds.size > 0 &&
-          memberItems.filter((m) => equippedTemplateIds.has(m.id)).length >= t.piecesRequired;
+        const active = wornSetCount >= t.piecesRequired;
         const bits: string[] = [];
         if (t.ac) bits.push(`+${t.ac} AC`);
         if (t.hitroll) bits.push(`+${t.hitroll} Hit`);
