@@ -4,7 +4,7 @@ import { ItemStats } from '../world/ItemStats.js';
 import type { World } from '../world/World.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
-export const DEFAULT_PROMPT = '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x> ';
+const DEFAULT_PROMPT = '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x> ';
 
 const PROMPT_PRESETS: Record<string, string> = {
   default: '<{G%h/%Hhp {C%m/%Mm {Y%v/%Vmv{x> ',

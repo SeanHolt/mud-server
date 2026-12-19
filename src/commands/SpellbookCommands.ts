@@ -5,7 +5,7 @@ import type { LivePlayer } from '../world/Entities.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 import { getPlayerTier, getRetainedSkills } from './RemortCommands.js';
 
-export const WIZARD_SPELLBOOK_CONFIG = {
+const WIZARD_SPELLBOOK_CONFIG = {
   maxScribedBase: 12,
   scribedPerLevels: 5,
   maxMemorizedBase: 4,

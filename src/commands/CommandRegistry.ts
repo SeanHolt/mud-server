@@ -31,7 +31,7 @@ import { getPlayerPref } from './ConfigCommands.js';
 import { GroupManager } from './GroupCommands.js';
 import { registerAllCoreCommands, registerAllRouterCommands } from './index.js';
 import { QuestTracker } from './QuestCommands.js';
-import { getCompletedClasses, getRemortCount, getRetainedSkills } from './RemortCommands.js';
+import { getCompletedClassesInCycle, getRemortCount, getRetainedSkills } from './RemortCommands.js';
 
 export type CommandHandler = (player: LivePlayer, args: string, world: World) => void | Promise<void>;
 
@@ -51,7 +51,9 @@ export class CommandRegistry {
     this.registerDefaults();
     registerAllCoreCommands(this);
   }
-
+  public getCommands() {
+    return this.commands;
+  }
   public setRouter(router: SessionRouter): void {
     registerAllRouterCommands(this, router);
   }
@@ -155,9 +157,16 @@ export class CommandRegistry {
     const verb = (spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)).toLowerCase();
     const args = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx + 1).trim();
 
+    const currentRoom = world.rooms.get(player.roomId);
+    if (
+      currentRoom &&
+      (await ScriptRunner.triggerRoomAndContentsCommand(player, currentRoom, verb, args, world))
+    ) {
+      return;
+    }
+
     const handler = this.commands.get(verb);
     if (!handler) {
-      const currentRoom = world.rooms.get(player.roomId);
       if (currentRoom && !args && verb in currentRoom.exits) {
         this.handleMove(player, verb, world);
         return;
@@ -788,7 +797,7 @@ export class CommandRegistry {
         player.session.sendLine(
           `\r\n{Y=== ${player.name} - Level ${player.level} ${player.characterClass} ${getRemortCount(player) > 0 ? `[R${getRemortCount(player)}]` : ''} ==={x`,
         );
-        const completed = getCompletedClasses(player);
+        const completed = getCompletedClassesInCycle(player);
         const legacy = getRetainedSkills(player);
         if (completed.length > 0 || getRemortCount(player) > 0) {
           player.session.sendLine(

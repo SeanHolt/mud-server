@@ -15,10 +15,12 @@ import type { World } from '../world/World.js';
 import { AtmosphereManager } from './AtmosphereManager.js';
 import { NpcAiManager } from './NpcAiManager.js';
 import { RegenManager } from './RegenManager.js';
+import { ScriptRunner } from './ScriptRunner.js';
 
 export class GameEngine {
   private tickCount = 0;
   private interval?: NodeJS.Timeout;
+  private isPulsing = false;
 
   constructor(
     public readonly world: World,
@@ -45,15 +47,59 @@ export class GameEngine {
     }
     this.world.players.set(player.characterId, player);
     this.commands.handleLook(player, this.world);
+    void this.sendFullUiSync(player);
     this.sendPrompt(player);
   }
 
-  public async sendPrompt(player: LivePlayer): Promise<void> {
+  public async sendFullUiSync(player: LivePlayer): Promise<void> {
+    if (player.session.isQuietMode) return;
+    const retained = new Set(getRetainedSkills(player));
+    const unlockedAbilities = Object.values(ABILITIES)
+      .filter(
+        (a) =>
+          (a.classes.includes(player.characterClass as CharacterClass) && player.level >= a.minLevel) ||
+          retained.has(a.name),
+      )
+      .map((a) => ({
+        name: a.name,
+        manaCost: a.manaCost,
+        targetType: a.targetType,
+        passive: Boolean(a.passive),
+        proficiency: getSkillProficiency(player, a.name),
+        description: a.description,
+      }));
+
+    player.session.sendGmcp('Char.Abilities', {
+      practices: player.practices,
+      abilities: unlockedAbilities,
+      aliases: Array.from(player.aliases.entries()).map(([name, expansion]) => ({ name, expansion })),
+    });
+
+    if (player.clan) {
+      const designs = await ClanManager.getClanDesigns(player.clan.clanId);
+      player.session.sendGmcp('Char.Clan', {
+        inClan: true,
+        clanId: player.clan.clanId,
+        clanName: player.clan.clanName,
+        clanTag: player.clan.clanTag,
+        rank: player.clan.rank,
+        inClanHall: player.roomId === ClanManager.getClanHallRoomId(player.clan.clanId),
+        designs,
+      });
+    } else {
+      player.session.sendGmcp('Char.Clan', { inClan: false });
+    }
+
+    GmcpEmitter.emitCharItemsList(player);
+  }
+
+  public sendPrompt(player: LivePlayer): void {
     if (player.session.isQuietMode) return;
     const effMaxHp = ItemStats.getEffectiveMaxHp(player);
     const effMaxMana = ItemStats.getEffectiveMaxMana(player);
     const currentRoom = this.world.rooms.get(player.roomId);
     const activeMob = player.targetId ? currentRoom?.mobs.get(player.targetId) : undefined;
+    const nextExp = getExpForNextLevel(player.level);
 
     player.session.sendGmcp('Char.Vitals', {
       name: player.name,
@@ -67,8 +113,8 @@ export class GameEngine {
       maxMoves: player.maxMoves,
       gold: player.gold,
       exp: player.exp,
-      nextExp: getExpForNextLevel(player.level),
-      nl: Math.max(0, getExpForNextLevel(player.level) - player.exp),
+      nextExp,
+      nl: Math.max(0, nextExp - player.exp),
       target: activeMob
         ? {
             name: activeMob.shortDesc.replace(/\{[a-zA-Z]/g, ''),
@@ -92,48 +138,24 @@ export class GameEngine {
         description: n.description,
       })),
     });
-    const retained = new Set(getRetainedSkills(player));
-    const unlockedAbilities = Object.values(ABILITIES)
-      .filter(
-        (a) =>
-          (a.classes.includes(player.characterClass as CharacterClass) && player.level >= a.minLevel) ||
-          retained.has(a.name),
-      )
-      .map((a) => ({
-        name: a.name,
-        manaCost: a.manaCost,
-        targetType: a.targetType,
-        passive: Boolean(a.passive),
-        proficiency: getSkillProficiency(player, a.name),
-        description: a.description,
-      }));
 
-    player.session.sendGmcp('Char.Abilities', {
-      practices: player.practices,
-      abilities: unlockedAbilities,
-      aliases: Array.from(player.aliases.entries()).map(([name, expansion]) => ({ name, expansion })),
-    });
-    if (player.clan) {
-      const designs = await ClanManager.getClanDesigns(player.clan.clanId);
-      player.session.sendGmcp('Char.Clan', {
-        inClan: true,
-        clanId: player.clan.clanId,
-        clanName: player.clan.clanName,
-        clanTag: player.clan.clanTag,
-        rank: player.clan.rank,
-        inClanHall: player.roomId === ClanManager.getClanHallRoomId(player.clan.clanId),
-        designs,
-      });
-    } else {
-      player.session.sendGmcp('Char.Clan', { inClan: false });
-    }
     GmcpEmitter.emitCharStatusAndBase(player);
-    GmcpEmitter.emitCharItemsList(player);
-
     player.session.send(formatPlayerPrompt(player, this.world));
   }
+
   private async pulse(): Promise<void> {
+    if (this.isPulsing) return;
+    this.isPulsing = true;
+    try {
+      await this.runPulseBody();
+    } finally {
+      this.isPulsing = false;
+    }
+  }
+
+  private async runPulseBody(): Promise<void> {
     this.tickCount++;
+    await ScriptRunner.processDelayedTimers();
 
     // Drain up to 1 command per player per pulse
     for (const player of this.world.players.values()) {
@@ -154,6 +176,7 @@ export class GameEngine {
         if (!nextCmd.trim()) continue;
         await this.commands.execute(player, nextCmd, this.world);
         if (this.world.players.has(player.characterId) && !player.session.hasPendingPage()) {
+          void this.sendFullUiSync(player);
           this.sendPrompt(player);
         }
       }
@@ -163,36 +186,93 @@ export class GameEngine {
     if (this.tickCount % 8 === 0) {
       await CombatManager.processCombatRound(this.world, (p) => this.sendPrompt(p));
     }
-    // NPC AI behavior every 3 seconds (12 ticks @ 250ms)
+
+    // NPC AI behavior & ON_RANDOM scripts every 3 seconds (12 ticks @ 250ms)
     if (this.tickCount % 12 === 0) {
       NpcAiManager.processAiTick(this.world, (p) => this.sendPrompt(p));
+      for (const s of this.world.activeScripts) {
+        if (!s.isActive || s.trigger !== 'ON_RANDOM') continue;
+        if (s.targetType === 'ROOM') {
+          const r = this.world.rooms.get(s.targetTemplateId);
+          if (r && r.players.size > 0) {
+            void ScriptRunner.trigger('ON_RANDOM', 'ROOM', r.id, {
+              world: this.world,
+              room: r,
+            });
+          }
+        } else if (s.targetType === 'MOB') {
+          for (const r of this.world.rooms.values()) {
+            if (r.mobs.size === 0) continue;
+            for (const m of r.mobs.values()) {
+              if (m.templateId === s.targetTemplateId) {
+                void ScriptRunner.trigger('ON_RANDOM', 'MOB', m.templateId, {
+                  world: this.world,
+                  room: r,
+                  mob: m,
+                });
+              }
+            }
+          }
+        }
+      }
     }
 
     // Vital regeneration every 10 seconds (40 ticks @ 250ms)
     if (this.tickCount % 40 === 0) {
       RegenManager.processRegenTick(this.world, (p) => this.sendPrompt(p));
     }
+
     // Decay expired corpses/ground items every 15 seconds (60 ticks @ 250ms)
     if (this.tickCount % 60 === 0) {
       const now = Date.now();
       for (const room of this.world.rooms.values()) {
-        room.items = room.items.filter((item) => {
+        if (room.items.length === 0) continue;
+        let decayedAny = false;
+        for (let i = room.items.length - 1; i >= 0; i--) {
+          const item = room.items[i];
           if (item.expiresAt && item.expiresAt <= now) {
+            room.items.splice(i, 1);
             room.broadcast(`\r\n{D${item.shortDesc} crumbles into dust.{x`);
-            for (const p of room.players.values()) {
-              this.sendPrompt(p);
-            }
-            return false;
+            decayedAny = true;
           }
-          return true;
-        });
+        }
+        if (decayedAny) {
+          GmcpEmitter.broadcastRoomInfo(room, this.world);
+        }
       }
     }
 
-    // Zone respawn & atmosphere check every 60 seconds (240 ticks @ 250ms)
+    // Zone respawn, atmosphere check & ON_HOUR scripts every 60 seconds (240 ticks @ 250ms)
     if (this.tickCount % 240 === 0) {
       const dueZones = this.world.resetDueZones();
       AtmosphereManager.advanceHour(this.world, (p) => this.sendPrompt(p));
+      for (const s of this.world.activeScripts) {
+        if (!s.isActive || s.trigger !== 'ON_HOUR') continue;
+        if (s.targetType === 'ROOM') {
+          const r = this.world.rooms.get(s.targetTemplateId);
+          if (r) {
+            void ScriptRunner.trigger('ON_HOUR', 'ROOM', r.id, {
+              world: this.world,
+              room: r,
+              hour: AtmosphereManager.hour,
+            });
+          }
+        } else if (s.targetType === 'MOB') {
+          for (const r of this.world.rooms.values()) {
+            if (r.mobs.size === 0) continue;
+            for (const m of r.mobs.values()) {
+              if (m.templateId === s.targetTemplateId) {
+                void ScriptRunner.trigger('ON_HOUR', 'MOB', m.templateId, {
+                  world: this.world,
+                  room: r,
+                  mob: m,
+                  hour: AtmosphereManager.hour,
+                });
+              }
+            }
+          }
+        }
+      }
       if (dueZones.length > 0) {
         AdminLogManager.log(
           this.world,

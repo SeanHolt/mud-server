@@ -3,8 +3,8 @@ import { desc, eq } from 'drizzle-orm';
 import { getRemortCount } from '../commands/RemortCommands.js';
 import { db } from '../db/index.js';
 import { riftLeaderboard } from '../db/schema.js';
+import { DungeonManager } from './DungeonManager.js';
 import type { LiveMob, LivePlayer } from './Entities.js';
-import { Room } from './Room.js';
 import type { World } from './World.js';
 
 export interface RiftBoon {
@@ -19,7 +19,7 @@ export interface RiftBoon {
   executeBonus?: boolean;
 }
 
-export const RIFT_BOONS: RiftBoon[] = [
+const RIFT_BOONS: RiftBoon[] = [
   {
     id: 'vampiric',
     name: 'Vampiric Strikes',
@@ -237,81 +237,26 @@ export class RiftManager {
 
     const biome = BIOMES[Math.floor(Math.random() * BIOMES.length)];
     const roomCount = Math.min(9, 6 + Math.floor(run.floor / 2));
-    const dirs = ['north', 'east', 'south', 'west'] as const;
-    const opposite: Record<string, string> = { north: 'south', south: 'north', east: 'west', west: 'east' };
-    const deltas: Record<string, { dx: number; dy: number }> = {
-      north: { dx: 0, dy: -1 },
-      south: { dx: 0, dy: 1 },
-      east: { dx: 1, dy: 0 },
-      west: { dx: -1, dy: 0 },
-    };
 
-    const grid = new Map<string, Room>();
-    const createdRooms: Room[] = [];
-
-    const makeRoom = (x: number, y: number, title: string, desc: string, flags: string[] = []): Room => {
-      const id = this.nextTempRoomId--;
-      const room = new Room({
-        id,
-        zoneId: 1,
-        title: `${biome.color}[Rift F${run.floor}] ${title}{x`,
-        description: desc,
-        exits: {},
-        flags: ['NO_MOB', ...flags],
-      });
-      grid.set(`${x},${y}`, room);
-      world.rooms.set(id, room);
-      run.roomIds.push(id);
-      createdRooms.push(room);
-      return room;
-    };
-
-    const entrance = makeRoom(
-      0,
-      0,
-      `${biome.name} Threshold`,
-      'A swirling arcane rift anchors this threshold. Deeper chambers stretch outward.',
-      ['SAFE'],
-    );
+    const {
+      created: createdRooms,
+      entranceRoom: entrance,
+      bossRoom,
+    } = DungeonManager.generateProceduralBranchingGrid({
+      world,
+      roomCount,
+      allocateRoomId: () => this.nextTempRoomId--,
+      roomIdsOut: run.roomIds,
+      formatTitle: (t) => `${biome.color}[Rift F${run.floor}] ${t}{x`,
+      entranceTitle: `${biome.name} Threshold`,
+      entranceDesc: 'A swirling arcane rift anchors this threshold. Deeper chambers stretch outward.',
+      bossTitle: `${biome.name} Guardian Sanctum`,
+      bossDesc:
+        'A towering obsidian archway pulses with dimensional energy, guarded by the master of this floor!',
+      hallTitles: biome.roomTitles,
+      hallDescriptions: biome.roomDescriptions,
+    });
     run.entranceRoomId = entrance.id;
-
-    const frontier: Array<{ x: number; y: number; room: Room }> = [{ x: 0, y: 0, room: entrance }];
-    let lastCoord = { x: 0, y: 0 };
-
-    while (createdRooms.length < roomCount && frontier.length > 0) {
-      const idx = Math.floor(Math.random() * frontier.length);
-      const current = frontier[idx];
-      const shuffledDirs = [...dirs].sort(() => Math.random() - 0.5);
-      let branched = false;
-
-      for (const d of shuffledDirs) {
-        if (createdRooms.length >= roomCount) break;
-        const nx = current.x + deltas[d].dx;
-        const ny = current.y + deltas[d].dy;
-        const key = `${nx},${ny}`;
-        if (grid.has(key)) continue;
-
-        const isLast = createdRooms.length === roomCount - 1;
-        const title = isLast
-          ? `${biome.name} Guardian Sanctum`
-          : biome.roomTitles[Math.floor(Math.random() * biome.roomTitles.length)];
-        const desc = isLast
-          ? 'A towering obsidian archway pulses with dimensional energy, guarded by the master of this floor!'
-          : biome.roomDescriptions[Math.floor(Math.random() * biome.roomDescriptions.length)];
-
-        const nextRoom = makeRoom(nx, ny, title, desc);
-        current.room.exits[d] = { targetRoomId: nextRoom.id };
-        nextRoom.exits[opposite[d]] = { targetRoomId: current.room.id };
-
-        frontier.push({ x: nx, y: ny, room: nextRoom });
-        lastCoord = { x: nx, y: ny };
-        branched = true;
-      }
-
-      if (!branched) frontier.splice(idx, 1);
-    }
-
-    const bossRoom = grid.get(`${lastCoord.x},${lastCoord.y}`) ?? createdRooms[createdRooms.length - 1];
     run.bossRoomId = bossRoom.id;
     // Build level-appropriate Rift loot pools from existing world item prototypes
     const scaledLevel = run.baseLevel + (run.floor - 1) * 2;

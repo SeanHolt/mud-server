@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
-import { registerSetCommands } from '../src/commands/SetCommands.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Equipment Set Inspection Commands (sets & setinfo)', () => {
@@ -41,7 +40,6 @@ describe('Equipment Set Inspection Commands (sets & setinfo)', () => {
     });
 
     const registry = new CommandRegistry();
-    registerSetCommands(registry);
 
     const hero = createTestPlayer({
       equipment: {

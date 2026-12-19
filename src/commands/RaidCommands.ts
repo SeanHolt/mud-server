@@ -234,7 +234,7 @@ export function registerRaidCommands(registry: CommandRegistry, router?: Session
   );
 }
 
-export class RaidEditState extends MenuOlcState {
+class RaidEditState extends MenuOlcState {
   constructor(
     router: SessionRouter,
     player: LivePlayer,

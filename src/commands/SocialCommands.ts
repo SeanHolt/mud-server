@@ -334,15 +334,4 @@ export function registerSocialCommands(registry: CommandRegistry): void {
       { category: 'Social' },
     );
   }
-
-  registry.register(
-    'socials',
-    (player) => {
-      player.session.sendLine('\r\n{Y=== Available Social Emotes ==={x');
-      player.session.sendLine(`  {W${Object.keys(SOCIALS).sort().join(', ')}{x`);
-      player.session.sendLine('Usage: <social> [target]  (or use `emote <custom action>`)');
-    },
-    [],
-    { category: 'Social' },
-  );
 }

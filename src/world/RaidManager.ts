@@ -4,7 +4,7 @@ import { movePlayerToRoom } from './PlayerUtils.js';
 import { Room } from './Room.js';
 import type { World } from './World.js';
 
-export interface RaidBossDef {
+interface RaidBossDef {
   bossKey: string;
   name: string;
   keywords: string;
@@ -522,4 +522,3 @@ export class RaidManager {
     return false;
   }
 }
-export const DEFAULT_RAID_WINGS = Object.values(RAID_WINGS);

@@ -21,7 +21,7 @@ export function parseRepeatCount(rawArg: string | undefined, maxAllowed = 100): 
   return Math.min(parsed, maxAllowed);
 }
 
-export function matchesKeyword(keywords: string, query: string): boolean {
+function matchesKeyword(keywords: string, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return false;
   return keywords
@@ -49,10 +49,6 @@ export function findInventoryItemWithIndex(
   );
   if (index === -1) return undefined;
   return { item: player.inventory[index], index };
-}
-
-export function findRoomItem(room: Room, query: string): LiveItem | undefined {
-  return room.items.find((item) => matchesKeyword(item.keywords, query));
 }
 
 export function findRoomMob(room: Room, query: string): LiveMob | undefined {

@@ -10,41 +10,8 @@ import { getPlayerRace } from './Races.js';
 import { RiftManager } from './RiftGenerator.js';
 import type { Room } from './Room.js';
 
-export const EQUIPMENT_SLOTS = [
-  'LIGHT',
-  'HEAD',
-  'NECK',
-  'BODY',
-  'BACK',
-  'WAIST',
-  'ARMS',
-  'HANDS',
-  'WRIST_L',
-  'WRIST_R',
-  'FINGER_L',
-  'FINGER_R',
-  'LEGS',
-  'FEET',
-  'WIELD',
-  'SHIELD',
-] as const;
-
-export type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
-
-export const PASSIVE_AFFECTS = [
-  'SANCTUARY', // Reduces incoming physical & magical damage by 35%
-  'HASTE', // Grants a chance for an extra melee attack each round
-  'REGEN_HP', // Bonus HP recovery on regen ticks
-  'REGEN_MANA', // Bonus Mana recovery on regen ticks
-  'INFRAVISION', // See clearly in DARK rooms
-  'DETECT_INVIS', // Detect invisible mobs/players
-  'FLY', // Hover over water/pit rooms without move penalty
-] as const;
-
-export type PassiveAffect = (typeof PASSIVE_AFFECTS)[number];
-
 // Only spells (never physical skills) may be triggered via wear effects or weapon procs
-export const ITEM_SPELLS: Record<
+const ITEM_SPELLS: Record<
   string,
   {
     name: string;
@@ -168,9 +135,25 @@ export interface ComputedEquipmentBonuses {
 
 const PROC_MIN_CHANCE = 1;
 const PROC_MAX_CHANCE = 75;
+const BONUS_CACHE_TTL_MS = 200;
 
 export class ItemStats {
+  private static bonusCache = new WeakMap<
+    LivePlayer,
+    { expiresAt: number; bonuses: ComputedEquipmentBonuses }
+  >();
+
+  public static invalidateCache(player: LivePlayer): void {
+    this.bonusCache.delete(player);
+  }
+
   public static getBonuses(player: LivePlayer): ComputedEquipmentBonuses {
+    const now = Date.now();
+    const cached = this.bonusCache.get(player);
+    if (cached && cached.expiresAt > now) {
+      return cached.bonuses;
+    }
+
     const totals: ComputedEquipmentBonuses = {
       ac: 0,
       hitroll: 0,
@@ -254,6 +237,7 @@ export class ItemStats {
       totals.damroll += monkStance.damrollBonus;
     }
 
+    this.bonusCache.set(player, { expiresAt: now + BONUS_CACHE_TTL_MS, bonuses: totals });
     return totals;
   }
 

@@ -32,6 +32,19 @@ import { TalentManager } from './Talents.js';
 
 export { MAX_PLAYER_LEVEL };
 
+const ATTACK_LABELS = [
+  '',
+  'second ',
+  'third ',
+  'fourth ',
+  'fifth ',
+  'sixth ',
+  'seventh ',
+  'eighth ',
+  'ninth ',
+  'tenth ',
+] as const;
+
 export function getExpForNextLevel(level: number, cycleRemortIndex = 0, prestigeTier = 0): number {
   if (level >= MAX_PLAYER_LEVEL) return 0;
   const baseExp = level * level * 75 + level * 25;
@@ -99,8 +112,15 @@ export class CombatManager {
       }
     }
 
-    // 1. Players execute 1-5 attacks against their engaged mob target
+    const activeCombatRooms = new Set<Room>();
+
+    // 1. Players execute 1-10 attacks against their engaged mob target
     for (const player of world.players.values()) {
+      const room = world.rooms.get(player.roomId);
+      if (room && (player.targetId || MercenaryManager.getActiveMercenary(player))) {
+        activeCombatRooms.add(room);
+      }
+
       if (!player.targetId) continue;
       if (AffectManager.hasPlayerAffect(player, 'STUN')) {
         startRoundOutput(player);
@@ -108,7 +128,6 @@ export class CombatManager {
         continue;
       }
 
-      const room = world.rooms.get(player.roomId);
       const mob = room?.mobs.get(player.targetId);
       if (!room || !mob) {
         player.targetId = undefined;
@@ -132,6 +151,26 @@ export class CombatManager {
       const attackDamageType = getWeaponDamageType(weapon, player);
       const physElemMult = getDamageTypeMultiplier(mob, attackDamageType);
 
+      // Hoist per-round rift boons & relic perks out of the swing loop
+      const boons = RiftManager.getPlayerBoons(player.characterId);
+      let baseBoonMult = 1.0;
+      let hasExecuteBoon = false;
+      let boonLifesteal = 0;
+      for (const b of boons) {
+        if (b.damageMult) baseBoonMult *= b.damageMult;
+        if (b.executeBonus) hasExecuteBoon = true;
+        if (b.lifestealPct) boonLifesteal += b.lifestealPct;
+      }
+      const totalLifesteal = boonLifesteal + talentBonuses.lifestealPct / 100;
+      const divineDmgMult = BoonManager.hasBoon(player, 'DOUBLE_DAMAGE') ? 2 : 1;
+      const monkStanceMult = isMonk && !validMonkStance ? 0.5 : 1.0;
+      const hasBossBane =
+        RelicManager.hasRelicPerk(player, 'boss_bane') &&
+        (mob.level >= 13 || mob.keywords.toLowerCase().includes('boss'));
+      const hasManaSiphon = RelicManager.hasRelicPerk(player, 'mana_siphon');
+      const hasVampiricEdge = RelicManager.hasRelicPerk(player, 'vampiric_edge');
+      const hasCleavingArc = RelicManager.hasRelicPerk(player, 'cleaving_arc');
+
       if (!mob.targetId) mob.targetId = String(player.characterId);
       startRoundOutput(player);
 
@@ -141,39 +180,20 @@ export class CombatManager {
           '{Y[Monk Stance] Wielding a non-staff weapon disrupts your chi flow (1 attack, -50% damage)!{x',
         );
       }
-      const attackLabels = [
-        '',
-        'second ',
-        'third ',
-        'fourth ',
-        'fifth ',
-        'sixth ',
-        'seventh ',
-        'eighth ',
-        'ninth ',
-        'tenth ',
-      ];
 
       for (let swing = 0; swing < totalAttacks; swing++) {
         if (mob.hp <= 0) break;
 
-        const label = attackLabels[swing] ?? '';
+        const label = ATTACK_LABELS[swing] ?? '';
         const hitRoll = Math.floor(Math.random() * 20) + 1 + bonuses.hitroll + dexBonus - swing;
 
         if (hitRoll < 5) {
           player.session.sendLine(`Your ${label}attack misses ${mob.shortDesc}!`);
         } else {
           const baseDmg = this.rollDice(weaponDice) + strBonus + bonuses.damroll;
-          const boons = RiftManager.getPlayerBoons(player.characterId);
-          let boonMult = 1.0;
-          for (const b of boons) {
-            if (b.damageMult) boonMult *= b.damageMult;
-            if (b.executeBonus && mob.hp / mob.maxHp < 0.35) boonMult *= 1.3;
-          }
+          const boonMult = hasExecuteBoon && mob.hp / mob.maxHp < 0.35 ? baseBoonMult * 1.3 : baseBoonMult;
           const isCrit = talentBonuses.critChancePct > 0 && Math.random() * 100 < talentBonuses.critChancePct;
           const critMult = isCrit ? 2.0 : 1.0;
-          const divineDmgMult = BoonManager.hasBoon(player, 'DOUBLE_DAMAGE') ? 2 : 1;
-          const monkStanceMult = isMonk && !validMonkStance ? 0.5 : 1.0;
           const damage = Math.max(
             1,
             Math.floor(
@@ -187,8 +207,6 @@ export class CombatManager {
             player.session.sendLine(`{Y*** CRITICAL STRIKE! ***{x`);
           }
 
-          const lifesteal = boons.reduce((sum, b) => sum + (b.lifestealPct ?? 0), 0);
-          const totalLifesteal = lifesteal + talentBonuses.lifestealPct / 100;
           if (totalLifesteal > 0) {
             const healed = Math.max(1, Math.floor(damage * totalLifesteal));
             player.hp = Math.min(effMaxHp, player.hp + healed);
@@ -200,27 +218,24 @@ export class CombatManager {
               observer.session.sendLine(`${player.name}'s ${label}strike hits ${mob.shortDesc}!`);
             }
           }
-          if (
-            RelicManager.hasRelicPerk(player, 'boss_bane') &&
-            (mob.level >= 13 || mob.keywords.toLowerCase().includes('boss'))
-          ) {
+          if (hasBossBane) {
             const extra = Math.max(1, Math.floor(damage * 0.25));
             mob.hp -= extra;
             player.session.sendLine(`{M[Titanslayer Brand] +${extra} bonus boss damage!{x`);
           }
 
-          if (RelicManager.hasRelicPerk(player, 'mana_siphon')) {
+          if (hasManaSiphon) {
             player.mana = Math.min(effMaxMana, player.mana + 8);
           }
 
-          if (RelicManager.hasRelicPerk(player, 'vampiric_edge')) {
+          if (hasVampiricEdge) {
             const drain = Math.max(1, Math.floor(damage * 0.12));
             player.hp = Math.min(effMaxHp, player.hp + drain);
           }
 
-          if (RelicManager.hasRelicPerk(player, 'cleaving_arc')) {
+          if (hasCleavingArc) {
             const arcDmg = Math.max(1, Math.floor(damage * 0.35));
-            for (const other of Array.from(room.mobs.values())) {
+            for (const other of room.mobs.values()) {
               if (other.instanceId === mob.instanceId || other.hp <= 0) continue;
               other.hp -= arcDmg;
               player.session.sendLine(`{C[Cleaving Arc] ${other.shortDesc} takes ${arcDmg} splash damage!{x`);
@@ -268,8 +283,9 @@ export class CombatManager {
       }
     }
 
-    // 2. Mobs retaliate (checked against Dodge & Parry)
-    for (const room of world.rooms.values()) {
+    // 2. Mobs retaliate in active combat rooms only (O(active rooms) instead of O(all world rooms))
+    for (const room of activeCombatRooms) {
+      if (room.mobs.size === 0) continue;
       for (const mob of room.mobs.values()) {
         if (!mob.targetId) continue;
 
@@ -513,10 +529,11 @@ export class CombatManager {
         `{C[${activeMerc.name}] gains ${mercExpShare} experience (30% mercenary share).{x`,
       );
       MercenaryManager.awardMercenaryExp(killer, activeMerc, mercExpShare);
-      FactionManager.onMobKilled(killer, mob, world);
-      RaidManager.onRaidBossKilled(mob, room);
-      EndlessTowerManager.onMobKilledInTower(mob, room, world);
     }
+
+    FactionManager.onMobKilled(killer, mob, world);
+    RaidManager.onRaidBossKilled(mob, room);
+    EndlessTowerManager.onMobKilledInTower(mob, room, world);
 
     BestiaryTracker.recordKill(killer, mob);
     RiftManager.onMobKilled(mob, world);

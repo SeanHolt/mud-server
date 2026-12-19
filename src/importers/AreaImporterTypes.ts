@@ -6,7 +6,7 @@ export interface ParsedRoom {
   exits: Record<string, { targetVnum: number; doorFlags?: string[]; keyVnum?: number }>;
 }
 
-export interface ParsedMob {
+interface ParsedMob {
   vnum: number;
   keywords: string;
   shortDesc: string;

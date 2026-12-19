@@ -1,70 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AreaParser, ParsedArea, ParsedItem, ParsedRoom } from './AreaImporterTypes.js';
+import { AreaScanner, DIR_INDEX, estimateDiceAvg } from './DikuRomParser.js';
 
-const DIR_INDEX: Record<number, string> = {
-  0: 'north',
-  1: 'east',
-  2: 'south',
-  3: 'west',
-  4: 'up',
-  5: 'down',
-};
-
-class CircleScanner {
-  private pos = 0;
-  constructor(private src: string) {}
-
-  public eof(): boolean {
-    return this.pos >= this.src.length;
-  }
-
-  public skipWhitespace(): void {
-    while (!this.eof() && /\s/.test(this.src[this.pos])) this.pos++;
-  }
-
-  public readTildeString(): string {
-    this.skipWhitespace();
-    const end = this.src.indexOf('~', this.pos);
-    if (end === -1) {
-      const rest = this.src.slice(this.pos).trim();
-      this.pos = this.src.length;
-      return rest;
-    }
-    const str = this.src.slice(this.pos, end).replace(/\r?\n/g, ' ').trim();
-    this.pos = end + 1;
-    return str;
-  }
-
-  public readLine(): string {
-    while (!this.eof() && (this.src[this.pos] === '\r' || this.src[this.pos] === '\n')) {
-      this.pos++;
-    }
-    const end = this.src.indexOf('\n', this.pos);
-    if (end === -1) {
-      const rest = this.src.slice(this.pos).trim();
-      this.pos = this.src.length;
-      return rest;
-    }
-    const line = this.src.slice(this.pos, end).trim();
-    this.pos = end + 1;
-    return line;
-  }
-
-  public peekNonSpace(): string {
-    this.skipWhitespace();
-    return this.src[this.pos] ?? '';
-  }
-}
-
-function estimateDiceAvg(dice: string): number {
-  const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice.trim());
-  if (!m) return 40;
-  const count = Number(m[1]);
-  const sides = Number(m[2]);
-  const mod = m[3] ? Number(m[3]) : 0;
-  return Math.max(10, Math.round(count * ((sides + 1) / 2) + mod));
-}
 export class CircleMudParser implements AreaParser {
   public readonly formatName = 'CircleMUD / tbaMUD (.wld/.mob/.obj/.zon)';
 
@@ -111,7 +49,7 @@ export class CircleMudParser implements AreaParser {
   }
 
   private parseZon(src: string, area: ParsedArea): void {
-    const scanner = new CircleScanner(src);
+    const scanner = new AreaScanner(src, true);
     const header = scanner.readLine();
     if (!header.startsWith('#')) return;
 
@@ -145,7 +83,7 @@ export class CircleMudParser implements AreaParser {
   }
 
   private parseWld(src: string, area: ParsedArea): void {
-    const scanner = new CircleScanner(src);
+    const scanner = new AreaScanner(src, true);
     while (!scanner.eof()) {
       const header = scanner.readLine();
       if (!header) continue;
@@ -191,7 +129,7 @@ export class CircleMudParser implements AreaParser {
   }
 
   private parseMob(src: string, area: ParsedArea): void {
-    const scanner = new CircleScanner(src);
+    const scanner = new AreaScanner(src, true);
     while (!scanner.eof()) {
       const header = scanner.readLine();
       if (!header) continue;
@@ -243,7 +181,7 @@ export class CircleMudParser implements AreaParser {
   }
 
   private parseObj(src: string, area: ParsedArea): void {
-    const scanner = new CircleScanner(src);
+    const scanner = new AreaScanner(src, true);
     while (!scanner.eof()) {
       const header = scanner.readLine();
       if (!header) continue;

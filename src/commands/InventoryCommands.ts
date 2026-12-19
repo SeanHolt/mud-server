@@ -1,3 +1,4 @@
+import { ScriptRunner } from '../engine/ScriptRunner.js';
 import type { LiveItem } from '../world/Entities.js';
 import { formatTierSummary, getEquipmentSetDef, getEquippedSetCounts } from '../world/EquipmentSets.js';
 import { groupItemsForDisplay } from '../world/ItemStacker.js';
@@ -345,6 +346,8 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       room.items.push(item);
       player.session.sendLine(`You drop ${item.shortDesc}.`);
       room.broadcast(`${player.name} drops ${item.shortDesc}.`, player.characterId);
+      void ScriptRunner.trigger('ON_DROP', 'ROOM', room.id, { world, room, player, item });
+      void ScriptRunner.trigger('ON_DROP', 'ITEM', item.templateId, { world, room, player, item });
     },
     [],
     { category: 'Items' },
@@ -612,25 +615,46 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         const recipient = Array.from(room.players.values()).find((p) =>
           p.name.toLowerCase().startsWith(targetKw),
         );
-        if (!recipient) {
-          player.session.sendLine("They aren't here.");
+        if (recipient) {
+          if (recipient.characterId === player.characterId) {
+            player.session.sendLine('You already hold your own gold.');
+            return;
+          }
+
+          player.gold -= amount;
+          recipient.gold += amount;
+
+          player.session.sendLine(`{YYou give ${amount} gold to ${recipient.name}.{x`);
+          recipient.session.sendLine(`{Y${player.name} gives you ${amount} gold.{x`);
+          room.broadcast(`${player.name} gives some gold to ${recipient.name}.`, player.characterId);
           return;
         }
-        if (recipient.characterId === player.characterId) {
-          player.session.sendLine('You already hold your own gold.');
+
+        const targetMob = Array.from(room.mobs.values()).find((m) =>
+          m.keywords
+            .toLowerCase()
+            .split(/\s+/)
+            .some((k) => k.startsWith(targetKw)),
+        );
+        if (!targetMob) {
+          player.session.sendLine("They aren't here.");
           return;
         }
 
         player.gold -= amount;
-        recipient.gold += amount;
-
-        player.session.sendLine(`{YYou give ${amount} gold to ${recipient.name}.{x`);
-        recipient.session.sendLine(`{Y${player.name} gives you ${amount} gold.{x`);
-        room.broadcast(`${player.name} gives some gold to ${recipient.name}.`, player.characterId);
+        player.session.sendLine(`{YYou give ${amount} gold to ${targetMob.shortDesc}.{x`);
+        room.broadcast(`${player.name} gives some gold to ${targetMob.shortDesc}.`, player.characterId);
+        void ScriptRunner.trigger('ON_GIVE', 'MOB', targetMob.templateId, {
+          world,
+          room,
+          player,
+          mob: targetMob,
+          givenGold: amount,
+        });
         return;
       }
 
-      // 2. Item transfer: `give <itemKeyword> <playerName>`
+      // 2. Item transfer: `give <itemKeyword> <player|mob>`
       const targetKw = parts[parts.length - 1].toLowerCase();
       const itemKw = parts.slice(0, -1).join(' ');
 
@@ -647,21 +671,42 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       const recipient = Array.from(room.players.values()).find((p) =>
         p.name.toLowerCase().startsWith(targetKw),
       );
-      if (!recipient) {
-        player.session.sendLine("They aren't here.");
+      if (recipient) {
+        if (recipient.characterId === player.characterId) {
+          player.session.sendLine('You already have that item.');
+          return;
+        }
+
+        player.inventory = player.inventory.filter((i) => i !== item);
+        recipient.inventory.push(item);
+
+        player.session.sendLine(`{GYou give ${item.shortDesc} to ${recipient.name}.{x`);
+        recipient.session.sendLine(`{G${player.name} gives you ${item.shortDesc}.{x`);
+        room.broadcast(`${player.name} gives ${item.shortDesc} to ${recipient.name}.`, player.characterId);
         return;
       }
-      if (recipient.characterId === player.characterId) {
-        player.session.sendLine('You already have that item.');
+
+      const targetMob = Array.from(room.mobs.values()).find((m) =>
+        m.keywords
+          .toLowerCase()
+          .split(/\s+/)
+          .some((k) => k.startsWith(targetKw)),
+      );
+      if (!targetMob) {
+        player.session.sendLine("They aren't here.");
         return;
       }
 
       player.inventory = player.inventory.filter((i) => i !== item);
-      recipient.inventory.push(item);
-
-      player.session.sendLine(`{GYou give ${item.shortDesc} to ${recipient.name}.{x`);
-      recipient.session.sendLine(`{G${player.name} gives you ${item.shortDesc}.{x`);
-      room.broadcast(`${player.name} gives ${item.shortDesc} to ${recipient.name}.`, player.characterId);
+      player.session.sendLine(`{GYou give ${item.shortDesc} to ${targetMob.shortDesc}.{x`);
+      room.broadcast(`${player.name} gives ${item.shortDesc} to ${targetMob.shortDesc}.`, player.characterId);
+      void ScriptRunner.trigger('ON_GIVE', 'MOB', targetMob.templateId, {
+        world,
+        room,
+        player,
+        mob: targetMob,
+        item,
+      });
     },
     [],
     { category: 'Items' },

@@ -23,11 +23,11 @@ import {
   socials,
   zones,
 } from '../db/schema.js';
+import { ASTRAL_SPIRE_SET_DEF } from './EndlessTowerManager.js';
 import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { syncEquipmentSetsFromWorld } from './EquipmentSets.js';
 import { createLiveItemFromPrototype } from './PlayerUtils.js';
 import { Room } from './Room.js';
-import { ASTRAL_SPIRE_SET_DEF } from './EndlessTowerManager.js';
 
 export type MobTemplate = typeof mobTemplates.$inferSelect;
 export type ItemTemplate = typeof itemTemplates.$inferSelect;

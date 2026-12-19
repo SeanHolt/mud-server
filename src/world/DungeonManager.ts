@@ -310,13 +310,19 @@ export class DungeonManager {
     entranceRoom.flags = Array.from(new Set(['SAFE', ...entranceRoom.flags]));
     return { ok: true, message: 'Handcrafted layout cloned.' };
   }
-  private static buildDynamicLayout(
-    instance: ActiveDungeonInstance,
-    world: World,
-  ): { ok: boolean; message: string } {
-    const { name, dungeonType, roomCount, trashMobIds, bossMobId } = instance.template;
-    const count = Math.max(3, Math.min(30, roomCount));
-
+  public static generateProceduralBranchingGrid(opts: {
+    world: World;
+    roomCount: number;
+    allocateRoomId: () => number;
+    roomIdsOut: number[];
+    formatTitle: (rawTitle: string) => string;
+    entranceTitle: string;
+    entranceDesc: string;
+    bossTitle: string;
+    bossDesc: string;
+    hallTitles: readonly string[];
+    hallDescriptions: readonly string[];
+  }): { created: Room[]; entranceRoom: Room; bossRoom: Room } {
     const dirs = ['north', 'east', 'south', 'west'] as const;
     const opposite: Record<string, string> = { north: 'south', south: 'north', east: 'west', west: 'east' };
     const deltas: Record<string, { dx: number; dy: number }> = {
@@ -326,67 +332,56 @@ export class DungeonManager {
       west: { dx: -1, dy: 0 },
     };
 
-    const hallNames = [
-      'Pillared Bastion Hall',
-      'Shadowed Vault Corridor',
-      'Sunken Relic Gallery',
-      'Runed War Chamber',
-      'Crumbling Catacomb Bridge',
-      'Obsidian Guardpost',
-    ];
-
     const grid = new Map<string, Room>();
     const created: Room[] = [];
 
-    const makeRoom = (x: number, y: number, title: string, desc: string, extraFlags: string[] = []): Room => {
-      const id = this.nextTempRoomId--;
+    const makeRoom = (
+      x: number,
+      y: number,
+      rawTitle: string,
+      desc: string,
+      extraFlags: string[] = [],
+    ): Room => {
+      const id = opts.allocateRoomId();
       const room = new Room({
         id,
         zoneId: 1,
-        title: `{M[${dungeonType}: ${name}] ${title}{x`,
+        title: opts.formatTitle(rawTitle),
         description: desc,
         exits: {},
         flags: ['NO_MOB', ...extraFlags],
       });
       grid.set(`${x},${y}`, room);
-      world.rooms.set(id, room);
-      instance.roomIds.push(id);
+      opts.world.rooms.set(id, room);
+      opts.roomIdsOut.push(id);
       created.push(room);
       return room;
     };
 
-    const entrance = makeRoom(
-      0,
-      0,
-      'Sanctum Staging Threshold',
-      `An arcane portal anchors the entrance to ${name}. Deep stone corridors stretch ahead.`,
-      ['SAFE'],
-    );
-    instance.entranceRoomId = entrance.id;
-
-    const frontier: Array<{ x: number; y: number; room: Room }> = [{ x: 0, y: 0, room: entrance }];
+    const entranceRoom = makeRoom(0, 0, opts.entranceTitle, opts.entranceDesc, ['SAFE']);
+    const frontier: Array<{ x: number; y: number; room: Room }> = [{ x: 0, y: 0, room: entranceRoom }];
     let lastCoord = { x: 0, y: 0 };
 
-    while (created.length < count && frontier.length > 0) {
+    while (created.length < opts.roomCount && frontier.length > 0) {
       const idx = Math.floor(Math.random() * frontier.length);
       const current = frontier[idx];
       const shuffled = [...dirs].sort(() => Math.random() - 0.5);
       let branched = false;
 
       for (const d of shuffled) {
-        if (created.length >= count) break;
+        if (created.length >= opts.roomCount) break;
         const nx = current.x + deltas[d].dx;
         const ny = current.y + deltas[d].dy;
         const key = `${nx},${ny}`;
         if (grid.has(key)) continue;
 
-        const isLast = created.length === count - 1;
+        const isLast = created.length === opts.roomCount - 1;
         const title = isLast
-          ? 'Inner Sanctum Throne'
-          : hallNames[Math.floor(Math.random() * hallNames.length)];
+          ? opts.bossTitle
+          : opts.hallTitles[Math.floor(Math.random() * opts.hallTitles.length)];
         const desc = isLast
-          ? `Massive obsidian doors stand behind a grand ritual dais at the heart of ${name}.`
-          : 'Ancient torches flicker in iron sconces along rough-hewn stone walls.';
+          ? opts.bossDesc
+          : opts.hallDescriptions[Math.floor(Math.random() * opts.hallDescriptions.length)];
 
         const nextRoom = makeRoom(nx, ny, title, desc);
         current.room.exits[d] = { targetRoomId: nextRoom.id };
@@ -401,6 +396,41 @@ export class DungeonManager {
     }
 
     const bossRoom = grid.get(`${lastCoord.x},${lastCoord.y}`) ?? created[created.length - 1];
+    return { created, entranceRoom, bossRoom };
+  }
+
+  private static buildDynamicLayout(
+    instance: ActiveDungeonInstance,
+    world: World,
+  ): { ok: boolean; message: string } {
+    const { name, dungeonType, roomCount, trashMobIds, bossMobId } = instance.template;
+    const count = Math.max(3, Math.min(30, roomCount));
+
+    const {
+      created,
+      entranceRoom: entrance,
+      bossRoom,
+    } = this.generateProceduralBranchingGrid({
+      world,
+      roomCount: count,
+      allocateRoomId: () => this.nextTempRoomId--,
+      roomIdsOut: instance.roomIds,
+      formatTitle: (t) => `{M[${dungeonType}: ${name}] ${t}{x`,
+      entranceTitle: 'Sanctum Staging Threshold',
+      entranceDesc: `An arcane portal anchors the entrance to ${name}. Deep stone corridors stretch ahead.`,
+      bossTitle: 'Inner Sanctum Throne',
+      bossDesc: `Massive obsidian doors stand behind a grand ritual dais at the heart of ${name}.`,
+      hallTitles: [
+        'Pillared Bastion Hall',
+        'Shadowed Vault Corridor',
+        'Sunken Relic Gallery',
+        'Runed War Chamber',
+        'Crumbling Catacomb Bridge',
+        'Obsidian Guardpost',
+      ],
+      hallDescriptions: ['Ancient torches flicker in iron sconces along rough-hewn stone walls.'],
+    });
+    instance.entranceRoomId = entrance.id;
     instance.bossRoomId = bossRoom.id;
 
     // Populate intermediate rooms from builder's trashMobIds list (or auto-pick level-appropriate world mobs)

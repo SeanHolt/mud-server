@@ -7,7 +7,18 @@ import type { ScriptRecord } from '../world/World.js';
 import type { SessionRouter } from './ConnectionState.js';
 import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
-const VALID_TRIGGERS = ['ON_ENTER', 'ON_SAY', 'ON_FIGHT_TICK', 'ON_DEATH', 'ON_USE'] as const;
+const VALID_TRIGGERS = [
+  'ON_ENTER',
+  'ON_SAY',
+  'ON_FIGHT_TICK',
+  'ON_DEATH',
+  'ON_USE',
+  'ON_RANDOM',
+  'ON_HOUR',
+  'ON_COMMAND',
+  'ON_GIVE',
+  'ON_DROP',
+] as const;
 const VALID_TARGETS = ['ROOM', 'MOB', 'ITEM'] as const;
 
 export class ScriptEditState extends MenuOlcState {
@@ -94,12 +105,16 @@ export class ScriptEditState extends MenuOlcState {
       },
       {
         key: '5',
-        label: 'Speech Condition',
+        label: 'Trigger Condition',
         valuePreview: () => this.script.condition ?? 'None',
         onSelect: () =>
-          this.promptValue(this.player.session, 'Keyword for ON_SAY (or "none")', (v) => {
-            this.script.condition = v.toLowerCase() === 'none' ? null : v;
-          }),
+          this.promptValue(
+            this.player.session,
+            'Condition (ON_SAY keyword, ON_COMMAND verb, ON_RANDOM %, ON_HOUR 0-23, ON_GIVE itemId, or "none")',
+            (v) => {
+              this.script.condition = v.toLowerCase() === 'none' ? null : v;
+            },
+          ),
       },
       {
         key: '6',

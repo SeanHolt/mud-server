@@ -6,7 +6,6 @@ import {
   getEffectiveRequirementLevel,
   getPlayerTier,
   getRetainedSkills,
-  registerRemortCommands,
 } from '../src/commands/RemortCommands.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
@@ -24,7 +23,6 @@ describe('Max Level Scaling, Remort Cycle Lockout & Prestige Re-Tier', () => {
   it('prevents repeating a class within the same Tier cycle', async () => {
     const { world } = createTestWorld();
     const registry = new CommandRegistry();
-    registerRemortCommands(registry);
 
     const player = createTestPlayer({
       characterClass: 'MAGE',

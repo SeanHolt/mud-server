@@ -1,8 +1,8 @@
+import { ASTRAL_SPIRE_SET_DEF } from '../../world/EndlessTowerManager.js';
 import { db } from '../index.js';
 import { equipmentSets, itemTemplates } from '../schema.js';
 import { SEED_ITEMS } from '../seedCatalogData.js';
 import type { SeedContext } from './01_zones.js';
-import { ASTRAL_SPIRE_SET_DEF } from '../../world/EndlessTowerManager.js';
 
 export async function seedItems(ctx: SeedContext): Promise<void> {
   await db
@@ -40,10 +40,7 @@ export async function seedItems(ctx: SeedContext): Promise<void> {
       ],
     })
     .onConflictDoNothing();
-   await db
-    .insert(equipmentSets)
-    .values(ASTRAL_SPIRE_SET_DEF)
-    .onConflictDoNothing();
+  await db.insert(equipmentSets).values(ASTRAL_SPIRE_SET_DEF).onConflictDoNothing();
 
   for (const it of SEED_ITEMS) {
     const [inserted] = await db

@@ -9,7 +9,7 @@ export interface PlayerRelic {
   unlockedPerks: string[];
 }
 
-export interface ParagonRanks {
+interface ParagonRanks {
   might: number;
   arcana: number;
   fortune: number;
@@ -66,7 +66,7 @@ export interface PlayerClanInfo {
   clanTag: string;
   rank: 'LEADER' | 'OFFICER' | 'MEMBER';
 }
-export interface PlayerSpellbook {
+interface PlayerSpellbook {
   scribedSpells: Set<string>;
   memorizedSpells: Set<string>;
 }

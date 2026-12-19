@@ -26,6 +26,11 @@ export const scriptTriggerEnum = pgEnum('script_trigger', [
   'ON_FIGHT_TICK',
   'ON_DEATH',
   'ON_USE',
+  'ON_RANDOM',
+  'ON_HOUR',
+  'ON_COMMAND',
+  'ON_GIVE',
+  'ON_DROP',
 ]);
 export const questTypeEnum = pgEnum('quest_type', ['KILL_MOB', 'COLLECT_ITEM', 'VISIT_ROOM']);
 

@@ -4,9 +4,9 @@ import type { LivePlayer } from './Entities.js';
 import type { Room } from './Room.js';
 import type { World } from './World.js';
 
-export type DefaultSocialSeed = Omit<SocialRecord, 'id'>;
+type DefaultSocialSeed = Omit<SocialRecord, 'id'>;
 
-export const DEFAULT_SOCIALS: DefaultSocialSeed[] = [
+const DEFAULT_SOCIALS: DefaultSocialSeed[] = [
   {
     verb: 'bow',
     charNoArg: 'You bow deeply with courtly grace.',

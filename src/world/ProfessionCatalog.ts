@@ -68,7 +68,7 @@ export const MATERIALS: Record<string, MaterialDef> = {
   },
 };
 
-export type RecipeSource = 'AUTO' | 'VENDOR' | 'BOSS_DROP';
+type RecipeSource = 'AUTO' | 'VENDOR' | 'BOSS_DROP';
 
 export interface GuildRecipeDef {
   key: string;

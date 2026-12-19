@@ -9,9 +9,47 @@ export const ASTRAL_SPIRE_SET_DEF = {
   displayName: 'Regalia of the Endless Astral Spire',
   tiers: [
     { piecesRequired: 2, ac: 20, maxHp: 300, maxMana: 300, hitroll: 5, damroll: 5 },
-    { piecesRequired: 4, ac: 40, str: 4, dex: 4, con: 4, int: 4, wis: 4, maxHp: 600, maxMana: 600, hitroll: 10, damroll: 10 },
-    { piecesRequired: 8, ac: 75, str: 8, dex: 8, con: 8, int: 8, wis: 8, maxHp: 1200, maxMana: 1200, hitroll: 18, damroll: 18, affects: ['HASTE'] },
-    { piecesRequired: 12, ac: 110, str: 12, dex: 12, con: 12, int: 12, wis: 12, maxHp: 2000, maxMana: 2000, hitroll: 26, damroll: 26, affects: ['HASTE', 'SANCTUARY'] },
+    {
+      piecesRequired: 4,
+      ac: 40,
+      str: 4,
+      dex: 4,
+      con: 4,
+      int: 4,
+      wis: 4,
+      maxHp: 600,
+      maxMana: 600,
+      hitroll: 10,
+      damroll: 10,
+    },
+    {
+      piecesRequired: 8,
+      ac: 75,
+      str: 8,
+      dex: 8,
+      con: 8,
+      int: 8,
+      wis: 8,
+      maxHp: 1200,
+      maxMana: 1200,
+      hitroll: 18,
+      damroll: 18,
+      affects: ['HASTE'],
+    },
+    {
+      piecesRequired: 12,
+      ac: 110,
+      str: 12,
+      dex: 12,
+      con: 12,
+      int: 12,
+      wis: 12,
+      maxHp: 2000,
+      maxMana: 2000,
+      hitroll: 26,
+      damroll: 26,
+      affects: ['HASTE', 'SANCTUARY'],
+    },
     {
       piecesRequired: 16,
       ac: 160,
@@ -29,7 +67,7 @@ export const ASTRAL_SPIRE_SET_DEF = {
   ],
 };
 
-export interface TowerLootEntry {
+interface TowerLootEntry {
   id: number;
   floor: number;
   item: LiveItem;

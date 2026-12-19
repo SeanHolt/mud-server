@@ -1,9 +1,20 @@
 import type { ClientSession } from '../../src/network/ClientSession.js';
+import { AdminLogManager } from '../../src/world/AdminLogManager.js';
 import type { LiveMob, LivePlayer } from '../../src/world/Entities.js';
 import { Room } from '../../src/world/Room.js';
 import { World } from '../../src/world/World.js';
 
-export function createMockSession(): ClientSession & { sentLines: string[] } {
+export function createWorldAndUsers() {
+  AdminLogManager.clearHistory();
+  const { world } = createTestWorld();
+  const admin = createTestPlayer({ characterId: 1, name: 'Aurelius', role: 'ADMIN' });
+  const mortal = createTestPlayer({ characterId: 2, name: 'Roland', role: 'PLAYER' });
+  world.players.set(admin.characterId, admin);
+  world.players.set(mortal.characterId, mortal);
+  return { world, admin, mortal };
+}
+
+function createMockSession(): ClientSession & { sentLines: string[] } {
   const sentLines: string[] = [];
   const mock = {
     id: 'test-session',

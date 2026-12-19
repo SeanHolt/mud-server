@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
-import { registerQuestFinderCommands } from '../src/commands/QuestFinderCommands.js';
 import { createTestMob, createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Quest Finder Command (questfinder / qfind)', () => {
@@ -46,7 +45,6 @@ describe('Quest Finder Command (questfinder / qfind)', () => {
     });
 
     const registry = new CommandRegistry();
-    registerQuestFinderCommands(registry);
 
     const hero = createTestPlayer({
       level: 5,

@@ -2,7 +2,7 @@ import { MAX_PLAYER_LEVEL } from './Constants.js';
 import type { LiveMercenary, LiveMob, LivePlayer, MercenaryRole } from './Entities.js';
 import type { Room } from './Room.js';
 
-export const MERC_HIRE_CONFIG = {
+const MERC_HIRE_CONFIG = {
   baseCostPerLevel: 2500,
   priceMultiplier: 1.0,
   reviveCostPerLevel: 300,

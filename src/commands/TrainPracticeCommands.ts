@@ -5,8 +5,8 @@ import type { World } from '../world/World.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 import { getRetainedSkills } from './RemortCommands.js';
 
-export const MAX_STAT_VALUE = 25;
-export const BASE_SKILL_PROFICIENCY = 25;
+const MAX_STAT_VALUE = 25;
+const BASE_SKILL_PROFICIENCY = 25;
 
 export function getSkillProficiency(player: LivePlayer, skillName: string): number {
   return player.skillProficiency.get(skillName.toLowerCase()) ?? BASE_SKILL_PROFICIENCY;

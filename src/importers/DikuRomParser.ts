@@ -1,6 +1,6 @@
 import type { AreaParser, ParsedArea, ParsedItem, ParsedRoom } from './AreaImporterTypes.js';
 
-const DIR_INDEX: Record<number, string> = {
+export const DIR_INDEX: Record<number, string> = {
   0: 'north',
   1: 'east',
   2: 'south',
@@ -9,9 +9,12 @@ const DIR_INDEX: Record<number, string> = {
   5: 'down',
 };
 
-class AreaScanner {
+export class AreaScanner {
   private pos = 0;
-  constructor(private src: string) {}
+  constructor(
+    private src: string,
+    private skipLeadingLineBreaks = false,
+  ) {}
 
   public eof(): boolean {
     return this.pos >= this.src.length;
@@ -19,6 +22,11 @@ class AreaScanner {
 
   public skipWhitespace(): void {
     while (!this.eof() && /\s/.test(this.src[this.pos])) this.pos++;
+  }
+
+  public peekNonSpace(): string {
+    this.skipWhitespace();
+    return this.src[this.pos] ?? '';
   }
 
   public readTildeString(): string {
@@ -44,6 +52,11 @@ class AreaScanner {
   }
 
   public readLine(): string {
+    if (this.skipLeadingLineBreaks) {
+      while (!this.eof() && (this.src[this.pos] === '\r' || this.src[this.pos] === '\n')) {
+        this.pos++;
+      }
+    }
     const end = this.src.indexOf('\n', this.pos);
     if (end === -1) {
       const rest = this.src.slice(this.pos).trim();
@@ -56,7 +69,7 @@ class AreaScanner {
   }
 }
 
-function estimateDiceAvg(dice: string): number {
+export function estimateDiceAvg(dice: string): number {
   const m = /^(\d+)d(\d+)([+-]\d+)?$/.exec(dice.trim());
   if (!m) return 40;
   const count = Number(m[1]);

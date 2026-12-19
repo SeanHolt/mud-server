@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
-import { registerMobCountsCommands } from '../src/commands/MobCountsCommands.js';
 import { Room } from '../src/world/Room.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
@@ -16,7 +15,14 @@ describe('Builder mobcounts Command', () => {
     });
     world.rooms.set(
       2,
-      new Room({ id: 2, zoneId: 1, title: 'Deep Glade', description: 'Trees.', exits: {}, flags: [] }),
+      new Room({
+        id: 2,
+        zoneId: 1,
+        title: 'Deep Glade',
+        description: 'Trees.',
+        exits: {},
+        flags: [],
+      }),
     );
 
     world.mobPrototypes.set(12, {
@@ -34,13 +40,30 @@ describe('Builder mobcounts Command', () => {
     });
 
     // 2 spawn points in the zone, each loading up to 2 wolves per room (4 total in zone)
-    world.roomSpawns.set(1, { id: 1, roomId: 1, kind: 'MOB', templateId: 12, maxRoom: 2, maxWorld: 10 });
-    world.roomSpawns.set(2, { id: 2, roomId: 2, kind: 'MOB', templateId: 12, maxRoom: 2, maxWorld: 10 });
+    world.roomSpawns.set(1, {
+      id: 1,
+      roomId: 1,
+      kind: 'MOB',
+      templateId: 12,
+      maxRoom: 2,
+      maxWorld: 10,
+      loadChance: 100,
+      mobLoads: [],
+    });
+    world.roomSpawns.set(2, {
+      id: 2,
+      roomId: 2,
+      kind: 'MOB',
+      templateId: 12,
+      maxRoom: 2,
+      maxWorld: 10,
+      loadChance: 100,
+      mobLoads: [],
+    });
     world.rebuildSpawnIndex();
     world.resetZone(1);
 
     const registry = new CommandRegistry();
-    registerMobCountsCommands(registry);
 
     const builder = createTestPlayer({ role: 'BUILDER', roomId: 1 });
     await registry.execute(builder, 'mobcounts', world);

@@ -7,7 +7,7 @@ import { AdminLogManager } from '../world/AdminLogManager.js';
 import type { LivePlayer } from '../world/Entities.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
-export const ALL_PLAYABLE_CLASSES: CharacterClass[] = [
+const ALL_PLAYABLE_CLASSES: CharacterClass[] = [
   'WARRIOR',
   'MAGE',
   'CLERIC',
@@ -20,7 +20,7 @@ export const ALL_PLAYABLE_CLASSES: CharacterClass[] = [
   'SHAMAN',
   'DRUID',
 ];
-export const CLASSES_PER_TIER = 4;
+const CLASSES_PER_TIER = 4;
 
 export function getPlayerTier(player: LivePlayer): number {
   return typeof player.flags['prestigeTier'] === 'number' ? player.flags['prestigeTier'] : 0;
@@ -39,7 +39,6 @@ export function getCompletedClassesInCycle(player: LivePlayer): CharacterClass[]
       )
     : [];
 }
-export const getCompletedClasses = getCompletedClassesInCycle;
 export function getRetainedSkills(player: LivePlayer): string[] {
   const cycleRaw = player.flags['remortSkills'];
   const permRaw = player.flags['permanentRetainedSkills'];

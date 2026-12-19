@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
-import { registerInventoryCommands } from '../src/commands/InventoryCommands.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
 describe('Inventory Bulk Filters (get all.<item>, drop all.<item>, wear all empty-slot rule)', () => {
   it('supports get all.<keyword>, drop all.<keyword>, and wear all only filling empty slots', async () => {
     const { world, room } = createTestWorld();
     const registry = new CommandRegistry();
-    registerInventoryCommands(registry);
 
     const p1 = {
       templateId: 1,

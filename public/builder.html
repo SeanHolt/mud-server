@@ -2,504 +2,121 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8" />
-    <title>MUD Visual World Builder</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            background: #0d1117;
-            color: #c9d1d9;
-            font-family: system-ui, sans-serif;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        header {
-            background: #161b22;
-            border-bottom: 1px solid #30363d;
-            padding: 10px 16px;
-            display: flex;
-            gap: 12px;
-            align-items: center;
-        }
-
-        select,
-        input,
-        textarea,
-        button {
-            background: #0d1117;
-            color: #f0f6fc;
-            border: 1px solid #30363d;
-            padding: 6px 10px;
-            border-radius: 4px;
-            font-size: 13px;
-        }
-
-        button {
-            background: #21262d;
-            cursor: pointer;
-        }
-
-        button:hover {
-            background: #30363d;
-        }
-
-        button.primary {
-            background: #238636;
-            border-color: #2ea043;
-        }
-
-        main {
-            flex: 1;
-            display: flex;
-            overflow: hidden;
-        }
-
-        #canvas-wrap {
-            flex: 1;
-            position: relative;
-            background-image: radial-gradient(#21262d 1px, transparent 1px);
-            background-size: 24px 24px;
-            overflow: hidden;
-        }
-
-        svg#edges {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-        }
-
-        .room-node {
-            position: absolute;
-            width: 150px;
-            padding: 8px;
-            background: #161b22;
-            border: 2px solid #30363d;
-            border-radius: 6px;
-            cursor: grab;
-            user-select: none;
-            font-size: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-        }
-
-        .room-node.selected {
-            border-color: #58a6ff;
-            background: #1c2533;
-        }
-
-        .room-node .id-tag {
-            color: #8b949e;
-            font-size: 11px;
-        }
-
-        .room-node .title {
-            font-weight: 600;
-            color: #f0f6fc;
-            margin: 2px 0;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .room-node .badges {
-            font-size: 10px;
-            color: #7ee787;
-        }
-
-        aside {
-            width: 340px;
-            background: #161b22;
-            border-left: 1px solid #30363d;
-            padding: 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            overflow-y: auto;
-        }
-
-        label {
-            font-size: 11px;
-            color: #8b949e;
-            text-transform: uppercase;
-            display: block;
-            margin-bottom: 4px;
-        }
-
-        textarea {
-            width: 100%;
-            height: 80px;
-            resize: vertical;
-        }
-
-        .exit-row {
-            display: flex;
-            gap: 6px;
-            align-items: center;
-            margin-bottom: 4px;
-            font-size: 12px;
-        }
-
-        #login-modal {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.8);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 20;
-        }
-
-        .modal-box {
-            background: #161b22;
-            border: 1px solid #30363d;
-            padding: 20px;
-            border-radius: 8px;
-            width: 300px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <title>MUD Visual World Builder</title>
+  <link rel="stylesheet" href="/css/builder.css" />
 </head>
 
 <body>
-    <div id="login-modal">
-        <form class="modal-box" id="auth-form">
-            <h3>Builder / Admin Login</h3>
-            <input id="auth-user" placeholder="Username (e.g. admin)" required />
-            <input id="auth-pass" type="password" placeholder="Password" required />
-            <button type="submit" class="primary">Connect to World API</button>
-            <div id="auth-err" style="color:#ff7b72;font-size:12px;"></div>
-        </form>
-    </div>
+  <div id="login-modal">
+    <form class="modal-box" id="auth-form">
+      <h3>Builder / Admin Login</h3>
+      <input id="auth-user" placeholder="Username (e.g. admin)" required />
+      <input id="auth-pass" type="password" placeholder="Password" required />
+      <button type="submit" class="primary">Connect to World API</button>
+      <div id="auth-err" style="color:#ff7b72;font-size:12px;"></div>
+    </form>
+  </div>
 
-    <header>
-        <strong>Visual World Builder</strong>
-        <select id="zone-select"></select>
-        <button id="new-zone-btn">+ Zone</button>
-        <button id="new-room-btn" class="primary">+ Room</button>
-        <button id="new-mob-btn">+ Mob</button>
-        <button id="new-item-btn">+ Item</button>
-        <span style="margin-left:auto;font-size:12px;color:#8b949e;">Drag nodes to arrange &bull; Click to edit</span>
-    </header>
+  <header>
+    <strong>Visual World Builder</strong>
+    <select id="zone-select"></select>
+    <button id="new-zone-btn">+ Zone</button>
+    <button id="new-room-btn" class="primary">+ Room</button>
+    <button id="new-mob-btn">+ Mob</button>
+    <button id="new-item-btn">+ Item</button>
+    <button id="open-scripts-btn" class="scripts-btn">{ } Scripts</button>
+    <span style="margin-left:auto;font-size:12px;color:#8b949e;">Drag nodes to arrange &bull; Click to edit</span>
+  </header>
 
-    <main>
-        <div id="canvas-wrap"><svg id="edges"></svg></div>
-        <aside id="inspector">
-            <div style="color:#8b949e;font-size:13px;">Select a room node to edit its properties, exits, and spawns.
+  <main>
+    <div id="canvas-wrap"><svg id="edges"></svg></div>
+    <aside id="inspector">
+      <div style="color:#8b949e;font-size:13px;">Select a room node to edit its properties, exits, and spawns.</div>
+    </aside>
+  </main>
+
+  <div id="script-modal">
+    <div class="modal-box">
+      <div class="script-header">
+        <strong style="color:#d2a8ff;">QuickJS &amp; DGScripts Visual Code Editor</strong>
+        <span style="font-size:12px;color:#8b949e;">Live syntax highlighting &amp; ctx.* sandbox helpers</span>
+        <button id="close-scripts-btn" style="margin-left:auto;">Close</button>
+      </div>
+      <div class="script-body">
+        <div class="script-sidebar">
+          <button id="sc-new-btn" class="primary" style="width:100%;">+ New Script</button>
+          <div id="sc-list" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"></div>
+        </div>
+        <div class="script-main">
+          <div class="script-meta-grid">
+            <div><label>Script Name</label><input id="sc-name" placeholder="Shadow Broker Shop" /></div>
+            <div>
+              <label>Trigger Event</label>
+              <select id="sc-trigger">
+                <option value="ON_COMMAND">ON_COMMAND</option>
+                <option value="ON_SAY">ON_SAY</option>
+                <option value="ON_ENTER">ON_ENTER</option>
+                <option value="ON_GIVE">ON_GIVE</option>
+                <option value="ON_DROP">ON_DROP</option>
+                <option value="ON_FIGHT_TICK">ON_FIGHT_TICK</option>
+                <option value="ON_DEATH">ON_DEATH</option>
+                <option value="ON_USE">ON_USE</option>
+                <option value="ON_RANDOM">ON_RANDOM</option>
+                <option value="ON_HOUR">ON_HOUR</option>
+              </select>
             </div>
-        </aside>
-    </main>
-    <script>
-        let authHeader = '';
-        let worldData = { zones: [], rooms: [], mobs: [], items: [] };
-        let activeZoneId = 1;
-        let selectedRoomId = null;
-        const positions = JSON.parse(localStorage.getItem('mud_builder_pos') || '{}');
+            <div>
+              <label>Target Type</label>
+              <select id="sc-target-type">
+                <option value="MOB">MOB</option>
+                <option value="ROOM">ROOM</option>
+                <option value="ITEM">ITEM</option>
+              </select>
+            </div>
+            <div><label>Target ID</label><input id="sc-target-id" type="number" value="1" /></div>
+            <div><label>Condition</label><input id="sc-condition" placeholder="optional (e.g. list)" /></div>
+          </div>
 
-        function stripColors(str) { return str.replace(/\{[a-zA-Z]/g, ''); }
+          <div class="ctx-chips">
+            <span style="font-size:11px;color:#8b949e;">Insert:</span>
+            <button type="button" class="ctx-chip" data-snip='ctx.say("Hello, " + ctx.playerName + "!");'>ctx.say</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.sendToPlayer("{YMessage{x");'>ctx.sendToPlayer</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.handled();'>ctx.handled</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.giveGold(-100);'>ctx.giveGold</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.giveItem(10);'>ctx.giveItem</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.hasItem(10)'>ctx.hasItem</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.takeItem(10)'>ctx.takeItem</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.getFlag("key")'>ctx.getFlag</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.setFlag("key", true);'>ctx.setFlag</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.getVar("count")'>ctx.getVar</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.setVar("count", 1);'>ctx.setVar</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.delay(3000, "ctx.say(\"Time is up!\");");'>ctx.delay</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.spawnItem(10);'>ctx.spawnItem</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.spawnMob(1);'>ctx.spawnMob</button>
+          </div>
 
-        async function api(path, opts = {}) {
-            const res = await fetch(path, {
-                ...opts,
-                headers: { 'Content-Type': 'application/json', Authorization: authHeader, ...(opts.headers || {}) },
-            });
-            if (!res.ok) throw new Error((await res.json()).error || res.statusText);
-            return res.json();
-        }
+          <div class="code-editor-wrap">
+            <pre id="sc-highlight" aria-hidden="true"></pre>
+            <textarea id="sc-code" spellcheck="false" autocomplete="off" autocorrect="off"></textarea>
+          </div>
 
-        document.getElementById('auth-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const u = document.getElementById('auth-user').value.trim();
-            const p = document.getElementById('auth-pass').value;
-            authHeader = 'Basic ' + btoa(`${u}:${p}`);
-            try {
-                worldData = await api('/api/builder/world');
-                document.getElementById('login-modal').style.display = 'none';
-                renderZones();
-                renderCanvas();
-            } catch (err) {
-                console.log('login error', err);
-                document.getElementById('auth-err').textContent = err.message;
-            }
-        });
-
-        function renderZones() {
-            const sel = document.getElementById('zone-select');
-            sel.innerHTML = worldData.zones.map((z) => `<option value="${z.id}">#${z.id} ${z.name}</option>`).join('');
-            if (worldData.zones.length && !worldData.zones.some((z) => z.id === activeZoneId)) {
-                activeZoneId = worldData.zones[0].id;
-            }
-            sel.value = activeZoneId;
-        }
-
-        document.getElementById('zone-select').addEventListener('change', (e) => {
-            activeZoneId = Number(e.target.value);
-            selectedRoomId = null;
-            renderCanvas();
-        });
-
-        function autoLayout(zoneRooms) {
-            const offsets = {
-                north: { dx: 0, dy: -130 },
-                south: { dx: 0, dy: 130 },
-                east: { dx: 200, dy: 0 },
-                west: { dx: -200, dy: 0 },
-                up: { dx: 90, dy: -80 },
-                down: { dx: -90, dy: 80 },
-            };
-            const visited = new Set();
-            if (!zoneRooms.length) return;
-            const queue = [{ room: zoneRooms[0], x: 340, y: 240 }];
-            visited.add(zoneRooms[0].id);
-
-            while (queue.length) {
-                const { room, x, y } = queue.shift();
-                if (!positions[room.id]) positions[room.id] = { x, y };
-                for (const [dir, ex] of Object.entries(room.exits || {})) {
-                    const target = zoneRooms.find((r) => r.id === ex.targetRoomId);
-                    if (target && !visited.has(target.id)) {
-                        visited.add(target.id);
-                        const step = offsets[dir] || { dx: 180, dy: 40 };
-                        queue.push({ room: target, x: positions[room.id].x + step.dx, y: positions[room.id].y + step.dy });
-                    }
-                }
-            }
-            zoneRooms.forEach((r, idx) => {
-                if (!positions[r.id]) positions[r.id] = { x: 80 + (idx % 4) * 190, y: 80 + Math.floor(idx / 4) * 120 };
-            });
-        }
-
-        function renderCanvas() {
-            const wrap = document.getElementById('canvas-wrap');
-            const svg = document.getElementById('edges');
-            wrap.querySelectorAll('.room-node').forEach((n) => n.remove());
-            svg.innerHTML = '';
-
-            const zoneRooms = worldData.rooms.filter((r) => r.zoneId === activeZoneId);
-            autoLayout(zoneRooms);
-
-            for (const r of zoneRooms) {
-                const p1 = positions[r.id];
-                for (const [dir, ex] of Object.entries(r.exits || {})) {
-                    const p2 = positions[ex.targetRoomId];
-                    if (!p2) continue;
-                    const line = document.createElementNS('http://w3.org', 'line');
-                    line.setAttribute('x1', p1.x + 75); line.setAttribute('y1', p1.y + 30);
-                    line.setAttribute('x2', p2.x + 75); line.setAttribute('y2', p2.y + 30);
-                    line.setAttribute('stroke', ex.doorFlags?.includes('CLOSED') ? '#f85149' : '#58a6ff');
-                    line.setAttribute('stroke-width', '2');
-                    svg.appendChild(line);
-                }
-
-                const node = document.createElement('div');
-                node.className = 'room-node' + (r.id === selectedRoomId ? ' selected' : '');
-                node.style.left = p1.x + 'px';
-                node.style.top = p1.y + 'px';
-                const roomMobs = worldData.mobs.filter((m) => m.spawnRoomId === r.id).length;
-                node.innerHTML = `<div class="id-tag">#${r.id} &bull; ${roomMobs} mobs</div>
-          <div class="title">${stripColors(r.title)}</div>
-          <div class="badges">${(r.flags || []).join(' ')}</div>`;
-
-                node.addEventListener('mousedown', (ev) => {
-                    selectedRoomId = r.id;
-                    renderInspector(r);
-                    const startX = ev.clientX - p1.x, startY = ev.clientY - p1.y;
-                    const onMove = (m) => {
-                        positions[r.id] = { x: Math.max(0, m.clientX - startX), y: Math.max(0, m.clientY - startY) };
-                        localStorage.setItem('mud_builder_pos', JSON.stringify(positions));
-                        renderCanvas();
-                    };
-                    const onUp = () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
-                    window.addEventListener('mousemove', onMove);
-                    window.addEventListener('mouseup', onUp);
-                });
-                wrap.appendChild(node);
-            }
-        }
-
-        function renderInspector(room) {
-            const panel = document.getElementById('inspector');
-            const exitRows = Object.entries(room.exits || {}).map(([dir, ex]) =>
-                `<div class="exit-row"><strong>${dir}</strong> -> #${ex.targetRoomId} ${(ex.doorFlags || []).join(',')}
-          <button onclick="removeExit('${dir}')" style="margin-left:auto;padding:2px 6px;">X</button></div>`
-            ).join('');
-
-            const mobOptions = worldData.mobs
-                .map((m) => `<option value="${m.id}">#${m.id} ${stripColors(m.shortDesc)} (Lvl ${m.level})</option>`)
-                .join('');
-            const itemOptions = worldData.items
-                .map((i) => `<option value="${i.id}">#${i.id} ${stripColors(i.shortDesc)} [${i.itemType}]</option>`)
-                .join('');
-
-            const spawnedList = (room.liveMobs || [])
-                .map((m) => `<div style="font-size:12px;color:#ffa657;">&bull; #${m.templateId} ${stripColors(m.shortDesc)} (Lvl ${m.level})</div>`)
-                .join('');
-            const groundList = (room.liveItems || [])
-                .map((i) => `<div style="font-size:12px;color:#79c0ff;">&bull; #${i.templateId} ${stripColors(i.shortDesc)}</div>`)
-                .join('');
-
-            panel.innerHTML = `
-        <h3>Room #${room.id}</h3>
-        <div><label>Title</label><input id="ed-title" style="width:100%" value="${room.title.replace(/"/g, '&quot;')}" /></div>
-        <div><label>Description</label><textarea id="ed-desc">${room.description}</textarea></div>
-        <div><label>Flags</label><input id="ed-flags" style="width:100%" value="${(room.flags || []).join(', ')}" /></div>
-        <div><label>Exits</label>${exitRows || '<div style="font-size:12px;color:#8b949e;">No exits</div>'}
-          <div class="exit-row" style="margin-top:6px;">
-            <select id="new-ex-dir"><option>north</option><option>south</option><option>east</option><option>west</option><option>up</option><option>down</option></select>
-            <input id="new-ex-target" type="number" placeholder="Target ID" style="width:90px" />
-            <button onclick="addExit()">Link</button>
+          <div class="script-footer">
+            <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;text-transform:none;">
+              <input id="sc-active" type="checkbox" checked /> Active
+            </label>
+            <button type="button" id="sc-format-btn">Format Code</button>
+            <button type="button" id="sc-delete-btn" class="danger-btn">Delete</button>
+            <span id="sc-status" style="font-size:12px;color:#3fb950;margin-left:auto;"></span>
+            <button type="button" id="sc-save-btn" class="primary">Save Script</button>
           </div>
         </div>
-        <button class="primary" onclick="saveRoom()">Save Room</button>
+      </div>
+    </div>
+  </div>
 
-        <hr style="border-color:#30363d;margin:6px 0;" />
-        <div>
-          <label>Mobs in Room</label>
-          ${spawnedList || '<div style="font-size:12px;color:#8b949e;">None spawned</div>'}
-          <div class="exit-row" style="margin-top:6px;">
-            <select id="spawn-mob-sel" style="flex:1;min-width:0;">${mobOptions}</select>
-            <button onclick="spawnMobInRoom()">Spawn</button>
-          </div>
-        </div>
-
-        <div>
-          <label>Ground Items in Room</label>
-          ${groundList || '<div style="font-size:12px;color:#8b949e;">None on ground</div>'}
-          <div class="exit-row" style="margin-top:6px;">
-            <select id="drop-item-sel" style="flex:1;min-width:0;">${itemOptions}</select>
-            <button onclick="dropItemInRoom()">Place</button>
-          </div>
-        </div>
-      `;
-        }
-
-        async function refreshWorld() {
-            worldData = await api('/api/builder/world');
-            renderZones();
-            renderCanvas();
-            const current = worldData.rooms.find((r) => r.id === selectedRoomId);
-            if (current) renderInspector(current);
-        }
-
-        window.spawnMobInRoom = async () => {
-            if (!selectedRoomId) return;
-            const mobTemplateId = Number(document.getElementById('spawn-mob-sel').value);
-            if (!mobTemplateId) return;
-            await api(`/api/builder/rooms/${selectedRoomId}/mobs`, {
-                method: 'POST',
-                body: JSON.stringify({ mobTemplateId, setSpawn: true }),
-            });
-            await refreshWorld();
-        };
-
-        window.dropItemInRoom = async () => {
-            if (!selectedRoomId) return;
-            const itemTemplateId = Number(document.getElementById('drop-item-sel').value);
-            if (!itemTemplateId) return;
-            await api(`/api/builder/rooms/${selectedRoomId}/items`, {
-                method: 'POST',
-                body: JSON.stringify({ itemTemplateId }),
-            });
-            await refreshWorld();
-        };
-
-        document.getElementById('new-mob-btn').addEventListener('click', async () => {
-            const shortDesc = prompt('Mob Short Description (e.g. a fierce cave troll):');
-            if (!shortDesc) return;
-            const keywords = prompt('Keywords (e.g. fierce cave troll):', shortDesc.replace(/[^a-zA-Z\s]/g, '').trim()) || 'mob';
-            const level = Number(prompt('Level:', '3')) || 3;
-            const maxHp = Number(prompt('Max HP:', String(level * 30))) || 60;
-            const damageDice = prompt('Damage Dice (e.g. 1d8+2):', '1d6+2') || '1d6+2';
-
-            await api('/api/builder/mobs', {
-                method: 'POST',
-                body: JSON.stringify({
-                    zoneId: activeZoneId,
-                    keywords,
-                    shortDesc,
-                    longDesc: `${shortDesc.charAt(0).toUpperCase() + shortDesc.slice(1)} stands here.`,
-                    level,
-                    maxHp,
-                    damageDice,
-                    spawnRoomId: selectedRoomId || null,
-                }),
-            });
-            await refreshWorld();
-        });
-
-        document.getElementById('new-item-btn').addEventListener('click', async () => {
-            const shortDesc = prompt('Item Short Description (e.g. a gleaming steel mace):');
-            if (!shortDesc) return;
-            const keywords = prompt('Keywords:', shortDesc.replace(/[^a-zA-Z\s]/g, '').trim()) || 'item';
-            const itemType = (prompt('Type (WEAPON, ARMOR, CONSUMABLE, CONTAINER, KEY, MISC):', 'WEAPON') || 'MISC').toUpperCase();
-            const wearSlot = prompt('Wear Slot (WIELD, BODY, HEAD, SHIELD, FINGER, BACK, or blank):', itemType === 'WEAPON' ? 'WIELD' : '') || null;
-
-            const created = await api('/api/builder/items', {
-                method: 'POST',
-                body: JSON.stringify({ zoneId: activeZoneId, keywords, shortDesc, itemType, wearSlot }),
-            });
-
-            if (selectedRoomId) {
-                await api(`/api/builder/rooms/${selectedRoomId}/items`, {
-                    method: 'POST',
-                    body: JSON.stringify({ itemTemplateId: created.id }),
-                });
-            }
-            await refreshWorld();
-        });
-
-        window.addExit = () => {
-            const room = worldData.rooms.find((r) => r.id === selectedRoomId);
-            const dir = document.getElementById('new-ex-dir').value;
-            const targetRoomId = Number(document.getElementById('new-ex-target').value);
-            if (!room || !targetRoomId) return;
-            room.exits[dir] = { targetRoomId };
-            renderCanvas(); renderInspector(room);
-        };
-
-        window.removeExit = (dir) => {
-            const room = worldData.rooms.find((r) => r.id === selectedRoomId);
-            if (!room) return;
-            delete room.exits[dir];
-            renderCanvas(); renderInspector(room);
-        };
-
-        window.saveRoom = async () => {
-            const room = worldData.rooms.find((r) => r.id === selectedRoomId);
-            if (!room) return;
-            room.title = document.getElementById('ed-title').value;
-            room.description = document.getElementById('ed-desc').value;
-            room.flags = document.getElementById('ed-flags').value.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
-            await api(`/api/builder/rooms/${room.id}`, { method: 'PUT', body: JSON.stringify(room) });
-            renderCanvas();
-        };
-
-        document.getElementById('new-room-btn').addEventListener('click', async () => {
-            const created = await api('/api/builder/rooms', { method: 'POST', body: JSON.stringify({ zoneId: activeZoneId }) });
-            worldData.rooms.push(created);
-            selectedRoomId = created.id;
-            renderCanvas(); renderInspector(created);
-        });
-
-        document.getElementById('new-zone-btn').addEventListener('click', async () => {
-            const name = prompt('New Zone Name:');
-            if (!name) return;
-            const created = await api('/api/builder/zones', { method: 'POST', body: JSON.stringify({ name }) });
-            worldData.zones.push(created);
-            activeZoneId = created.id;
-            renderZones(); renderCanvas();
-        });
-    </script>
+  <script src="/js/builder.js"></script>
+  <script src="/js/builder-scripts.js"></script>
 </body>
 
 </html>
