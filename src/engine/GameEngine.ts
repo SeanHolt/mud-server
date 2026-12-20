@@ -17,6 +17,37 @@ import { NpcAiManager } from './NpcAiManager.js';
 import { RegenManager } from './RegenManager.js';
 import { ScriptRunner } from './ScriptRunner.js';
 
+const FULL_UI_SKIP_VERBS = new Set([
+  'n',
+  'north',
+  's',
+  'south',
+  'e',
+  'east',
+  'w',
+  'west',
+  'u',
+  'up',
+  'd',
+  'down',
+  'l',
+  'look',
+  'say',
+  "'",
+  'tell',
+  'chat',
+  'gossip',
+  'who',
+  'score',
+  'sc',
+  'time',
+  'weather',
+  'scan',
+  'exits',
+  'consider',
+  'con',
+]);
+
 export class GameEngine {
   private tickCount = 0;
   private interval?: NodeJS.Timeout;
@@ -174,9 +205,12 @@ export class GameEngine {
           continue;
         }
         if (!nextCmd.trim()) continue;
+        const firstVerb = nextCmd.trim().split(/\s+/)[0].toLowerCase();
         await this.commands.execute(player, nextCmd, this.world);
         if (this.world.players.has(player.characterId) && !player.session.hasPendingPage()) {
-          void this.sendFullUiSync(player);
+          if (!FULL_UI_SKIP_VERBS.has(firstVerb)) {
+            void this.sendFullUiSync(player);
+          }
           this.sendPrompt(player);
         }
       }
@@ -190,21 +224,24 @@ export class GameEngine {
     // NPC AI behavior & ON_RANDOM scripts every 3 seconds (12 ticks @ 250ms)
     if (this.tickCount % 12 === 0) {
       NpcAiManager.processAiTick(this.world, (p) => this.sendPrompt(p));
-      for (const s of this.world.activeScripts) {
-        if (!s.isActive || s.trigger !== 'ON_RANDOM') continue;
-        if (s.targetType === 'ROOM') {
-          const r = this.world.rooms.get(s.targetTemplateId);
-          if (r && r.players.size > 0) {
-            void ScriptRunner.trigger('ON_RANDOM', 'ROOM', r.id, {
-              world: this.world,
-              room: r,
-            });
+      const randomScripts = ScriptRunner.getScriptsByTrigger(this.world.activeScripts, 'ON_RANDOM');
+      if (randomScripts.length > 0) {
+        const mobTemplateIds = new Set<number>();
+        for (const s of randomScripts) {
+          if (s.targetType === 'ROOM') {
+            const r = this.world.rooms.get(s.targetTemplateId);
+            if (r && r.players.size > 0) {
+              void ScriptRunner.trigger('ON_RANDOM', 'ROOM', r.id, { world: this.world, room: r });
+            }
+          } else if (s.targetType === 'MOB') {
+            mobTemplateIds.add(s.targetTemplateId);
           }
-        } else if (s.targetType === 'MOB') {
+        }
+        if (mobTemplateIds.size > 0) {
           for (const r of this.world.rooms.values()) {
-            if (r.mobs.size === 0) continue;
+            if (r.mobs.size === 0 || r.players.size === 0) continue;
             for (const m of r.mobs.values()) {
-              if (m.templateId === s.targetTemplateId) {
+              if (mobTemplateIds.has(m.templateId)) {
                 void ScriptRunner.trigger('ON_RANDOM', 'MOB', m.templateId, {
                   world: this.world,
                   room: r,
@@ -246,22 +283,28 @@ export class GameEngine {
     if (this.tickCount % 240 === 0) {
       const dueZones = this.world.resetDueZones();
       AtmosphereManager.advanceHour(this.world, (p) => this.sendPrompt(p));
-      for (const s of this.world.activeScripts) {
-        if (!s.isActive || s.trigger !== 'ON_HOUR') continue;
-        if (s.targetType === 'ROOM') {
-          const r = this.world.rooms.get(s.targetTemplateId);
-          if (r) {
-            void ScriptRunner.trigger('ON_HOUR', 'ROOM', r.id, {
-              world: this.world,
-              room: r,
-              hour: AtmosphereManager.hour,
-            });
+      const hourScripts = ScriptRunner.getScriptsByTrigger(this.world.activeScripts, 'ON_HOUR');
+      if (hourScripts.length > 0) {
+        const hourMobIds = new Set<number>();
+        for (const s of hourScripts) {
+          if (s.targetType === 'ROOM') {
+            const r = this.world.rooms.get(s.targetTemplateId);
+            if (r) {
+              void ScriptRunner.trigger('ON_HOUR', 'ROOM', r.id, {
+                world: this.world,
+                room: r,
+                hour: AtmosphereManager.hour,
+              });
+            }
+          } else if (s.targetType === 'MOB') {
+            hourMobIds.add(s.targetTemplateId);
           }
-        } else if (s.targetType === 'MOB') {
+        }
+        if (hourMobIds.size > 0) {
           for (const r of this.world.rooms.values()) {
             if (r.mobs.size === 0) continue;
             for (const m of r.mobs.values()) {
-              if (m.templateId === s.targetTemplateId) {
+              if (hourMobIds.has(m.templateId)) {
                 void ScriptRunner.trigger('ON_HOUR', 'MOB', m.templateId, {
                   world: this.world,
                   room: r,

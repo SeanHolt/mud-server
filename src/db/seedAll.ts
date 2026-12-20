@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { count } from 'drizzle-orm';
 import { db, pool } from './index.js';
 import { zones } from './schema.js';
+import { seedRegionalFrontierZones } from './seedRegionalFrontierZones.js';
 import { type SeedContext, seedZones } from './seeds/01_zones.js';
 import { seedRooms } from './seeds/02_rooms.js';
 import { seedItems } from './seeds/03_items.js';
@@ -52,17 +53,20 @@ async function seedAll(): Promise<void> {
   await seedRaids();
 
   // Run procedural expansion, endgame + Level 110 Mythic zone, and procedural quests first
-  const postSteps = [
-    'src/db/seedExpandedWorld.ts',
-    'src/db/seedHighTierWorld.ts',
-    'src/db/seedExpansionQuests.ts',
-  ];
+  const postSteps = ['src/db/seedExpandedWorld.ts', 'src/db/seedHighTierWorld.ts'];
   for (const script of postSteps) {
     execFileSync('npx', ['tsx', script], {
       stdio: 'inherit',
       shell: process.platform === 'win32',
     });
   }
+
+  await seedRegionalFrontierZones();
+
+  execFileSync('npx', ['tsx', 'src/db/seedExpansionQuests.ts'], {
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
 
   // Seed default accounts + restore all exported character snapshots after all world rooms & items exist
   await seedAccountsAndCharacters(ctx);

@@ -37,6 +37,7 @@ import { registerRaidCommands } from './RaidCommands.js';
 import { registerRelicCommands } from './RelicCommands.js';
 import { registerRemortCommands } from './RemortCommands.js';
 import { registerRiftCommands } from './RiftCommands.js';
+import { registerRunToCommands } from './RunToCommands.js';
 import { registerSetCommands } from './SetCommands.js';
 import { registerShopCommands } from './ShopCommands.js';
 import { registerSkillCommands } from './SkillCommands.js';
@@ -63,6 +64,7 @@ export function registerAllCoreCommands(registry: CommandRegistry): void {
   registerWorkOrderCommands(registry);
   registerHousingCommands(registry);
   registerMapCommands(registry);
+  registerRunToCommands(registry);
   registerSocialCommands(registry);
   registerBestiaryCommands(registry);
   registerConfigCommands(registry);

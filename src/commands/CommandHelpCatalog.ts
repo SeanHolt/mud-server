@@ -676,4 +676,14 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     description:
       'Permanently destroys an unwanted item (including soulbound gear) from your inventory. Admins can run `junk soulbound` to clear all soulbound items at once.',
   },
+  runto: {
+    usage: 'runto [area name | stop]',
+    description:
+      'Recalls to Town Square (#1) and queues movement commands along the shortest BFS path to any area entrance.',
+  },
+  vstat: {
+    usage: 'vstat <mob|obj|item|room> <id>',
+    description:
+      'Inspects the template definition, properties, AI flags, and live spawn counts of any virtual mob, item, or room.',
+  },
 };

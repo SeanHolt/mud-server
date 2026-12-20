@@ -22,10 +22,13 @@ export const itemTypeEnum = pgEnum('item_type', [
 ]);
 export const scriptTriggerEnum = pgEnum('script_trigger', [
   'ON_ENTER',
+  'ON_LEAVE',
   'ON_SAY',
   'ON_FIGHT_TICK',
   'ON_DEATH',
   'ON_USE',
+  'ON_EQUIP',
+  'ON_REMOVE',
   'ON_RANDOM',
   'ON_HOUR',
   'ON_COMMAND',

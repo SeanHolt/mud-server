@@ -448,9 +448,16 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
 
         const verb = targetSlot === 'WIELD' ? 'wield' : 'wear';
         player.session.sendLine(`You ${verb} ${item.shortDesc}.`);
-        world.rooms
-          .get(player.roomId)
-          ?.broadcast(`${player.name} ${verb}s ${item.shortDesc}.`, player.characterId);
+        const curRoom = world.rooms.get(player.roomId);
+        curRoom?.broadcast(`${player.name} ${verb}s ${item.shortDesc}.`, player.characterId);
+        if (curRoom) {
+          void ScriptRunner.trigger('ON_EQUIP', 'ITEM', item.templateId, {
+            world,
+            room: curRoom,
+            player,
+            item,
+          });
+        }
         return true;
       };
 
@@ -583,9 +590,16 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
     player.inventory.push(item);
     ItemStats.removeWearEffects(player, item);
     player.session.sendLine(`You stop using ${item.shortDesc}.`);
-    world.rooms
-      .get(player.roomId)
-      ?.broadcast(`${player.name} stops using ${item.shortDesc}.`, player.characterId);
+    const curRoom = world.rooms.get(player.roomId);
+    curRoom?.broadcast(`${player.name} stops using ${item.shortDesc}.`, player.characterId);
+    if (curRoom) {
+      void ScriptRunner.trigger('ON_REMOVE', 'ITEM', item.templateId, {
+        world,
+        room: curRoom,
+        player,
+        item,
+      });
+    }
   });
   registry.register(
     'give',

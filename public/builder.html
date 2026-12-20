@@ -40,7 +40,14 @@
     <div class="modal-box">
       <div class="script-header">
         <strong style="color:#d2a8ff;">QuickJS &amp; DGScripts Visual Code Editor</strong>
-        <span style="font-size:12px;color:#8b949e;">Live syntax highlighting &amp; ctx.* sandbox helpers</span>
+        <select id="sc-template-sel" style="margin-left:12px;">
+          <option value="">Load Starter Template...</option>
+          <option value="shop">Merchant Shop (ON_COMMAND)</option>
+          <option value="quest_give">Quest Turn-In NPC (ON_GIVE)</option>
+          <option value="lever_puzzle">Lever &amp; Door Puzzle (ON_COMMAND)</option>
+          <option value="toll_guard">Bridge Toll Guard (ON_LEAVE)</option>
+          <option value="boss_telegraph">Boss Telegraph &amp; Delay (ON_FIGHT_TICK)</option>
+        </select>
         <button id="close-scripts-btn" style="margin-left:auto;">Close</button>
       </div>
       <div class="script-body">
@@ -57,8 +64,11 @@
                 <option value="ON_COMMAND">ON_COMMAND</option>
                 <option value="ON_SAY">ON_SAY</option>
                 <option value="ON_ENTER">ON_ENTER</option>
+                <option value="ON_LEAVE">ON_LEAVE</option>
                 <option value="ON_GIVE">ON_GIVE</option>
                 <option value="ON_DROP">ON_DROP</option>
+                <option value="ON_EQUIP">ON_EQUIP</option>
+                <option value="ON_REMOVE">ON_REMOVE</option>
                 <option value="ON_FIGHT_TICK">ON_FIGHT_TICK</option>
                 <option value="ON_DEATH">ON_DEATH</option>
                 <option value="ON_USE">ON_USE</option>
@@ -81,7 +91,6 @@
           <div class="ctx-chips">
             <span style="font-size:11px;color:#8b949e;">Insert:</span>
             <button type="button" class="ctx-chip" data-snip='ctx.say("Hello, " + ctx.playerName + "!");'>ctx.say</button>
-            <button type="button" class="ctx-chip" data-snip='ctx.sendToPlayer("{YMessage{x");'>ctx.sendToPlayer</button>
             <button type="button" class="ctx-chip" data-snip='ctx.handled();'>ctx.handled</button>
             <button type="button" class="ctx-chip" data-snip='ctx.giveGold(-100);'>ctx.giveGold</button>
             <button type="button" class="ctx-chip" data-snip='ctx.giveItem(10);'>ctx.giveItem</button>
@@ -91,9 +100,15 @@
             <button type="button" class="ctx-chip" data-snip='ctx.setFlag("key", true);'>ctx.setFlag</button>
             <button type="button" class="ctx-chip" data-snip='ctx.getVar("count")'>ctx.getVar</button>
             <button type="button" class="ctx-chip" data-snip='ctx.setVar("count", 1);'>ctx.setVar</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.mobAttack();'>ctx.mobAttack</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.mobMove("north");'>ctx.mobMove</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.lockExit("north");'>ctx.lockExit</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.unlockExit("north");'>ctx.unlockExit</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.roll("2d6+4")'>ctx.roll</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.startQuest(1);'>ctx.startQuest</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.completeQuest(1);'>ctx.completeQuest</button>
+            <button type="button" class="ctx-chip" data-snip='ctx.addRep("MIDGAARD", 50);'>ctx.addRep</button>
             <button type="button" class="ctx-chip" data-snip='ctx.delay(3000, "ctx.say(\"Time is up!\");");'>ctx.delay</button>
-            <button type="button" class="ctx-chip" data-snip='ctx.spawnItem(10);'>ctx.spawnItem</button>
-            <button type="button" class="ctx-chip" data-snip='ctx.spawnMob(1);'>ctx.spawnMob</button>
           </div>
 
           <div class="code-editor-wrap">
@@ -106,11 +121,48 @@
               <input id="sc-active" type="checkbox" checked /> Active
             </label>
             <button type="button" id="sc-format-btn">Format Code</button>
+            <button type="button" id="sc-test-btn">Test Syntax</button>
             <button type="button" id="sc-delete-btn" class="danger-btn">Delete</button>
             <span id="sc-status" style="font-size:12px;color:#3fb950;margin-left:auto;"></span>
             <button type="button" id="sc-save-btn" class="primary">Save Script</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+    <div id="spawn-modal" style="display:none;position:fixed;inset:0;background:rgba(1,4,9,0.85);z-index:998;align-items:center;justify-content:center;">
+    <div class="modal-box" style="width:min(540px,94vw);gap:12px;">
+      <div style="display:flex;align-items:center;border-bottom:1px solid #30363d;padding-bottom:8px;">
+        <strong id="sp-modal-title" style="color:#ffa657;">Edit Mob Spawn &amp; Loadout</strong>
+        <button type="button" onclick="closeSpawnModal()" style="margin-left:auto;">Close</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+        <div><label>Max in Room</label><input id="sp-max-room" type="number" min="1" value="1" style="width:100%;" /></div>
+        <div><label>Max in World</label><input id="sp-max-world" type="number" min="1" placeholder="Unlimited" style="width:100%;" /></div>
+        <div><label>Load Chance (%)</label><input id="sp-load-chance" type="number" min="1" max="100" value="100" style="width:100%;" /></div>
+      </div>
+
+      <div>
+        <label>Equipped / Inventory Item Loads (`mobLoads`)</label>
+        <div id="sp-loads-list" style="display:flex;flex-direction:column;gap:4px;max-height:180px;overflow-y:auto;margin-bottom:8px;"></div>
+        <div class="exit-row">
+          <select id="sp-add-item-sel" style="flex:1;min-width:0;"></select>
+          <select id="sp-add-loc-sel">
+            <option value="EQUIP">EQUIP</option>
+            <option value="INVENTORY">INVENTORY</option>
+          </select>
+          <input id="sp-add-chance" type="number" min="1" max="100" value="100" style="width:65px;" title="Load Chance %" />
+          <button type="button" onclick="addSpawnMobLoad()">+ Add</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;border-top:1px solid #30363d;padding-top:10px;">
+        <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;text-transform:none;">
+          <input id="sp-respawn-now" type="checkbox" checked /> Respawn mob in room now
+        </label>
+        <button type="button" onclick="deleteActiveSpawn()" class="danger-btn" style="margin-left:auto;">Delete Spawn</button>
+        <button type="button" onclick="saveActiveSpawn()" class="primary">Save Spawn</button>
       </div>
     </div>
   </div>

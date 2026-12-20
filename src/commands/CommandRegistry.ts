@@ -966,6 +966,17 @@ export class CommandRegistry {
       player.session.sendLine('{RThat path leads nowhere.{x');
       return;
     }
+
+    const leaveCtx = { world, room: currentRoom, player, exitDir: direction };
+    if (await ScriptRunner.trigger('ON_LEAVE', 'ROOM', currentRoom.id, leaveCtx)) {
+      return;
+    }
+    for (const mob of currentRoom.mobs.values()) {
+      if (await ScriptRunner.trigger('ON_LEAVE', 'MOB', mob.templateId, { ...leaveCtx, mob })) {
+        return;
+      }
+    }
+
     const moveCost = getEffectiveMoveCost(player, nextRoom, 2);
     if (player.moves < moveCost) {
       player.session.sendLine('{YYou are too exhausted to move! Use `rest` to recover your stamina.{x');

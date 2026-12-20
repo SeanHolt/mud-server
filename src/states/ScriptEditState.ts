@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { scripts } from '../db/schema.js';
+import { ScriptRunner } from '../engine/ScriptRunner.js';
 import type { LivePlayer } from '../world/Entities.js';
 import type { ScriptRecord } from '../world/World.js';
 import type { SessionRouter } from './ConnectionState.js';
@@ -9,10 +10,13 @@ import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
 const VALID_TRIGGERS = [
   'ON_ENTER',
+  'ON_LEAVE',
   'ON_SAY',
   'ON_FIGHT_TICK',
   'ON_DEATH',
   'ON_USE',
+  'ON_EQUIP',
+  'ON_REMOVE',
   'ON_RANDOM',
   'ON_HOUR',
   'ON_COMMAND',
@@ -55,6 +59,7 @@ export class ScriptEditState extends MenuOlcState {
     } else if (idx >= 0) {
       this.router.world.activeScripts.splice(idx, 1);
     }
+    ScriptRunner.invalidateScriptIndex();
   }
 
   protected getEntries(): MenuEntry[] {
