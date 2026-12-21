@@ -49,6 +49,8 @@ describe('Zone Reset World & Room Spawn Limits', () => {
       templateId: 10,
       maxRoom: 1,
       maxWorld: 1,
+      loadChance: 100,
+      mobLoads: [],
     });
     world.roomSpawns.set(2, {
       id: 2,
@@ -57,6 +59,8 @@ describe('Zone Reset World & Room Spawn Limits', () => {
       templateId: 20,
       maxRoom: 1,
       maxWorld: 1,
+      loadChance: 100,
+      mobLoads: [],
     });
 
     world.resetWorld();
