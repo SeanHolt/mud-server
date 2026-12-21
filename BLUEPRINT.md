@@ -158,6 +158,8 @@
 - [x] Add builder/admin `vstat <mob|obj|item|room> <id>` inspection command in `src/commands/AdminCommands.ts` to view prototype fields, item properties, AI flags, shop stock, and live world spawn counts
 - [x] Centralize hard-coded flag registries (`ROOM_FLAGS`, `DOOR_FLAGS`, `MOB_BEHAVIOR_FLAGS`, `WEAK_FLAGS`, `RESIST_FLAGS`, `ITEM_TYPES`, `WEAR_SLOTS`, `ITEM_BEHAVIOR_FLAGS`) in `src/world/FlagCatalog.ts`, enforce them in `OlcEntityStates.ts` & `GET /api/builder/flags`, and add dynamic script-only `TAG_*` support (`ctx.hasTag`, `ctx.addTag`, `ctx.removeTag`) across rooms, mobs, and items
 - [x] Implement Item-Level Risk-Reward Enchanting, Gem Socketing & `0.5%` Global Auto-Looted Gem Drops (`src/world/GemAndEnchantSystem.ts`, `enchant`, `punchsocket`, `socket`, `unsocket` in `ProfessionCommands.ts`, `LootGenerator.ts`, `ItemStats.ts`, and `tests/enchantAndSockets.test.ts`)
+- [x] Implement Bounty Board & Player-Placed Hit Contracts (`bounties` table in `schema.ts`, `BountyManager.ts`, `BountyCommands.ts`, automatic PvP & mob-kill bounty payouts in `CombatManager.ts` & `ArenaCommands.ts`, and `tests/bountyBoard.test.ts`)
+- [x] Implement Dynamic World Events & Rotating Invasions (`src/world/WorldEventManager.ts`, `src/commands/WorldEventCommands.ts`, 2-wave invasion spawning + Commander bosses, zone XP/gold modifiers in `CombatManager.ts`, 1-minute scheduler in `GameEngine.ts`, and `tests/worldEvents.test.ts`)
 
 * **Tooling & Diagnostics:** `tsx` for dev/seed execution, `Vitest` (`tests/*.test.ts`), `Biome` (`biome.json`, `npm run lint` / `npm run lint:fix`), `Knip` (`knip.json`, `npm run knip`), and strict TypeScript Compiler Diagnostics (`npm run typecheck`, unified via `npm run check`)
 

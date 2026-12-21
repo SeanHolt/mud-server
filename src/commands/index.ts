@@ -9,6 +9,7 @@ import { registerBankCommands } from './BankCommands.js';
 import { registerBestiaryCommands } from './BestiaryCommands.js';
 import { registerBoardMailCommands } from './BoardMailCommands.js';
 import { registerBoonCommands } from './BoonCommands.js';
+import { registerBountyCommands } from './BountyCommands.js';
 import { registerCharExportCommands } from './CharExportCommands.js';
 import { registerClanCommands } from './ClanCommands.js';
 import { registerClassicMudCommands } from './ClassicMudCommands.js';
@@ -48,6 +49,7 @@ import { registerTalentCommands } from './TalentCommands.js';
 import { registerTowerCommands } from './TowerCommands.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
 import { registerWorkOrderCommands } from './WorkOrderCommands.js';
+import { registerWorldEventCommands } from './WorldEventCommands.js';
 
 export function registerAllCoreCommands(registry: CommandRegistry): void {
   registerInventoryCommands(registry);
@@ -74,6 +76,9 @@ export function registerAllCoreCommands(registry: CommandRegistry): void {
   registerTalentCommands(registry);
   registerAscensionCommands(registry);
   registerArenaCommands(registry);
+  registerBountyCommands(registry);
+  registerWorldEventCommands(registry);
+
   registerGroupCommands(registry);
   registerMentorCommands(registry);
   registerAffectCommands(registry);

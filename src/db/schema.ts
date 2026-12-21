@@ -722,3 +722,25 @@ export const factions = pgTable('factions', {
 });
 
 export type FactionRecord = typeof factions.$inferSelect;
+
+export const bounties = pgTable('bounties', {
+  id: serial('id').primaryKey(),
+  issuerCharacterId: integer('issuer_character_id').references(() => characters.id, {
+    onDelete: 'set null',
+  }),
+  issuerName: varchar('issuer_name', { length: 32 }).notNull(),
+  targetKind: varchar('target_kind', { length: 12 }).notNull(), // 'PLAYER' | 'MOB'
+  targetCharacterId: integer('target_character_id').references(() => characters.id, {
+    onDelete: 'cascade',
+  }),
+  targetMobTemplateId: integer('target_mob_template_id').references(() => mobTemplates.id, {
+    onDelete: 'cascade',
+  }),
+  targetName: varchar('target_name', { length: 120 }).notNull(),
+  rewardGold: integer('reward_gold').notNull(),
+  status: varchar('status', { length: 16 }).default('ACTIVE').notNull(), // 'ACTIVE' | 'CLAIMED' | 'CANCELLED'
+  claimedByName: varchar('claimed_by_name', { length: 32 }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export type BountyRecord = typeof bounties.$inferSelect;

@@ -12,6 +12,7 @@ import { ClanManager } from '../world/ClanManager.js';
 import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import type { World } from '../world/World.js';
+import { WorldEventManager } from '../world/WorldEventManager.js';
 import { AtmosphereManager } from './AtmosphereManager.js';
 import { NpcAiManager } from './NpcAiManager.js';
 import { RegenManager } from './RegenManager.js';
@@ -231,7 +232,10 @@ export class GameEngine {
           if (s.targetType === 'ROOM') {
             const r = this.world.rooms.get(s.targetTemplateId);
             if (r && r.players.size > 0) {
-              void ScriptRunner.trigger('ON_RANDOM', 'ROOM', r.id, { world: this.world, room: r });
+              void ScriptRunner.trigger('ON_RANDOM', 'ROOM', r.id, {
+                world: this.world,
+                room: r,
+              });
             }
           } else if (s.targetType === 'MOB') {
             mobTemplateIds.add(s.targetTemplateId);
@@ -283,6 +287,8 @@ export class GameEngine {
     if (this.tickCount % 240 === 0) {
       const dueZones = this.world.resetDueZones();
       AtmosphereManager.advanceHour(this.world, (p) => this.sendPrompt(p));
+      WorldEventManager.onMinuteTick(this.world);
+
       const hourScripts = ScriptRunner.getScriptsByTrigger(this.world.activeScripts, 'ON_HOUR');
       if (hourScripts.length > 0) {
         const hourMobIds = new Set<number>();

@@ -1,6 +1,7 @@
 import { desc, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { duelRecords } from '../db/schema.js';
+import { BountyManager } from '../world/BountyManager.js';
 import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import type { World } from '../world/World.js';
@@ -220,6 +221,8 @@ export class ArenaManager {
     world: World,
     reason = 'defeated',
   ): Promise<void> {
+    await BountyManager.onPlayerDefeated(winner, loser, world);
+
     const duel =
       this.getActiveDuelForPlayer(winner.characterId) ?? this.getActiveDuelForPlayer(loser.characterId);
     if (!duel) return;

@@ -704,4 +704,18 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     usage: 'unsocket <item>',
     description: 'Extracts all socketed gems from an item back into your inventory.',
   },
+  bounties: {
+    usage: 'bounties',
+    description: 'Lists all active player-placed hit contracts and monster bounties across the realm.',
+  },
+  bounty: {
+    usage: 'bounty <player|mob <keyword>> <gold> | bounty cancel <id> | bounty info <name>',
+    description:
+      'Places an escrowed gold hit contract on a player or monster, paid out automatically on kill.',
+  },
+  events: {
+    usage: 'events | event start <key|random> [zoneId] | event stop',
+    description:
+      'Displays active dynamic world events, regional invasion waves, zone XP/gold modifiers, and contributor standings.',
+  },
 };

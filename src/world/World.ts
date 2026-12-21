@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/index.js';
 import {
+  type BountyRecord,
+  bounties,
   dungeonTemplates,
   equipmentSets,
   type FactionRecord,
@@ -69,6 +71,7 @@ export class World {
   public helpEntries: Map<string, HelpEntryRecord> = new Map();
   public socials: Map<string, SocialRecord> = new Map();
   public factions: Map<string, FactionRecord> = new Map();
+  public bounties: Map<number, BountyRecord> = new Map();
 
   public rebuildSpawnIndex(): void {
     this.spawnsByZone.clear();
@@ -161,6 +164,7 @@ export class World {
     this.helpEntries.clear();
     this.socials.clear();
     this.factions.clear();
+    this.bounties.clear();
 
     const [
       allZones,
@@ -177,6 +181,7 @@ export class World {
       allHelpEntries,
       allSocials,
       allFactions,
+      allBounties,
     ] = await Promise.all([
       db.select().from(zones),
       db.select().from(roomTemplates),
@@ -192,10 +197,16 @@ export class World {
       db.select().from(helpEntries),
       db.select().from(socials),
       db.select().from(factions),
+      db.select().from(bounties),
     ]);
 
     for (const f of allFactions) {
       this.factions.set(f.factionKey.toUpperCase(), f);
+    }
+    for (const b of allBounties) {
+      if (b.status === 'ACTIVE') {
+        this.bounties.set(b.id, b);
+      }
     }
     for (const s of allSocials) {
       this.socials.set(s.verb.toLowerCase(), s);

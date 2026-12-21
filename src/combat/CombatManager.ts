@@ -9,6 +9,7 @@ import { ScriptRunner } from '../engine/ScriptRunner.js';
 import { GmcpEmitter } from '../network/GmcpEmitter.js';
 import { AdminLogManager } from '../world/AdminLogManager.js';
 import { BoonManager } from '../world/BoonManager.js';
+import { BountyManager } from '../world/BountyManager.js';
 import { MAX_PLAYER_LEVEL } from '../world/Constants.js';
 import { DungeonManager } from '../world/DungeonManager.js';
 import { EndlessTowerManager } from '../world/EndlessTowerManager.js';
@@ -23,6 +24,7 @@ import { RelicManager } from '../world/RelicManager.js';
 import { RiftManager } from '../world/RiftGenerator.js';
 import type { Room } from '../world/Room.js';
 import type { World } from '../world/World.js';
+import { WorldEventManager } from '../world/WorldEventManager.js';
 import { AffectManager } from './Affects.js';
 import { ArenaManager } from './ArenaManager.js';
 import { BossMechanicsManager } from './BossMechanics.js';
@@ -502,8 +504,9 @@ export class CombatManager {
     const factionXpMult = factionTier ? 1 + factionTier.rivalXpBonusPct / 100 : 1;
 
     const divineExpMult = BoonManager.hasBoon(killer, 'DOUBLE_EXP') ? 2 : 1;
+    const eventXpMult = WorldEventManager.getZoneXpMultiplier(room.zoneId);
     const adjustedExp =
-      Math.round(mob.expReward * getPlayerRace(killer).xpMultiplier * factionXpMult) *
+      Math.round(mob.expReward * getPlayerRace(killer).xpMultiplier * factionXpMult * eventXpMult) *
       getMentorXpMultiplier(killer, world) *
       divineExpMult;
 
@@ -532,6 +535,9 @@ export class CombatManager {
     }
 
     FactionManager.onMobKilled(killer, mob, world);
+    BountyManager.onMobKilled(killer, mob, world);
+    WorldEventManager.onMobKilled(killer, mob, room, world);
+
     RaidManager.onRaidBossKilled(mob, room);
     EndlessTowerManager.onMobKilledInTower(mob, room, world);
 
