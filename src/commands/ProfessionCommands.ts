@@ -1,6 +1,17 @@
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import type { LiveItem, LivePlayer } from '../world/Entities.js';
 import {
+  attemptItemEnchant,
+  createGemItemFromDef,
+  GEM_CATALOG,
+  getItemMinLevel,
+  getItemSockets,
+  getMaxEnchantsForItem,
+  getMaxSocketsForItem,
+  getSafeEnchantsForItem,
+  type SocketedGemEntry,
+} from '../world/GemAndEnchantSystem.js';
+import {
   findInventoryItem,
   findInventoryItemWithIndex,
   findRoomPlayer,
@@ -522,5 +533,298 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
     },
     ['temper'],
     { category: 'Crafting' },
+  );
+  registry.register(
+    'enchant',
+    async (player, args, world) => {
+      if (player.profession?.profession !== 'ENCHANTING') {
+        player.session.sendLine(
+          "{RYou must belong to the Enchanters' Conclave (`guild join enchanting`) to enchant items.{x",
+        );
+        return;
+      }
+      if (!isAtGuildHall(player, world, 'ALCHEMY')) {
+        player.session.sendLine('Visit Town Square (#1) or an Alchemy/Enchanting Hall to enchant items.');
+        return;
+      }
+      const itemKw = args.trim().toLowerCase();
+      if (!itemKw) {
+        player.session.sendLine(
+          'Usage: `enchant <inventoryItem>` (requires 2x Arcane Dust + 1x Astral Shard)',
+        );
+        return;
+      }
+
+      const found = findInventoryItemWithIndex(player, itemKw);
+      if (!found) {
+        player.session.sendLine(
+          "You aren't carrying any item matching that name (unequip it first if worn).",
+        );
+        return;
+      }
+      const { item, index: itemIdx } = found;
+      if (item.itemType !== 'WEAPON' && item.itemType !== 'ARMOR') {
+        player.session.sendLine('Only weapons and armor can be enchanted.');
+        return;
+      }
+
+      const curEnchant = typeof item.properties.enchantLevel === 'number' ? item.properties.enchantLevel : 0;
+      const maxEnchants = getMaxEnchantsForItem(item);
+      const safeEnchants = getSafeEnchantsForItem(item);
+      if (curEnchant >= maxEnchants) {
+        player.session.sendLine(
+          `{R${item.shortDesc} (Item Lvl ${getItemMinLevel(item)}) has already reached its maximum enchant cap (+${maxEnchants}).{x`,
+        );
+        return;
+      }
+
+      const dustHave = player.materials.get('arcane_dust') ?? 0;
+      const shardHave = player.materials.get('astral_shard') ?? 0;
+      if (dustHave < 2 || shardHave < 1) {
+        player.session.sendLine(
+          `{REnchanting requires 2x Arcane Dust (have ${dustHave}) and 1x Astral Shard (have ${shardHave}).{x`,
+        );
+        return;
+      }
+
+      // Consume reagents
+      if (dustHave - 2 <= 0) player.materials.delete('arcane_dust');
+      else player.materials.set('arcane_dust', dustHave - 2);
+      if (shardHave - 1 <= 0) player.materials.delete('astral_shard');
+      else player.materials.set('astral_shard', shardHave - 1);
+
+      const res = attemptItemEnchant(item, player.profession.level);
+      if (res.destroyed) {
+        player.inventory.splice(itemIdx, 1);
+        await PlayerPersistence.savePlayer(player);
+        player.session.sendLine(
+          `\r\n{R*** CATASTROPHIC FAILURE! (Roll ${res.roll} vs ${res.successChance}%) Unstable arcane energy shatters ${item.shortDesc} into dust! ***{x`,
+        );
+        return;
+      }
+
+      if (!res.success) {
+        await PlayerPersistence.savePlayer(player);
+        player.session.sendLine(
+          `{Y[Enchanting] The enchantment fizzled (Roll ${res.roll} vs ${res.successChance}%), but safe-tier wards (+1..+${safeEnchants}) protected ${item.shortDesc}.{x`,
+        );
+        return;
+      }
+
+      awardProfessionExp(player, 25 + res.newEnchantLevel * 5);
+      await PlayerPersistence.savePlayer(player);
+      player.session.sendLine(
+        `\r\n{G*** ENCHANT SUCCESS! (Roll ${res.roll}/${res.successChance}%) ${item.shortDesc} gained: ${res.upgradedStats.join(', ')}! ***{x`,
+      );
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'enchant <item>',
+      description:
+        'Enchants an item up to its item-level cap (+1 per 10 item levels). First 25% of enchants are safe; higher failures destroy the item!',
+    },
+  );
+
+  registry.register(
+    'punchsocket',
+    async (player, args, world) => {
+      if (
+        player.profession?.profession !== 'BLACKSMITHING' &&
+        player.profession?.profession !== 'ARTIFICING'
+      ) {
+        player.session.sendLine(
+          '{RYou must belong to the Blacksmithing or Artificing guild to punch sockets into gear.{x',
+        );
+        return;
+      }
+      if (!isAtGuildHall(player, world, 'FORGE')) {
+        player.session.sendLine('Visit Town Square (#1) or a Forge to punch sockets.');
+        return;
+      }
+      const itemKw = args.trim().toLowerCase();
+      if (!itemKw) {
+        player.session.sendLine(
+          'Usage: `punchsocket <inventoryItem>` (requires 2x Iron Ingot + 1x Rough Gem)',
+        );
+        return;
+      }
+
+      const item = findInventoryItem(player, itemKw);
+      if (!item || (item.itemType !== 'WEAPON' && item.itemType !== 'ARMOR')) {
+        player.session.sendLine('Specify a weapon or armor piece in your inventory (unequip it first).');
+        return;
+      }
+
+      const { socketCount } = getItemSockets(item);
+      const maxSockets = getMaxSocketsForItem(item);
+      if (socketCount >= maxSockets) {
+        player.session.sendLine(
+          `{R${item.shortDesc} (Item Lvl ${getItemMinLevel(item)}) already has the maximum ${maxSockets} socket(s).{x`,
+        );
+        return;
+      }
+
+      const ingotHave = player.materials.get('iron_ingot') ?? 0;
+      const gemHave = player.materials.get('rough_gem') ?? 0;
+      if (ingotHave < 2 || gemHave < 1) {
+        player.session.sendLine(
+          `{RPunching a socket requires 2x Iron Ingot (have ${ingotHave}) and 1x Rough Gem (have ${gemHave}).{x`,
+        );
+        return;
+      }
+
+      if (ingotHave - 2 <= 0) player.materials.delete('iron_ingot');
+      else player.materials.set('iron_ingot', ingotHave - 2);
+      if (gemHave - 1 <= 0) player.materials.delete('rough_gem');
+      else player.materials.set('rough_gem', gemHave - 1);
+
+      item.properties.socketCount = socketCount + 1;
+      if (!Array.isArray(item.properties.socketedGems)) item.properties.socketedGems = [];
+      awardProfessionExp(player, 20);
+      await PlayerPersistence.savePlayer(player);
+      player.session.sendLine(
+        `{G*** You punch a precision socket into ${item.shortDesc} (${socketCount + 1}/${maxSockets} sockets)! ***{x`,
+      );
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'punchsocket <item>',
+      description: 'Adds a gem socket to a weapon or armor piece (max 1-3 sockets based on item level).',
+    },
+  );
+
+  registry.register(
+    'socket',
+    async (player, args, world) => {
+      if (player.profession?.profession !== 'ENCHANTING' && player.profession?.profession !== 'ARTIFICING') {
+        player.session.sendLine(
+          '{RYou must belong to the Enchanting or Artificing guild to socket gems into gear.{x',
+        );
+        return;
+      }
+      if (!isAtGuildHall(player, world)) {
+        player.session.sendLine('Visit Town Square (#1), a Forge, or an Alchemy Hall to socket gems.');
+        return;
+      }
+
+      const [gemKwRaw, ...itemRest] = args.trim().split(/\s+/);
+      const gemKw = (gemKwRaw ?? '').toLowerCase();
+      const itemKw = itemRest.join(' ').trim().toLowerCase();
+      if (!gemKw || !itemKw) {
+        player.session.sendLine('Usage: `socket <gemKeyword> <inventoryItem>`');
+        return;
+      }
+
+      const foundGem = findInventoryItemWithIndex(player, gemKw);
+      if (!foundGem?.item.properties.isSocketGem) {
+        player.session.sendLine("You aren't carrying any socketable gem matching that name.");
+        return;
+      }
+
+      const targetItem = findInventoryItem(player, itemKw);
+      if (!targetItem || (targetItem.itemType !== 'WEAPON' && targetItem.itemType !== 'ARMOR')) {
+        player.session.sendLine("You aren't carrying any socketable weapon or armor matching that name.");
+        return;
+      }
+
+      const { socketCount, socketedGems } = getItemSockets(targetItem);
+      if (socketCount <= 0) {
+        player.session.sendLine(
+          `{R${targetItem.shortDesc} has no sockets! Have a Blacksmith or Artificer run \`punchsocket\` first.{x`,
+        );
+        return;
+      }
+      if (socketedGems.length >= socketCount) {
+        player.session.sendLine(
+          `{RAll ${socketCount} socket(s) on ${targetItem.shortDesc} are already filled. Use \`unsocket\` first.{x`,
+        );
+        return;
+      }
+
+      const itemLvl = getItemMinLevel(targetItem);
+      const reqLvl =
+        typeof foundGem.item.properties.requiredItemLevel === 'number'
+          ? foundGem.item.properties.requiredItemLevel
+          : 1;
+      if (itemLvl < reqLvl) {
+        player.session.sendLine(
+          `{R${foundGem.item.shortDesc} requires an item of at least Level ${reqLvl} (${targetItem.shortDesc} is Level ${itemLvl}).{x`,
+        );
+        return;
+      }
+
+      player.inventory.splice(foundGem.index, 1);
+      const entry: SocketedGemEntry = {
+        name: foundGem.item.shortDesc,
+        quality: (foundGem.item.properties.gemQuality as SocketedGemEntry['quality']) ?? 'CHIPPED',
+        requiredItemLevel: reqLvl,
+        bonuses: (foundGem.item.properties.gemBonuses as SocketedGemEntry['bonuses']) ?? {},
+        ...(typeof foundGem.item.properties.gemWearAffect === 'string'
+          ? { wearAffect: foundGem.item.properties.gemWearAffect }
+          : {}),
+      };
+      targetItem.properties.socketedGems = [...socketedGems, entry];
+
+      awardProfessionExp(player, 25);
+      await PlayerPersistence.savePlayer(player);
+      player.session.sendLine(
+        `{G*** You set ${foundGem.item.shortDesc} into ${targetItem.shortDesc} (${socketedGems.length + 1}/${socketCount} sockets)! ***{x`,
+      );
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'socket <gem> <item>',
+      description:
+        'Sockets a gem into an open socket on a weapon or armor piece matching the gem quality item-level requirement.',
+    },
+  );
+
+  registry.register(
+    'unsocket',
+    async (player, args, world) => {
+      if (!isAtGuildHall(player, world)) {
+        player.session.sendLine(
+          'Visit Town Square (#1), a Forge, or an Alchemy Hall to extract socketed gems.',
+        );
+        return;
+      }
+      const itemKw = args.trim().toLowerCase();
+      if (!itemKw) {
+        player.session.sendLine('Usage: `unsocket <inventoryItem>`');
+        return;
+      }
+      const targetItem = findInventoryItem(player, itemKw);
+      if (!targetItem) {
+        player.session.sendLine("You aren't carrying any item matching that name.");
+        return;
+      }
+      const { socketedGems } = getItemSockets(targetItem);
+      if (socketedGems.length === 0) {
+        player.session.sendLine(`${targetItem.shortDesc} has no socketed gems.`);
+        return;
+      }
+      const baseProtoId =
+        Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'MISC')?.id ?? 1;
+      for (const sg of socketedGems) {
+        const def = GEM_CATALOG.find((g) => g.name === sg.name);
+        if (def) {
+          player.inventory.push(createGemItemFromDef(def, baseProtoId));
+        }
+      }
+      targetItem.properties.socketedGems = [];
+      await PlayerPersistence.savePlayer(player);
+      player.session.sendLine(
+        `{YYou carefully extract ${socketedGems.length} socketed gem(s) from ${targetItem.shortDesc} into your pack.{x`,
+      );
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'unsocket ',
+      description: 'Extracts all socketed gems from a weapon or armor piece back into your inventory.',
+    },
   );
 }

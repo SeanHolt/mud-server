@@ -3,22 +3,12 @@ import type { AuditTargetType } from '../db/AuditLogger.js';
 import { db } from '../db/index.js';
 import { type RoomSpawnMobLoad, type RoomSpawnRecord, roomSpawns, roomTemplates } from '../db/schema.js';
 import type { LivePlayer } from '../world/Entities.js';
+import { DOOR_FLAG_KEYS, isScriptTag, normalizeScriptTag, ROOM_FLAG_KEYS } from '../world/FlagCatalog.js';
 import { Room } from '../world/Room.js';
 import type { ConnectionState, SessionRouter } from './ConnectionState.js';
 import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
-const ROOM_FLAG_OPTIONS = [
-  'SAFE',
-  'NO_MOB',
-  'DARK',
-  'INDOORS',
-  'INN',
-  'BANK',
-  'MARKET',
-  'FORGE',
-  'ALCHEMY',
-  'FOR_SALE',
-];
+const ROOM_FLAG_OPTIONS = [...ROOM_FLAG_KEYS];
 
 export class RoomEditState extends MenuOlcState {
   constructor(
@@ -86,17 +76,18 @@ export class RoomEditState extends MenuOlcState {
       {
         key: '3',
         label: 'Room Flags',
-        valuePreview: () => `[${this.room.flags.join(', ')}]`,
+        valuePreview: () => `[${this.room.flags.filter((f) => !isScriptTag(f)).join(', ')}]`,
         onSelect: () =>
           this.editFlags(
             this.player.session,
             'Room Flags',
             ROOM_FLAG_OPTIONS,
-            () => this.room.flags,
+            () => this.room.flags.filter((f) => !isScriptTag(f)),
             (next) => {
-              // Preserve parameterized flags like PRICE_500 or GATHER_7
-              const custom = this.room.flags.filter((f) => f.startsWith('PRICE_') || f.startsWith('GATHER_'));
-              this.room.flags = [...next, ...custom];
+              const preserved = this.room.flags.filter(
+                (f) => f.startsWith('PRICE_') || f.startsWith('GATHER_') || isScriptTag(f),
+              );
+              this.room.flags = [...next, ...preserved];
             },
           ),
       },
@@ -161,7 +152,7 @@ export class RoomEditState extends MenuOlcState {
         onSelect: () =>
           this.promptValue(
             this.player.session,
-            'Enter "<dir> <DOOR|CLOSED|LOCKED|none> [keyItemId]"',
+            `Enter "<dir> <${DOOR_FLAG_KEYS.join('|')}|none> [keyItemId]"`,
             (val) => {
               const [dir, flagArg, keyArg] = val.split(/\s+/);
               const exit = dir ? this.room.exits[dir.toLowerCase()] : undefined;
@@ -171,6 +162,12 @@ export class RoomEditState extends MenuOlcState {
                 delete exit.keyItemId;
               } else {
                 const upper = flagArg.toUpperCase();
+                if (!DOOR_FLAG_KEYS.includes(upper)) {
+                  this.player.session.sendLine(
+                    `{RInvalid door flag '${upper}'. Valid: ${DOOR_FLAG_KEYS.join(', ')}{x`,
+                  );
+                  return;
+                }
                 const cur = exit.doorFlags ?? [];
                 exit.doorFlags = cur.includes(upper) ? cur.filter((f) => f !== upper) : [...cur, upper];
                 if (!exit.doorFlags.includes('DOOR')) exit.doorFlags.push('DOOR');
@@ -210,6 +207,29 @@ export class RoomEditState extends MenuOlcState {
             new RoomSpawnSubMenuState(this.router, this.player, this.room, this),
           );
         },
+      },
+      {
+        key: '9',
+        label: 'Script Tags (TAG_*)',
+        valuePreview: () => `[${this.room.flags.filter(isScriptTag).join(', ') || 'None'}]`,
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter dynamic script tag to toggle (e.g. ALTAR_LIT -> TAG_ALTAR_LIT, or "clear")',
+            (v) => {
+              if (v.trim().toLowerCase() === 'clear') {
+                this.room.flags = this.room.flags.filter((f) => !isScriptTag(f));
+                return;
+              }
+              const tag = normalizeScriptTag(v);
+              if (!tag) return;
+              if (this.room.flags.includes(tag)) {
+                this.room.flags = this.room.flags.filter((f) => f !== tag);
+              } else {
+                this.room.flags.push(tag);
+              }
+            },
+          ),
       },
     ];
   }

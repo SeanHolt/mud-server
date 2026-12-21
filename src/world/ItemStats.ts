@@ -6,6 +6,7 @@ import { TalentManager } from '../combat/Talents.js';
 import { BoonManager } from './BoonManager.js';
 import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { getActiveSetTiers, getEquippedSetCounts } from './EquipmentSets.js';
+import { getItemSockets } from './GemAndEnchantSystem.js';
 import { getPlayerRace } from './Races.js';
 import { RiftManager } from './RiftGenerator.js';
 import type { Room } from './Room.js';
@@ -188,6 +189,25 @@ export class ItemStats {
       }
       if (typeof p.wearSpell === 'string') {
         totals.activeAffects.add(p.wearSpell.toUpperCase());
+      }
+
+      // Apply socketed gem bonuses & wearAffects
+      const { socketedGems } = getItemSockets(item);
+      for (const gem of socketedGems) {
+        const gb = gem.bonuses ?? {};
+        totals.ac += gb.ac ?? 0;
+        totals.hitroll += gb.hitroll ?? 0;
+        totals.damroll += gb.damroll ?? 0;
+        totals.str += gb.str ?? 0;
+        totals.dex += gb.dex ?? 0;
+        totals.con += gb.con ?? 0;
+        totals.int += gb.int ?? 0;
+        totals.wis += gb.wis ?? 0;
+        totals.maxHp += gb.maxHp ?? 0;
+        totals.maxMana += gb.maxMana ?? 0;
+        if (gem.wearAffect) {
+          totals.activeAffects.add(gem.wearAffect.toUpperCase());
+        }
       }
     }
     for (const [normSet, { count }] of getEquippedSetCounts(player).entries()) {

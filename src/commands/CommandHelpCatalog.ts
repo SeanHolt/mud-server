@@ -686,4 +686,22 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     description:
       'Inspects the template definition, properties, AI flags, and live spawn counts of any virtual mob, item, or room.',
   },
+  enchant: {
+    usage: 'enchant <item>',
+    description:
+      'Enchants a weapon or armor piece up to its item-level cap (+1 per 10 item levels). First 25% of enchants are safe; higher failures destroy the item.',
+  },
+  punchsocket: {
+    usage: 'punchsocket <item>',
+    description: 'Punches a gem socket into a weapon or armor piece (max 1-3 sockets by item level).',
+  },
+  socket: {
+    usage: 'socket <gem> <item>',
+    description:
+      'Sockets a gem into an open socket on a weapon or armor piece meeting the gem tier item level.',
+  },
+  unsocket: {
+    usage: 'unsocket <item>',
+    description: 'Extracts all socketed gems from an item back into your inventory.',
+  },
 };

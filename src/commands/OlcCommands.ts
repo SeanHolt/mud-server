@@ -112,6 +112,17 @@ function printItemStatDetails(
   }
 
   if (p.isRelic || p.enhancementCount) {
+    if (typeof p.enchantLevel === 'number' || typeof p.socketCount === 'number') {
+      const enchantLvl = typeof p.enchantLevel === 'number' ? p.enchantLevel : 0;
+      const maxEnch = Math.max(1, Math.floor((typeof p.minLevel === 'number' ? p.minLevel : 1) / 10));
+      const sockCap = typeof p.socketCount === 'number' ? p.socketCount : 0;
+      const sockGems = Array.isArray(p.socketedGems)
+        ? (p.socketedGems as Array<{ name: string }>).map((g) => g.name).join(', ')
+        : '';
+      player.session.sendLine(
+        `  {WEnchant  :{x {M+${enchantLvl}/${maxEnch}{x  |  {WSockets:{x {C${sockCap}{x ${sockGems ? `[${sockGems}]` : ''}`,
+      );
+    }
     const metaBits: string[] = [];
     if (p.isRelic) {
       metaBits.push(

@@ -544,7 +544,7 @@ export class CombatManager {
       mob.keywords.toLowerCase().includes('boss') ||
       mob.keywords.toLowerCase().includes('guardian');
 
-    LootGenerator.rollKillMaterials(killer, mob, isBossMob);
+    LootGenerator.rollKillMaterials(killer, mob, isBossMob, world);
     const corpseContents = [
       ...(mob.equippedItems ?? []),
       ...(mob.inventoryItems ?? []),

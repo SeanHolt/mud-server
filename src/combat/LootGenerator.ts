@@ -3,6 +3,7 @@ import { addKeyToKeyring } from '../commands/KeyringCommands.js';
 import { grantMaterial } from '../commands/ProfessionCommands.js';
 import { BoonManager } from '../world/BoonManager.js';
 import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
+import { grantGemDropToPlayer } from '../world/GemAndEnchantSystem.js';
 import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
 import type { Room } from '../world/Room.js';
 import type { World } from '../world/World.js';
@@ -76,7 +77,7 @@ export class LootGenerator {
     }
   }
 
-  public static rollKillMaterials(killer: LivePlayer, mob: LiveMob, isBossMob: boolean): void {
+  public static rollKillMaterials(killer: LivePlayer, mob: LiveMob, isBossMob: boolean, world?: World): void {
     if (Math.random() < 0.45) {
       const matPool =
         mob.level >= 20
@@ -91,6 +92,17 @@ export class LootGenerator {
 
     if (isBossMob && Math.random() < 0.35) {
       grantMaterial(killer, 'void_core', 1);
+    }
+
+    // 0.5% global ultra-rare gem drop — always auto-looted regardless of player's autoloot preference
+    if (Math.random() < 0.005) {
+      const baseProtoId = world
+        ? (Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'MISC')?.id ?? 1)
+        : 1;
+      const gem = grantGemDropToPlayer(killer, mob.level, baseProtoId);
+      killer.session.sendLine(
+        `\r\n{M*** A rare socketable gem (${gem.shortDesc}{M) gleams from the corpse and is automatically gathered into your pack! ***{x`,
+      );
     }
   }
 

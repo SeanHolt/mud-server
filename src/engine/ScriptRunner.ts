@@ -5,6 +5,7 @@ import { CombatManager } from '../combat/CombatManager.js';
 import { GmcpEmitter } from '../network/GmcpEmitter.js';
 import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { FactionManager } from '../world/FactionManager.js';
+import { normalizeScriptTag } from '../world/FlagCatalog.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { createLiveItemFromPrototype, movePlayerToRoom } from '../world/PlayerUtils.js';
 import type { Room } from '../world/Room.js';
@@ -676,6 +677,42 @@ export class ScriptRunner {
     });
     vm.setProp(ctxHandle, 'addRep', addRepFn);
     addRepFn.dispose();
+    // 9. Dynamic Script-Only Tags (`TAG_*`) on active target entity (mob > item > room)
+    const getTargetTags = (): string[] => {
+      if (mob) return mob.aiFlags;
+      if (item) {
+        if (!Array.isArray(item.properties.scriptTags)) item.properties.scriptTags = [];
+        return item.properties.scriptTags as string[];
+      }
+      return room.flags;
+    };
+
+    const hasTagFn = vm.newFunction('hasTag', (tagHandle) => {
+      const normalized = normalizeScriptTag(vm.getString(tagHandle));
+      if (!normalized) return vm.false;
+      return getTargetTags().includes(normalized) ? vm.true : vm.false;
+    });
+    vm.setProp(ctxHandle, 'hasTag', hasTagFn);
+    hasTagFn.dispose();
+
+    const addTagFn = vm.newFunction('addTag', (tagHandle) => {
+      const normalized = normalizeScriptTag(vm.getString(tagHandle));
+      if (!normalized) return;
+      const tags = getTargetTags();
+      if (!tags.includes(normalized)) tags.push(normalized);
+    });
+    vm.setProp(ctxHandle, 'addTag', addTagFn);
+    addTagFn.dispose();
+
+    const removeTagFn = vm.newFunction('removeTag', (tagHandle) => {
+      const normalized = normalizeScriptTag(vm.getString(tagHandle));
+      if (!normalized) return;
+      const tags = getTargetTags();
+      const idx = tags.indexOf(normalized);
+      if (idx !== -1) tags.splice(idx, 1);
+    });
+    vm.setProp(ctxHandle, 'removeTag', removeTagFn);
+    removeTagFn.dispose();
 
     vm.setProp(vm.global, 'ctx', ctxHandle);
     ctxHandle.dispose();

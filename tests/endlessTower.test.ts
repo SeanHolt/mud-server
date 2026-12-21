@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
-import { registerAllCoreCommands } from '../src/commands/index.js';
 import { EndlessTowerManager } from '../src/world/EndlessTowerManager.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
@@ -29,7 +28,6 @@ describe('Endless Astral Spire (Auto-Climb, Group Roll Chest & Floor-Scaled Gear
 
     // Finish run & redeem floor-scaled weapon
     const registry = new CommandRegistry();
-    registerAllCoreCommands(registry);
 
     await registry.execute(p1, 'tower leave', world);
     expect(p1.roomId).toBe(1);

@@ -6,44 +6,21 @@ import { equipmentSets, itemTemplates, mobTemplates } from '../db/schema.js';
 import type { LivePlayer } from '../world/Entities.js';
 import { syncEquipmentSetsFromWorld } from '../world/EquipmentSets.js';
 import { FACTIONS, type FactionKey } from '../world/FactionManager.js';
+import {
+  ELEMENT_FLAG_KEYS,
+  ITEM_FLAG_KEYS,
+  ITEM_TYPES,
+  isScriptTag,
+  MOB_BEHAVIOR_KEYS,
+  normalizeScriptTag,
+  WEAR_SLOTS,
+} from '../world/FlagCatalog.js';
 import type { ItemTemplate, MobTemplate } from '../world/World.js';
 import type { SessionRouter } from './ConnectionState.js';
 import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
 
-const MOB_BEHAVIOR_OPTIONS = [
-  'SENTINEL',
-  'WANDER',
-  'AGGRESSIVE',
-  'ASSIST',
-  'SHOPKEEPER',
-  'WEAK_FIRE',
-  'WEAK_ICE',
-  'WEAK_LIGHTNING',
-  'WEAK_HOLY',
-  'WEAK_SHADOW',
-  'WEAK_PHYSICAL',
-  'RES_FIRE',
-  'RES_ICE',
-  'RES_LIGHTNING',
-  'RES_HOLY',
-  'RES_SHADOW',
-  'RES_PHYSICAL',
-  'GUILDMASTER',
-];
-const MOB_ELEMENT_OPTIONS = [
-  'WEAK_FIRE',
-  'RES_FIRE',
-  'WEAK_ICE',
-  'RES_ICE',
-  'WEAK_LIGHTNING',
-  'RES_LIGHTNING',
-  'WEAK_HOLY',
-  'RES_HOLY',
-  'WEAK_SHADOW',
-  'RES_SHADOW',
-  'WEAK_PHYSICAL',
-  'RES_PHYSICAL',
-];
+const MOB_BEHAVIOR_OPTIONS = [...MOB_BEHAVIOR_KEYS];
+const MOB_ELEMENT_OPTIONS = [...ELEMENT_FLAG_KEYS];
 
 export class MobEditState extends MenuOlcState {
   constructor(
@@ -144,7 +121,10 @@ export class MobEditState extends MenuOlcState {
                 !f.startsWith('LOOT_') &&
                 !f.startsWith('WEAK_') &&
                 !f.startsWith('RES_') &&
+                !f.startsWith('RESIST_') &&
+                !f.startsWith('IMMUNE_') &&
                 !f.startsWith('FACTION_') &&
+                !isScriptTag(f) &&
                 !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
             )
             .join(', ')}]`,
@@ -160,7 +140,10 @@ export class MobEditState extends MenuOlcState {
                   !f.startsWith('LOOT_') &&
                   !f.startsWith('WEAK_') &&
                   !f.startsWith('RES_') &&
+                  !f.startsWith('RESIST_') &&
+                  !f.startsWith('IMMUNE_') &&
                   !f.startsWith('FACTION_') &&
+                  !isScriptTag(f) &&
                   !(BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               ),
             (next) => {
@@ -170,7 +153,10 @@ export class MobEditState extends MenuOlcState {
                   f.startsWith('LOOT_') ||
                   f.startsWith('WEAK_') ||
                   f.startsWith('RES_') ||
+                  f.startsWith('RESIST_') ||
+                  f.startsWith('IMMUNE_') ||
                   f.startsWith('FACTION_') ||
+                  isScriptTag(f) ||
                   (BOSS_ABILITY_OPTIONS as readonly string[]).includes(f),
               );
               this.mob.aiFlags = [...next, ...preserved];
@@ -238,16 +224,37 @@ export class MobEditState extends MenuOlcState {
         key: '10',
         label: 'Elemental Traits',
         valuePreview: () =>
-          `[${this.mob.aiFlags.filter((f) => f.startsWith('WEAK_') || f.startsWith('RES_')).join(', ') || 'None'}]`,
+          `[${
+            this.mob.aiFlags
+              .filter(
+                (f) =>
+                  f.startsWith('WEAK_') ||
+                  f.startsWith('RES_') ||
+                  f.startsWith('RESIST_') ||
+                  f.startsWith('IMMUNE_'),
+              )
+              .join(', ') || 'None'
+          }]`,
         onSelect: () =>
           this.editFlags(
             this.player.session,
             'Elemental Weaknesses & Resistances',
             MOB_ELEMENT_OPTIONS,
-            () => this.mob.aiFlags.filter((f) => f.startsWith('WEAK_') || f.startsWith('RES_')),
+            () =>
+              this.mob.aiFlags.filter(
+                (f) =>
+                  f.startsWith('WEAK_') ||
+                  f.startsWith('RES_') ||
+                  f.startsWith('RESIST_') ||
+                  f.startsWith('IMMUNE_'),
+              ),
             (next) => {
               const preserved = this.mob.aiFlags.filter(
-                (f) => !f.startsWith('WEAK_') && !f.startsWith('RES_'),
+                (f) =>
+                  !f.startsWith('WEAK_') &&
+                  !f.startsWith('RES_') &&
+                  !f.startsWith('RESIST_') &&
+                  !f.startsWith('IMMUNE_'),
               );
               this.mob.aiFlags = [...preserved, ...next];
             },
@@ -297,6 +304,29 @@ export class MobEditState extends MenuOlcState {
                 this.player.session.sendLine(
                   '{YCleared explicit faction tag (will auto-infer from zone/keywords).{x',
                 );
+              }
+            },
+          ),
+      },
+      {
+        key: '13',
+        label: 'Script Tags (TAG_*)',
+        valuePreview: () => `[${this.mob.aiFlags.filter(isScriptTag).join(', ') || 'None'}]`,
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter dynamic script tag to toggle (e.g. QUEST_BOSS -> TAG_QUEST_BOSS, or "clear")',
+            (v) => {
+              if (v.trim().toLowerCase() === 'clear') {
+                this.mob.aiFlags = this.mob.aiFlags.filter((f) => !isScriptTag(f));
+                return;
+              }
+              const tag = normalizeScriptTag(v);
+              if (!tag) return;
+              if (this.mob.aiFlags.includes(tag)) {
+                this.mob.aiFlags = this.mob.aiFlags.filter((f) => f !== tag);
+              } else {
+                this.mob.aiFlags.push(tag);
               }
             },
           ),
@@ -367,10 +397,9 @@ export class ItemEditState extends MenuOlcState {
         label: 'Item Type',
         valuePreview: () => this.item.itemType,
         onSelect: () =>
-          this.promptValue(this.player.session, 'Type (WEAPON|ARMOR|CONSUMABLE|CONTAINER|KEY|MISC)', (v) => {
+          this.promptValue(this.player.session, `Type (${ITEM_TYPES.join('|')})`, (v) => {
             const up = v.toUpperCase() as ItemTemplate['itemType'];
-            if (['WEAPON', 'ARMOR', 'CONSUMABLE', 'CONTAINER', 'KEY', 'MISC'].includes(up))
-              this.item.itemType = up;
+            if ((ITEM_TYPES as readonly string[]).includes(up)) this.item.itemType = up;
           }),
       },
       {
@@ -378,36 +407,14 @@ export class ItemEditState extends MenuOlcState {
         label: 'Wear Slot',
         valuePreview: () => this.item.wearSlot ?? 'NONE',
         onSelect: () =>
-          this.promptValue(
-            this.player.session,
-            'Slot (LIGHT, HEAD, NECK, BODY, BACK, WAIST, ARMS, HANDS, WRIST_L, WRIST_R, FINGER_L, FINGER_R, LEGS, FEET, WIELD, SHIELD, or "none")',
-            (v) => {
-              const up = v.trim().toUpperCase();
-              const valid = [
-                'LIGHT',
-                'HEAD',
-                'NECK',
-                'BODY',
-                'BACK',
-                'WAIST',
-                'ARMS',
-                'HANDS',
-                'WRIST_L',
-                'WRIST_R',
-                'FINGER_L',
-                'FINGER_R',
-                'LEGS',
-                'FEET',
-                'WIELD',
-                'SHIELD',
-              ];
-              if (up === 'NONE') {
-                this.item.wearSlot = null;
-              } else if (valid.includes(up)) {
-                this.item.wearSlot = up;
-              }
-            },
-          ),
+          this.promptValue(this.player.session, `Slot (${WEAR_SLOTS.join(', ')}, or "none")`, (v) => {
+            const up = v.trim().toUpperCase();
+            if (up === 'NONE') {
+              this.item.wearSlot = null;
+            } else if ((WEAR_SLOTS as readonly string[]).includes(up)) {
+              this.item.wearSlot = up;
+            }
+          }),
       },
       {
         key: '6',
@@ -539,6 +546,62 @@ export class ItemEditState extends MenuOlcState {
               this.player.session.sendLine(
                 `{GCreated new equipment set '${created.name}' (#${created.id}). Use 'setedit ${created.id}' to customize tiers!{x`,
               );
+            },
+          ),
+      },
+      {
+        key: '11',
+        label: 'Item Flags',
+        valuePreview: () => {
+          const flags = Array.isArray(this.item.properties.itemFlags)
+            ? (this.item.properties.itemFlags as string[])
+            : [];
+          return `[${flags.join(', ') || 'None'}]`;
+        },
+        onSelect: () =>
+          this.editFlags(
+            this.player.session,
+            'Item Behavior Flags',
+            [...ITEM_FLAG_KEYS],
+            () =>
+              Array.isArray(this.item.properties.itemFlags)
+                ? (this.item.properties.itemFlags as string[])
+                : [],
+            (next) => {
+              const props = { ...this.item.properties };
+              if (next.length === 0) delete props.itemFlags;
+              else props.itemFlags = next;
+              this.item.properties = props;
+            },
+          ),
+      },
+      {
+        key: '12',
+        label: 'Script Tags (TAG_*)',
+        valuePreview: () => {
+          const tags = Array.isArray(this.item.properties.scriptTags)
+            ? (this.item.properties.scriptTags as string[])
+            : [];
+          return `[${tags.join(', ') || 'None'}]`;
+        },
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            'Enter dynamic script tag to toggle (e.g. RELIC_KEY -> TAG_RELIC_KEY, or "clear")',
+            (v) => {
+              const props = { ...this.item.properties };
+              const cur = Array.isArray(props.scriptTags) ? [...(props.scriptTags as string[])] : [];
+              if (v.trim().toLowerCase() === 'clear') {
+                delete props.scriptTags;
+                this.item.properties = props;
+                return;
+              }
+              const tag = normalizeScriptTag(v);
+              if (!tag) return;
+              const next = cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag];
+              if (next.length === 0) delete props.scriptTags;
+              else props.scriptTags = next;
+              this.item.properties = props;
             },
           ),
       },
