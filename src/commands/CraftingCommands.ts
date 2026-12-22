@@ -19,8 +19,10 @@ import {
   type WowProfessionId,
   type WowSecondaryProfession,
 } from '../world/ProfessionCatalog.js';
+import { WardrobeManager } from '../world/WardrobeManager.js';
 import type { RecipeRecord, World } from '../world/World.js';
 import type { CommandRegistry } from './CommandRegistry.js';
+import { findGearsetsContainingItem } from './GearsetCommands.js';
 import { grantMaterial, handleWowCraftCommand } from './ProfessionCommands.js';
 
 const roomGatherCooldowns: Map<number, number> = new Map();
@@ -204,7 +206,11 @@ export function registerCraftingCommands(registry: CommandRegistry): void {
         player.session.sendLine('Visit Town Square (#1), a Forge, or an Alchemy Lab to disenchant gear.');
         return;
       }
-      const found = findInventoryItemWithIndex(player, args.trim().toLowerCase());
+      const rawTrim = args.trim();
+      const hasConfirm = rawTrim.toLowerCase().endsWith(' confirm');
+      const itemQuery = hasConfirm ? rawTrim.slice(0, -' confirm'.length).trim() : rawTrim;
+
+      const found = findInventoryItemWithIndex(player, itemQuery.toLowerCase());
       if (!found) {
         player.session.sendLine("You aren't carrying anything matching that name.");
         return;
@@ -216,6 +222,13 @@ export function registerCraftingCommands(registry: CommandRegistry): void {
       }
       if (item.properties.bound) {
         player.session.sendLine(`{R${item.shortDesc} is soulbound and cannot be destroyed.{x`);
+        return;
+      }
+      const gearsets = findGearsetsContainingItem(player, item);
+      if (gearsets.length > 0 && !hasConfirm) {
+        player.session.sendLine(
+          `{YWarning: ${item.shortDesc} is saved in gearset(s) [${gearsets.join(', ')}]! Type 'disenchant ${itemQuery} confirm' to destroy it.{x`,
+        );
         return;
       }
 
@@ -237,6 +250,7 @@ export function registerCraftingCommands(registry: CommandRegistry): void {
         grantMaterial(player, 'iron_ingot', 1 + Math.floor(minLvl / 8));
         if (minLvl >= 18) grantMaterial(player, 'wyrm_scale', 1);
       }
+      WardrobeManager.unlockItemAppearance(player, item);
       await PlayerPersistence.savePlayer(player);
     },
     ['salvage'],

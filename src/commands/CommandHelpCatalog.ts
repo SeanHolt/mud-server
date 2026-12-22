@@ -756,4 +756,28 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     description:
       'Fishes in water rooms for fish and sunken lockboxes using your Fishing secondary profession.',
   },
+  champions: {
+    usage: 'champions | champions recruit <key>',
+    description: 'Displays your Class Order Hall champions, hazard counters, and recruitment options.',
+  },
+  missions: {
+    usage: 'missions | missions claim',
+    description: 'Views your Class Order Hall Mission Table and claims completed champion rewards.',
+  },
+  dispatch: {
+    usage: 'dispatch <missionId> <championKey>',
+    description: 'Dispatches an Order Champion on a timed scouting, gathering, or boss mission.',
+  },
+  gearset: {
+    usage: 'gearset save <name> | gearset equip <name> | gearset list | gearset delete <name>',
+    description: 'Saves and swaps 16-slot equipment loadouts in one command.',
+  },
+  wardrobe: {
+    usage: 'wardrobe [slot]',
+    description: 'Lists all unlocked account-wide Look-and-Feel styles available for transmogrification.',
+  },
+  transmog: {
+    usage: 'transmog <slot|item> <styleKey> | transmog clear <slot|item>',
+    description: 'Projects an unlocked account-wide Look-and-Feel appearance onto equipped or carried gear.',
+  },
 };

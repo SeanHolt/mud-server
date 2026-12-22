@@ -44,6 +44,7 @@ export const accounts = pgTable('accounts', {
   passwordHash: text('password_hash').notNull(),
   role: accountRoleEnum('role').default('PLAYER').notNull(),
   isBanned: boolean('is_banned').default(false).notNull(),
+  unlockedAppearances: jsonb('unlocked_appearances').$type<string[]>().default([]).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

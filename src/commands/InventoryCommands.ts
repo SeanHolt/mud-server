@@ -5,8 +5,10 @@ import { groupItemsForDisplay } from '../world/ItemStacker.js';
 import { ItemStats } from '../world/ItemStats.js';
 import { getBonusMountCapacity } from '../world/MountCatalog.js';
 import { getEffectiveItemMinLevel, hasRequiredLevel, resolveWearSlot } from '../world/PlayerUtils.js';
+import { WardrobeManager } from '../world/WardrobeManager.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 import { takeFromContainer } from './ContainerCommands.js';
+import { findGearsetsContainingItem } from './GearsetCommands.js';
 import { addKeyToKeyring } from './KeyringCommands.js';
 import { getPlayerTier } from './RemortCommands.js';
 
@@ -319,12 +321,20 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
           return;
         }
 
-        const droppable = matching.filter((i) => !i.properties.bound);
+        const droppable = matching.filter(
+          (i) => !i.properties.bound && findGearsetsContainingItem(player, i).length === 0,
+        );
+        const skippedGearsetCount = matching.filter(
+          (i) => !i.properties.bound && findGearsetsContainingItem(player, i).length > 0,
+        ).length;
+
         if (droppable.length === 0) {
           player.session.sendLine(
-            subFilter
-              ? `All '${subFilter}' items you carry are soulbound and cannot be dropped.`
-              : 'You have no unbound items to drop.',
+            skippedGearsetCount > 0
+              ? `{YSkipped ${skippedGearsetCount} item(s) saved in your gearsets. Drop them individually with 'drop <item> confirm'.{x`
+              : subFilter
+                ? `All '${subFilter}' items you carry are soulbound and cannot be dropped.`
+                : 'You have no unbound items to drop.',
           );
           return;
         }
@@ -334,6 +344,11 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
           room.items.push(item);
           player.session.sendLine(`You drop ${item.shortDesc}.`);
         }
+        if (skippedGearsetCount > 0) {
+          player.session.sendLine(
+            `{Y(Kept ${skippedGearsetCount} gearset-saved item(s) safely in your pack.){x`,
+          );
+        }
         room.broadcast(
           `${player.name} drops ${subFilter ? `their ${subFilter} items` : 'their unbound items'}.`,
           player.characterId,
@@ -341,7 +356,9 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return;
       }
 
-      const item = matchItem(player.inventory, args);
+      const hasConfirm = trimmedDrop.endsWith(' confirm');
+      const itemQuery = hasConfirm ? args.trim().slice(0, -' confirm'.length).trim() : args.trim();
+      const item = matchItem(player.inventory, itemQuery);
       if (!item) {
         player.session.sendLine("You aren't carrying that.");
         return;
@@ -350,17 +367,24 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be dropped!{x`);
         return;
       }
+      const gearsets = findGearsetsContainingItem(player, item);
+      if (gearsets.length > 0 && !hasConfirm) {
+        player.session.sendLine(
+          `{YWarning: ${item.shortDesc} is saved in gearset(s) [${gearsets.join(', ')}]. Type 'drop ${itemQuery} confirm' to drop it.{x`,
+        );
+        return;
+      }
       player.inventory = player.inventory.filter((i) => i !== item);
       room.items.push(item);
       player.session.sendLine(`You drop ${item.shortDesc}.`);
       room.broadcast(`${player.name} drops ${item.shortDesc}.`, player.characterId);
-      void ScriptRunner.trigger('ON_DROP', 'ROOM', room.id, {
+      ScriptRunner.trigger('ON_DROP', 'ROOM', room.id, {
         world,
         room,
         player,
         item,
       });
-      void ScriptRunner.trigger('ON_DROP', 'ITEM', item.templateId, {
+      ScriptRunner.trigger('ON_DROP', 'ITEM', item.templateId, {
         world,
         room,
         player,
@@ -409,9 +433,11 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return;
       }
 
-      if (!isAdmin && !hasConfirm) {
+      const gearsets = findGearsetsContainingItem(player, item);
+      if (!hasConfirm && (!isAdmin || gearsets.length > 0)) {
+        const gearsetNote = gearsets.length > 0 ? ` AND is saved in gearset(s) [${gearsets.join(', ')}]` : '';
         player.session.sendLine(
-          `{YWarning: Permanently destroying ${item.shortDesc} cannot be undone. Type \`junk ${itemQuery} confirm\` to proceed.{x`,
+          `{YWarning: Permanently destroying ${item.shortDesc} cannot be undone${gearsetNote}. Type 'junk ${itemQuery} confirm' to proceed.{x`,
         );
         return;
       }
@@ -463,13 +489,14 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.inventory = player.inventory.filter((i) => i !== item);
         player.equipment[targetSlot] = item;
         ItemStats.applyWearEffects(player, item);
+        WardrobeManager.unlockItemAppearance(player, item);
 
         const verb = targetSlot === 'WIELD' ? 'wield' : 'wear';
         player.session.sendLine(`You ${verb} ${item.shortDesc}.`);
         const curRoom = world.rooms.get(player.roomId);
         curRoom?.broadcast(`${player.name} ${verb}s ${item.shortDesc}.`, player.characterId);
         if (curRoom) {
-          void ScriptRunner.trigger('ON_EQUIP', 'ITEM', item.templateId, {
+          ScriptRunner.trigger('ON_EQUIP', 'ITEM', item.templateId, {
             world,
             room: curRoom,
             player,
@@ -611,7 +638,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
     const curRoom = world.rooms.get(player.roomId);
     curRoom?.broadcast(`${player.name} stops using ${item.shortDesc}.`, player.characterId);
     if (curRoom) {
-      void ScriptRunner.trigger('ON_REMOVE', 'ITEM', item.templateId, {
+      ScriptRunner.trigger('ON_REMOVE', 'ITEM', item.templateId, {
         world,
         room: curRoom,
         player,
@@ -676,7 +703,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         player.gold -= amount;
         player.session.sendLine(`{YYou give ${amount} gold to ${targetMob.shortDesc}.{x`);
         room.broadcast(`${player.name} gives some gold to ${targetMob.shortDesc}.`, player.characterId);
-        void ScriptRunner.trigger('ON_GIVE', 'MOB', targetMob.templateId, {
+        ScriptRunner.trigger('ON_GIVE', 'MOB', targetMob.templateId, {
           world,
           room,
           player,
@@ -686,9 +713,15 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         return;
       }
 
-      // 2. Item transfer: `give <itemKeyword> <player|mob>`
-      const targetKw = parts[parts.length - 1].toLowerCase();
-      const itemKw = parts.slice(0, -1).join(' ');
+      // 2. Item transfer: `give <itemKeyword> <player|mob> [confirm]`
+      const hasConfirm = parts[parts.length - 1].toLowerCase() === 'confirm';
+      const activeParts = hasConfirm ? parts.slice(0, -1) : parts;
+      if (activeParts.length < 2) {
+        player.session.sendLine('Usage: give <item> <player> [confirm]');
+        return;
+      }
+      const targetKw = activeParts[activeParts.length - 1].toLowerCase();
+      const itemKw = activeParts.slice(0, -1).join(' ');
 
       const item = matchItem(player.inventory, itemKw);
       if (!item) {
@@ -697,6 +730,13 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       }
       if (item.properties.bound) {
         player.session.sendLine(`{R${item.shortDesc} is soulbound to you and cannot be given away!{x`);
+        return;
+      }
+      const gearsets = findGearsetsContainingItem(player, item);
+      if (gearsets.length > 0 && !hasConfirm) {
+        player.session.sendLine(
+          `{YWarning: ${item.shortDesc} is saved in gearset(s) [${gearsets.join(', ')}]. Type 'give ${itemKw} ${targetKw} confirm' to give it away.{x`,
+        );
         return;
       }
 
@@ -732,7 +772,7 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       player.inventory = player.inventory.filter((i) => i !== item);
       player.session.sendLine(`{GYou give ${item.shortDesc} to ${targetMob.shortDesc}.{x`);
       room.broadcast(`${player.name} gives ${item.shortDesc} to ${targetMob.shortDesc}.`, player.characterId);
-      void ScriptRunner.trigger('ON_GIVE', 'MOB', targetMob.templateId, {
+      ScriptRunner.trigger('ON_GIVE', 'MOB', targetMob.templateId, {
         world,
         room,
         player,

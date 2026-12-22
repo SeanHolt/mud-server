@@ -13,6 +13,7 @@ import { registerBountyCommands } from './BountyCommands.js';
 import { registerCharExportCommands } from './CharExportCommands.js';
 import { registerClanCommands } from './ClanCommands.js';
 import { registerClassicMudCommands } from './ClassicMudCommands.js';
+import { registerClassOrderCommands } from './ClassOrderCommands.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 import { registerConfigCommands } from './ConfigCommands.js';
 import { registerContainerCommands } from './ContainerCommands.js';
@@ -20,6 +21,7 @@ import { registerCraftingCommands } from './CraftingCommands.js';
 import { registerDoorCommands } from './DoorCommands.js';
 import { registerDungeonCommands } from './DungeonCommands.js';
 import { registerFactionCommands } from './FactionCommands.js';
+import { registerGearsetCommands } from './GearsetCommands.js';
 import { registerGroupCommands } from './GroupCommands.js';
 import { registerHousingCommands } from './HousingCommands.js';
 import { registerInventoryCommands } from './InventoryCommands.js';
@@ -48,6 +50,7 @@ import { registerStanceCommands } from './StanceCommands.js';
 import { registerTalentCommands } from './TalentCommands.js';
 import { registerTowerCommands } from './TowerCommands.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
+import { registerTransmogCommands } from './TransmogCommands.js';
 import { registerWorldEventCommands } from './WorldEventCommands.js';
 
 export function registerAllCoreCommands(registry: CommandRegistry): void {
@@ -76,7 +79,9 @@ export function registerAllCoreCommands(registry: CommandRegistry): void {
   registerArenaCommands(registry);
   registerBountyCommands(registry);
   registerWorldEventCommands(registry);
-
+  registerClassOrderCommands(registry);
+  registerGearsetCommands(registry);
+  registerTransmogCommands(registry);
   registerGroupCommands(registry);
   registerMentorCommands(registry);
   registerAffectCommands(registry);

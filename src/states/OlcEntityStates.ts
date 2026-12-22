@@ -15,6 +15,7 @@ import {
   normalizeScriptTag,
   WEAR_SLOTS,
 } from '../world/FlagCatalog.js';
+import { LOOK_AND_FEEL_STYLES } from '../world/WardrobeManager.js';
 import type { ItemTemplate, MobTemplate } from '../world/World.js';
 import type { SessionRouter } from './ConnectionState.js';
 import { type MenuEntry, MenuOlcState } from './MenuOlcBase.js';
@@ -601,6 +602,33 @@ export class ItemEditState extends MenuOlcState {
               const next = cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag];
               if (next.length === 0) delete props.scriptTags;
               else props.scriptTags = next;
+              this.item.properties = props;
+            },
+          ),
+      },
+      {
+        key: '13',
+        label: 'Look & Feel Style',
+        valuePreview: () => String(this.item.properties.appearanceKey ?? 'Generic Default'),
+        onSelect: () =>
+          this.promptValue(
+            this.player.session,
+            `Enter Style Key or "default" (${Object.keys(LOOK_AND_FEEL_STYLES)
+              .filter((k) => !k.startsWith('generic_'))
+              .join(', ')})`,
+            (v) => {
+              const key = v.trim().toLowerCase();
+              const props = { ...this.item.properties };
+              if (key === 'default' || key === 'none') {
+                delete props.appearanceKey;
+                this.item.properties = props;
+                return;
+              }
+              if (!LOOK_AND_FEEL_STYLES[key]) {
+                this.player.session.sendLine(`{RUnknown Look & Feel style '${key}'.{x`);
+                return;
+              }
+              props.appearanceKey = key;
               this.item.properties = props;
             },
           ),
