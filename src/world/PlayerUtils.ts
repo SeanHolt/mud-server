@@ -58,16 +58,6 @@ export function findRoomMob(room: Room, query: string): LiveMob | undefined {
   return undefined;
 }
 
-export function findRoomPlayer(room: Room, query: string, excludeCharId?: number): LivePlayer | undefined {
-  const q = query.trim().toLowerCase();
-  if (!q) return undefined;
-  for (const p of room.players.values()) {
-    if (excludeCharId !== undefined && p.characterId === excludeCharId) continue;
-    if (p.name.toLowerCase().startsWith(q)) return p;
-  }
-  return undefined;
-}
-
 export function findOnlinePlayer(
   world: World,
   query: string,

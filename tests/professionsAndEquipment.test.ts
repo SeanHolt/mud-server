@@ -2,36 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CommandRegistry } from '../src/commands/CommandRegistry.js';
 import { getEquippedSetCounts } from '../src/world/EquipmentSets.js';
 import { ItemStats } from '../src/world/ItemStats.js';
-import {
-  awardProfessionExp,
-  GUILD_RECIPES,
-  getProfessionExpForNextLevel,
-  isRecipeKnownByPlayer,
-} from '../src/world/ProfessionCatalog.js';
 import { getPlayerRace } from '../src/world/Races.js';
 import { createTestPlayer, createTestWorld } from './helpers/testFixtures.js';
 
-describe('Crafting Guilds, Equipment Sets & Races', () => {
-  it('levels up a player profession and unlocks AUTO recipes at required ranks', () => {
-    const smith = createTestPlayer({
-      profession: { profession: 'BLACKSMITHING', level: 1, exp: 0 },
-    });
-
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_hone_edge)).toBe(true);
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_wyrm_plating)).toBe(false);
-
-    const needed = getProfessionExpForNextLevel(1);
-    awardProfessionExp(smith, needed + 10);
-    expect(smith.profession?.level).toBe(2);
-    expect(smith.profession?.exp).toBe(10);
-
-    // Vendor & Boss-drop recipes require both rank and learned recipeKey
-    smith.profession!.level = 50;
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_void_forging)).toBe(false);
-    smith.knownRecipes.add('bs_void_forging');
-    expect(isRecipeKnownByPlayer(smith, GUILD_RECIPES.bs_void_forging)).toBe(true);
-  });
-
+describe('Equipment Sets & Races', () => {
   it('tracks equipped Equipment Set counts and aggregates item bonuses and wearAffects', () => {
     const player = createTestPlayer({
       equipment: {

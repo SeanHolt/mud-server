@@ -11,6 +11,7 @@ import { AdminLogManager } from '../world/AdminLogManager.js';
 import { ClanManager } from '../world/ClanManager.js';
 import type { LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
+import { ResourceNodeManager } from '../world/ResourceNodeManager.js';
 import type { World } from '../world/World.js';
 import { WorldEventManager } from '../world/WorldEventManager.js';
 import { AtmosphereManager } from './AtmosphereManager.js';
@@ -288,6 +289,7 @@ export class GameEngine {
       const dueZones = this.world.resetDueZones();
       AtmosphereManager.advanceHour(this.world, (p) => this.sendPrompt(p));
       WorldEventManager.onMinuteTick(this.world);
+      ResourceNodeManager.populateNodes(this.world, false);
 
       const hourScripts = ScriptRunner.getScriptsByTrigger(this.world.activeScripts, 'ON_HOUR');
       if (hourScripts.length > 0) {

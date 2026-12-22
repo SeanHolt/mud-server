@@ -4,7 +4,7 @@ import { grantMaterial } from '../commands/ProfessionCommands.js';
 import { BoonManager } from '../world/BoonManager.js';
 import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { grantGemDropToPlayer } from '../world/GemAndEnchantSystem.js';
-import { GUILD_RECIPES } from '../world/ProfessionCatalog.js';
+import { WOW_PROFESSIONS, WOW_RECIPES } from '../world/ProfessionCatalog.js';
 import type { Room } from '../world/Room.js';
 import type { World } from '../world/World.js';
 import { AscensionManager } from './AscensionSinks.js';
@@ -104,9 +104,36 @@ export class LootGenerator {
         `\r\n{M*** A rare socketable gem (${gem.shortDesc}{M) gleams from the corpse and is automatically gathered into your pack! ***{x`,
       );
     }
+    // 1.5% ultra-rare Boss/Raid schematic drop — auto-looted so it can never be missed
+    if (isBossMob && Math.random() < 0.015) {
+      const bossRecipes = Object.values(WOW_RECIPES).filter((r) => r.bossDropOnly);
+      if (bossRecipes.length > 0) {
+        const chosen = bossRecipes[Math.floor(Math.random() * bossRecipes.length)];
+        const baseProtoId = world
+          ? (Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'MISC')?.id ?? 1)
+          : 1;
+        const profName = WOW_PROFESSIONS[chosen.profession].name;
+        killer.inventory.push({
+          templateId: baseProtoId,
+          keywords: `schematic plans recipe pattern design ${chosen.key.replace(/_/g, ' ')}`,
+          shortDesc: `{M[${chosen.name}]{x`,
+          longDesc: `An ultra-rare Grand Master ${profName} schematic (${chosen.summary}). Type 'learn schematic' to permanently unlock this recipe!`,
+          itemType: 'MISC',
+          wearSlot: null,
+          properties: {
+            isProfessionRecipeScroll: true,
+            wowRecipeKey: chosen.key,
+            value: 2500,
+          },
+        });
+        killer.session.sendLine(
+          `\r\n{M*** ULTRA-RARE SCHEMATIC DROP! ${chosen.name} (${profName}) gleams from the boss and is placed into your pack! ***{x`,
+        );
+      }
+    }
   }
 
-  public static rollMobCorpseLoot(mob: LiveMob, world: World, isBossMob: boolean): LiveItem[] {
+  public static rollMobCorpseLoot(mob: LiveMob, world: World): LiveItem[] {
     const corpseContents: LiveItem[] = [];
     const lootRules = mob.aiFlags.filter((f) => f.startsWith('LOOT_'));
     const scaledTag = mob.aiFlags.find((f) => f.startsWith('SCALED_LVL_'));
@@ -137,29 +164,6 @@ export class LootGenerator {
           wearSlot: proto.wearSlot,
           setName: proto.setName,
           properties: props,
-        });
-      }
-    }
-
-    if (isBossMob && Math.random() < 0.2) {
-      const bossRecipes = Object.values(GUILD_RECIPES).filter((r) => r.source === 'BOSS_DROP');
-      const baseProto =
-        Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'MISC') ??
-        Array.from(world.itemPrototypes.values())[0];
-
-      if (bossRecipes.length > 0 && baseProto) {
-        const dropRecipe = bossRecipes[Math.floor(Math.random() * bossRecipes.length)];
-        corpseContents.push({
-          templateId: baseProto.id,
-          keywords: `schematic scroll ${dropRecipe.key} recipe`,
-          shortDesc: `{M[${dropRecipe.name}]{x`,
-          longDesc: `A rare masterwork schematic scroll. Type 'learn schematic' to study it.`,
-          itemType: 'MISC',
-          wearSlot: null,
-          properties: {
-            recipeKey: dropRecipe.key,
-            value: 500,
-          },
         });
       }
     }

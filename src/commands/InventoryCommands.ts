@@ -118,6 +118,14 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
         let pickedCount = 0;
 
         for (const item of takeable) {
+          if (item.properties.isResourceNode) {
+            const cmdHint = item.properties.nodeKind === 'MINING' ? 'mine' : 'herb';
+            player.session.sendLine(
+              `{YThat resource node is embedded in the terrain—use \`${cmdHint}\` to harvest it!{x`,
+            );
+            return;
+          }
+
           if (player.inventory.length >= maxItems) {
             player.session.sendLine(
               `{YYou cannot carry any more items (Limit: ${maxItems} — ride a mount or drop/store gear).{x`,
@@ -346,8 +354,18 @@ export function registerInventoryCommands(registry: CommandRegistry): void {
       room.items.push(item);
       player.session.sendLine(`You drop ${item.shortDesc}.`);
       room.broadcast(`${player.name} drops ${item.shortDesc}.`, player.characterId);
-      void ScriptRunner.trigger('ON_DROP', 'ROOM', room.id, { world, room, player, item });
-      void ScriptRunner.trigger('ON_DROP', 'ITEM', item.templateId, { world, room, player, item });
+      void ScriptRunner.trigger('ON_DROP', 'ROOM', room.id, {
+        world,
+        room,
+        player,
+        item,
+      });
+      void ScriptRunner.trigger('ON_DROP', 'ITEM', item.templateId, {
+        world,
+        room,
+        player,
+        item,
+      });
     },
     [],
     { category: 'Items' },

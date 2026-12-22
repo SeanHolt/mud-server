@@ -29,6 +29,7 @@ import { ASTRAL_SPIRE_SET_DEF } from './EndlessTowerManager.js';
 import type { LiveItem, LiveMob, LivePlayer } from './Entities.js';
 import { syncEquipmentSetsFromWorld } from './EquipmentSets.js';
 import { createLiveItemFromPrototype } from './PlayerUtils.js';
+import { ResourceNodeManager } from './ResourceNodeManager.js';
 import { Room } from './Room.js';
 
 export type MobTemplate = typeof mobTemplates.$inferSelect;
@@ -445,5 +446,6 @@ export class World {
     for (const zoneId of allZoneIds) {
       this.resetZone(zoneId, sharedCounts);
     }
+    ResourceNodeManager.populateNodes(this, true);
   }
 }

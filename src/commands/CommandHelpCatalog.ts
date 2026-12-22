@@ -344,9 +344,11 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     description: 'Joins 1 of the 4 Crafting Guilds, views known recipes, or buys master vendor recipes.',
   },
   materials: {
-    usage: 'materials (mats)',
-    description: 'Displays all stackable crafting reagents stored in your material pouch.',
+    usage: 'materials',
+    description:
+      'Lists all gathered ores, herbs, leather, fish, dust, shards, and gems in your material pouch.',
   },
+
   trademat: {
     usage: 'trademat <materialKey> <qty> <player>',
     description: 'Hands stackable crafting materials directly to another player in your room.',
@@ -717,5 +719,41 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     usage: 'events | event start <key|random> [zoneId] | event stop',
     description:
       'Displays active dynamic world events, regional invasion waves, zone XP/gold modifiers, and contributor standings.',
+  },
+  professions: {
+    usage: 'professions',
+    description: 'Lists your 2 Primary Professions, Secondary Professions, and WoW 1-450 skill ranks.',
+  },
+  learnprof: {
+    usage: 'learnprof <professionName>',
+    description:
+      'Learns up to 2 Primary Professions and all Secondary Professions (Cooking, First Aid, Fishing).',
+  },
+  trainprof: {
+    usage: 'trainprof <professionName>',
+    description:
+      'Advances your profession rank cap (Apprentice -> Journeyman -> Expert -> Artisan -> Master -> Grand Master).',
+  },
+  craft: {
+    usage: 'craft [profession] [recipeKey]',
+    description:
+      'Displays your color-coded recipe book ([Orange]/[Yellow]/[Green]/[Gray]) or crafts an item.',
+  },
+  mine: {
+    usage: 'mine',
+    description: 'Mines ore veins and rough gems using your Mining primary profession.',
+  },
+  herb: {
+    usage: 'herb',
+    description: 'Harvests herbs and rare blossoms using your Herbalism primary profession.',
+  },
+  skin: {
+    usage: 'skin',
+    description: 'Skins slain corpses for hides and wyrm scales using your Skinning primary profession.',
+  },
+  fish: {
+    usage: 'fish',
+    description:
+      'Fishes in water rooms for fish and sunken lockboxes using your Fishing secondary profession.',
   },
 };

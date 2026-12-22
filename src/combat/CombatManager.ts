@@ -554,7 +554,7 @@ export class CombatManager {
     const corpseContents = [
       ...(mob.equippedItems ?? []),
       ...(mob.inventoryItems ?? []),
-      ...LootGenerator.rollMobCorpseLoot(mob, world, isBossMob),
+      ...LootGenerator.rollMobCorpseLoot(mob, world),
     ];
 
     LootGenerator.createAndProcessCorpse(killer, mob, room, corpseContents);

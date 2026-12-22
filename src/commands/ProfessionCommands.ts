@@ -1,38 +1,25 @@
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
-import type { LiveItem, LivePlayer } from '../world/Entities.js';
+import type { LivePlayer } from '../world/Entities.js';
+import { createGemItemFromDef, GEM_CATALOG } from '../world/GemAndEnchantSystem.js';
+import { findInventoryItemWithIndex, isAtServiceHub } from '../world/PlayerUtils.js';
 import {
-  attemptItemEnchant,
-  createGemItemFromDef,
-  GEM_CATALOG,
-  getItemMinLevel,
-  getItemSockets,
-  getMaxEnchantsForItem,
-  getMaxSocketsForItem,
-  getSafeEnchantsForItem,
-  type SocketedGemEntry,
-} from '../world/GemAndEnchantSystem.js';
-import {
-  findInventoryItem,
-  findInventoryItemWithIndex,
-  findRoomPlayer,
-  isAtServiceHub,
-} from '../world/PlayerUtils.js';
-import {
-  awardProfessionExp,
-  GUILD_INFO,
-  GUILD_RECIPES,
-  type GuildRecipeDef,
-  getProfessionExpForNextLevel,
-  isRecipeKnownByPlayer,
+  getPlayerWowProfessions,
+  getRankTitleForCap,
+  getRecipeDifficultyColor,
   MATERIALS,
-  type ProfessionKey,
+  MAX_PRIMARY_PROFESSIONS,
+  WOW_PROFESSIONS,
+  WOW_RANK_TIERS,
+  WOW_RECIPES,
+  type WowPrimaryProfession,
+  type WowProfessionId,
+  type WowSecondaryProfession,
 } from '../world/ProfessionCatalog.js';
+import { ResourceNodeManager } from '../world/ResourceNodeManager.js';
 import type { World } from '../world/World.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
-const MAX_ENHANCEMENTS_PER_ITEM = 3;
-
-function isAtGuildHall(player: LivePlayer, world: World, requiredStation?: string): boolean {
+function isAtTrainerOrStation(player: LivePlayer, world: World, requiredStation?: string): boolean {
   const flags = ['SAFE', 'FORGE', 'ALCHEMY'];
   if (requiredStation && !flags.includes(requiredStation)) flags.push(requiredStation);
   return isAtServiceHub(player, world, flags);
@@ -46,332 +33,174 @@ export function grantMaterial(player: LivePlayer, materialKey: string, qty: numb
   player.session.sendLine(`{C[Reagent] +${qty}x ${matName} added to your material pouch.{x`);
 }
 
-export function applyUpgradeToItem(item: LiveItem, recipe: GuildRecipeDef): void {
-  const b = recipe.bonus;
-  const p = item.properties;
+function trySkillUpWowProf(player: LivePlayer, profId: WowProfessionId, chance: number): boolean {
+  const state = getPlayerWowProfessions(player);
+  const def = WOW_PROFESSIONS[profId];
+  const entry =
+    def.category === 'SECONDARY'
+      ? state.secondary[profId as WowSecondaryProfession]
+      : state.primary[profId as WowPrimaryProfession];
+  if (!entry || entry.skill >= entry.maxSkill) return false;
+  if (Math.random() >= chance) return false;
 
-  const addStat = (key: string, val?: number) => {
-    if (!val) return;
-    const prev = typeof p[key] === 'number' ? (p[key] as number) : 0;
-    p[key] = prev + val;
-  };
-
-  addStat('ac', b.ac);
-  addStat('hitroll', b.hitroll);
-  addStat('damroll', b.damroll);
-  addStat('str', b.str);
-  addStat('dex', b.dex);
-  addStat('con', b.con);
-  addStat('int', b.int);
-  addStat('wis', b.wis);
-  addStat('maxHp', b.maxHp);
-  addStat('maxMana', b.maxMana);
-
-  if (b.procSpell && item.itemType === 'WEAPON') {
-    p.procSpell = b.procSpell;
-    p.procChance = b.procChance ?? 20;
-  }
-
-  if (b.wearAffect) {
-    const existing = Array.isArray(p.wearAffects) ? [...(p.wearAffects as string[])] : [];
-    if (!existing.includes(b.wearAffect)) existing.push(b.wearAffect);
-    p.wearAffects = existing;
-  }
-
-  const prevCount = typeof p.enhancementCount === 'number' ? p.enhancementCount : 0;
-  const nextCount = prevCount + 1;
-  p.enhancementCount = nextCount;
-
-  const cleanBase = item.shortDesc.replace(/\s*\{G\[\+\d+\]\{x$/, '');
-  item.shortDesc = `${cleanBase} {G[+${nextCount}]{x`;
+  entry.skill += 1;
+  player.session.sendLine(
+    `{C[Skill Up] Your skill in ${def.name} has increased to ${entry.skill}/${entry.maxSkill}!{x`,
+  );
+  return true;
 }
 
+export async function handleWowCraftCommand(
+  player: LivePlayer,
+  args: string,
+  world: World,
+): Promise<boolean> {
+  const tokens = args.trim().split(/\s+/).filter(Boolean);
+  const state = getPlayerWowProfessions(player);
+  const learnedIds: WowProfessionId[] = [
+    ...(Object.keys(state.primary) as WowPrimaryProfession[]),
+    ...(Object.keys(state.secondary) as WowSecondaryProfession[]),
+  ];
+
+  const firstTokenUpper = (tokens[0] ?? '').toUpperCase();
+  const matchedProf = learnedIds.find((id) => id.startsWith(firstTokenUpper));
+  const recipeArg = matchedProf ? (tokens[1] ?? '').toLowerCase() : (tokens[0] ?? '').toLowerCase();
+
+  // If user specified a specific recipe key that isn't a WoW recipe, let legacy DB recipes handle it
+  if (recipeArg && !WOW_RECIPES[recipeArg]) {
+    return false;
+  }
+
+  if (learnedIds.length === 0) {
+    player.session.sendLine('You have no professions yet. Type `learnprof <name>` at Town Square (#1).');
+    return true;
+  }
+
+  if (!recipeArg) {
+    player.session.sendLine('\r\n{Y=== Profession Recipe Book (WoW Color Difficulty) ==={x');
+    for (const r of Object.values(WOW_RECIPES)) {
+      if (matchedProf && r.profession !== matchedProf) continue;
+      const profEntry =
+        WOW_PROFESSIONS[r.profession].category === 'SECONDARY'
+          ? state.secondary[r.profession as WowSecondaryProfession]
+          : state.primary[r.profession as WowPrimaryProfession];
+      if (!profEntry || profEntry.skill < r.minSkill) continue;
+      if (r.bossDropOnly && !player.knownRecipes.has(r.key)) continue;
+
+      const diff = getRecipeDifficultyColor(profEntry.skill, r);
+      const mats = Object.entries(r.materials)
+        .map(([k, q]) => {
+          const have = player.materials.get(k) ?? 0;
+          return `${have >= q ? '{G' : '{R'}${have}/${q}{x ${MATERIALS[k]?.name ?? k}`;
+        })
+        .join(', ');
+      player.session.sendLine(
+        `  ${diff.color}[${diff.label.padEnd(6)}]{x {W${r.key.padEnd(26)}{x (${WOW_PROFESSIONS[r.profession].name} ${r.minSkill}) — ${r.name}`,
+      );
+      player.session.sendLine(`             Reagents: ${mats} -> ${r.summary}`);
+    }
+    player.session.sendLine('\r\n{DUsage: `craft <recipeKey>`{x');
+    return true;
+  }
+
+  const recipe = WOW_RECIPES[recipeArg];
+  const profDef = WOW_PROFESSIONS[recipe.profession];
+  const profEntry =
+    profDef.category === 'SECONDARY'
+      ? state.secondary[recipe.profession as WowSecondaryProfession]
+      : state.primary[recipe.profession as WowPrimaryProfession];
+
+  if (!profEntry) {
+    player.session.sendLine(
+      `{RYou must learn ${profDef.name} first (\`learnprof ${profDef.name.toLowerCase()}\`).{x`,
+    );
+    return true;
+  }
+  if (recipe.bossDropOnly && !player.knownRecipes.has(recipe.key)) {
+    player.session.sendLine(
+      `{M'${recipe.name}' is an ultra-rare Boss Drop recipe! Find its schematic scroll and use \`learn\` first.{x`,
+    );
+    return true;
+  }
+
+  if (profEntry.skill < recipe.minSkill) {
+    player.session.sendLine(
+      `{RRequires ${profDef.name} skill ${recipe.minSkill} (you have ${profEntry.skill}).{x`,
+    );
+    return true;
+  }
+  if (profDef.stationFlag && !isAtTrainerOrStation(player, world, profDef.stationFlag)) {
+    player.session.sendLine(
+      `Visit Town Square (#1) or a ${profDef.stationFlag} station to craft ${recipe.name}.`,
+    );
+    return true;
+  }
+
+  for (const [matKey, reqQty] of Object.entries(recipe.materials)) {
+    const have = player.materials.get(matKey) ?? 0;
+    if (have < reqQty) {
+      player.session.sendLine(
+        `{RMissing reagents: requires ${reqQty}x ${MATERIALS[matKey]?.name ?? matKey} (you have ${have}).{x`,
+      );
+      return true;
+    }
+  }
+
+  for (const [matKey, reqQty] of Object.entries(recipe.materials)) {
+    const next = (player.materials.get(matKey) ?? 0) - reqQty;
+    if (next <= 0) player.materials.delete(matKey);
+    else player.materials.set(matKey, next);
+  }
+
+  const baseProtoId = Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'MISC')?.id ?? 1;
+
+  if (recipe.outputKind === 'CUT_GEM' && recipe.gemKey) {
+    const gemDef = GEM_CATALOG.find((g) => g.key === recipe.gemKey);
+    if (gemDef) {
+      const cutGem = createGemItemFromDef(gemDef, baseProtoId);
+      player.inventory.push(cutGem);
+      player.session.sendLine(`{G*** You cut and polish ${cutGem.shortDesc}! ***{x`);
+    }
+  } else if (recipe.outputKind === 'FOOD_BUFF') {
+    const healHp = Math.max(50, Math.floor(player.maxHp * 0.35));
+    const healMana = Math.max(50, Math.floor(player.maxMana * 0.35));
+    player.hp = Math.min(player.maxHp, player.hp + healHp);
+    player.mana = Math.min(player.maxMana, player.mana + healMana);
+    player.session.sendLine(
+      `{G*** You prepare and feast on ${recipe.name}, restoring ${healHp} HP & ${healMana} Mana! ***{x`,
+    );
+  } else if (recipe.outputKind === 'BANDAGE') {
+    const heal = 250 + profEntry.skill * 2;
+    player.hp = Math.min(player.maxHp, player.hp + heal);
+    player.session.sendLine(`{G*** You apply a ${recipe.name}, dressing your wounds for ${heal} HP! ***{x`);
+  } else if (recipe.itemTemplate) {
+    player.inventory.push({
+      templateId: baseProtoId,
+      keywords: recipe.itemTemplate.keywords,
+      shortDesc: recipe.itemTemplate.shortDesc,
+      longDesc: recipe.itemTemplate.longDesc,
+      itemType: recipe.itemTemplate.itemType,
+      wearSlot: recipe.itemTemplate.wearSlot,
+      properties: { ...recipe.itemTemplate.properties },
+    });
+    player.session.sendLine(`{G*** You craft ${recipe.itemTemplate.shortDesc}! ***{x`);
+  }
+
+  const diff = getRecipeDifficultyColor(profEntry.skill, recipe);
+  trySkillUpWowProf(player, recipe.profession, diff.skillUpChance);
+  await PlayerPersistence.savePlayer(player);
+  return true;
+}
 export function registerProfessionCommands(registry: CommandRegistry): void {
-  registry.register(
-    'guild',
-    async (player, args, world) => {
-      const [subCmd, arg] = args.trim().split(/\s+/);
-      const action = (subCmd || 'status').toLowerCase();
-
-      if (action === 'status') {
-        player.session.sendLine('\r\n{Y=== Crafting Guilds & Specialization ==={x');
-        if (!player.profession) {
-          player.session.sendLine('  Current Guild: {DNone (Characters may join 1 Crafting Guild){x\r\n');
-          for (const [key, info] of Object.entries(GUILD_INFO) as Array<
-            [ProfessionKey, (typeof GUILD_INFO)[ProfessionKey]]
-          >) {
-            player.session.sendLine(`  {G${key.padEnd(14)}{x - {W${info.title}{x: ${info.summary}`);
-          }
-          player.session.sendLine(
-            '\r\nType "guild join <blacksmithing|enchanting|alchemy|artificing>" at Town Square (#1).',
-          );
-          return;
-        }
-
-        const info = GUILD_INFO[player.profession.profession];
-        const nextXp = getProfessionExpForNextLevel(player.profession.level);
-        player.session.sendLine(`  Guild        : {G${info.title}{x (${player.profession.profession})`);
-        player.session.sendLine(
-          `  Rank / Level : {YLevel ${player.profession.level}/100{x (XP: ${player.profession.exp}/${nextXp})`,
-        );
-        player.session.sendLine('\r\n  {CKnown Recipes:{x');
-
-        const guildRecipes = Object.values(GUILD_RECIPES).filter(
-          (r) => r.profession === player.profession!.profession,
-        );
-        for (const r of guildRecipes) {
-          const known = isRecipeKnownByPlayer(player, r);
-          const badge = known
-            ? '{G[KNOWN]  {x'
-            : r.source === 'VENDOR'
-              ? `{Y[${r.vendorGoldCost}g]{x`
-              : '{M[BOSS]   {x';
-          const matList = Object.entries(r.materials)
-            .map(([k, q]) => `${q}x ${MATERIALS[k]?.name ?? k}`)
-            .join(', ');
-          player.session.sendLine(
-            `    ${badge} {W${r.key.padEnd(20)}{x (Lvl ${r.requiredProfLevel}) - ${r.name}`,
-          );
-          player.session.sendLine(`             Requires: ${matList} -> ${r.description}`);
-        }
-
-        player.session.sendLine(
-          '\r\nCommands: enhance <recipeKey> <item> | salvage <item> | guild buy <recipeKey> | guild leave',
-        );
-        return;
-      }
-
-      if (action === 'join') {
-        if (player.profession) {
-          player.session.sendLine(
-            `{RYou are already a member of ${GUILD_INFO[player.profession.profession].title}. Use "guild leave" first.{x`,
-          );
-          return;
-        }
-        if (!isAtGuildHall(player, world)) {
-          player.session.sendLine('Visit Town Square (#1) or a Forge/Alchemy Hall to join a Crafting Guild.');
-          return;
-        }
-        const chosen = (arg || '').toUpperCase() as ProfessionKey;
-        if (!(chosen in GUILD_INFO)) {
-          player.session.sendLine('Valid guilds: blacksmithing, enchanting, alchemy, artificing.');
-          return;
-        }
-
-        player.profession = { profession: chosen, level: 1, exp: 0 };
-        await PlayerPersistence.savePlayer(player);
-        player.session.sendLine(
-          `{G*** Welcome to the ${GUILD_INFO[chosen].title}! Type "guild" to view your starter recipes. ***{x`,
-        );
-        return;
-      }
-
-      if (action === 'leave') {
-        if (!player.profession) {
-          player.session.sendLine('You do not belong to a Crafting Guild.');
-          return;
-        }
-        if ((arg || '').toLowerCase() !== 'confirm') {
-          player.session.sendLine(
-            `{YLeaving ${GUILD_INFO[player.profession.profession].title} will reset your profession rank to 0. Type "guild leave confirm" to proceed.{x`,
-          );
-          return;
-        }
-        player.profession = null;
-        player.knownRecipes.clear();
-        await PlayerPersistence.savePlayer(player);
-        player.session.sendLine('{YYou have resigned from your Crafting Guild.{x');
-        return;
-      }
-
-      if (action === 'buy') {
-        if (!player.profession) {
-          player.session.sendLine('Join a Crafting Guild first (guild join <name>).');
-          return;
-        }
-        if (!isAtGuildHall(player, world)) {
-          player.session.sendLine(
-            'Visit Town Square (#1) or a Forge/Alchemy Hall to purchase Guild Recipes.',
-          );
-          return;
-        }
-        const key = (arg || '').toLowerCase();
-        const recipe = GUILD_RECIPES[key];
-        if (!recipe || recipe.profession !== player.profession.profession) {
-          player.session.sendLine(`No vendor recipe matching '${arg || ''}' for your guild.`);
-          return;
-        }
-        if (recipe.source !== 'VENDOR') {
-          player.session.sendLine(
-            recipe.source === 'AUTO'
-              ? 'That recipe is learned automatically once you reach its required profession level.'
-              : '{MThat rare schematic cannot be bought — it drops exclusively from Raid, Dungeon, and Rift bosses!{x',
-          );
-          return;
-        }
-        if (player.knownRecipes.has(recipe.key)) {
-          player.session.sendLine('You already know that recipe.');
-          return;
-        }
-        if (player.gold < recipe.vendorGoldCost) {
-          player.session.sendLine(
-            `{RThat master recipe costs ${recipe.vendorGoldCost} gold (You have ${player.gold}g).{x`,
-          );
-          return;
-        }
-
-        player.gold -= recipe.vendorGoldCost;
-        player.knownRecipes.add(recipe.key);
-        await PlayerPersistence.savePlayer(player);
-        player.session.sendLine(
-          `{G[Guild Vendor] Purchased and learned '${recipe.name}' for ${recipe.vendorGoldCost} gold!{x`,
-        );
-        return;
-      }
-
-      player.session.sendLine(
-        'Usage: guild | guild join <name> | guild buy <recipeKey> | guild leave confirm',
-      );
-    },
-    ['profession', 'prof'],
-    { category: 'Crafting' },
-  );
-  registry.register(
-    'materials',
-    (player) => {
-      player.session.sendLine('\r\n{Y=== Crafting Reagent & Material Pouch ==={x');
-      const entries = Array.from(player.materials.entries()).filter(([, q]) => q > 0);
-      if (entries.length === 0) {
-        player.session.sendLine(
-          '  Your reagent pouch is empty. Slay monsters or salvage <item> to collect materials!',
-        );
-        return;
-      }
-
-      for (const [key, qty] of entries) {
-        const def = MATERIALS[key];
-        const color = def?.rarity === 'EPIC' ? '{M' : def?.rarity === 'RARE' ? '{C' : '{W';
-        player.session.sendLine(
-          `  ${color}${String(qty).padStart(3)}x ${key.padEnd(16)}{x - ${def ? `${def.name}: ${def.description}` : key}`,
-        );
-      }
-      player.session.sendLine(
-        '\r\nTrade reagents to crafters with: trademat <materialKey> <amount> <player>',
-      );
-    },
-    ['mats', 'reagents'],
-    { category: 'Crafting' },
-  );
-
-  registry.register(
-    'trademat',
-    async (player, args, world) => {
-      const [matKeyRaw, qtyStr, targetKw] = args.trim().split(/\s+/);
-      const matKey = (matKeyRaw || '').toLowerCase();
-      const qty = Number.parseInt(qtyStr ?? '', 10);
-
-      if (!matKey || Number.isNaN(qty) || qty <= 0 || !targetKw) {
-        player.session.sendLine('Usage: trademat <materialKey> <amount> <playerName>');
-        return;
-      }
-
-      const owned = player.materials.get(matKey) ?? 0;
-      if (owned < qty) {
-        player.session.sendLine(`{RYou only have ${owned}x ${matKey}.{x`);
-        return;
-      }
-
-      const room = world.rooms.get(player.roomId);
-      const recipient = room ? findRoomPlayer(room, targetKw, player.characterId) : undefined;
-
-      if (!recipient || recipient.characterId === player.characterId) {
-        player.session.sendLine("They aren't here.");
-        return;
-      }
-
-      player.materials.set(matKey, owned - qty);
-      if (owned - qty <= 0) player.materials.delete(matKey);
-      recipient.materials.set(matKey, (recipient.materials.get(matKey) ?? 0) + qty);
-
-      await PlayerPersistence.savePlayer(player);
-      await PlayerPersistence.savePlayer(recipient);
-
-      const name = MATERIALS[matKey]?.name ?? matKey;
-      player.session.sendLine(`{GYou hand ${qty}x ${name} to ${recipient.name}.{x`);
-      recipient.session.sendLine(`{G${player.name} hands you ${qty}x ${name}.{x`);
-    },
-    [],
-    { category: 'Crafting' },
-  );
-
-  registry.register(
-    'salvage',
-    async (player, args, world) => {
-      if (!args) {
-        player.session.sendLine('Salvage which weapon or armor piece in your inventory?');
-        return;
-      }
-      if (!isAtGuildHall(player, world)) {
-        player.session.sendLine('Visit Town Square (#1), a Forge, or an Alchemy Lab to salvage gear.');
-        return;
-      }
-
-      const kw = args.trim().toLowerCase();
-      const found = findInventoryItemWithIndex(player, kw);
-      if (!found) {
-        player.session.sendLine("You aren't carrying anything matching that name.");
-        return;
-      }
-
-      const { item, index: itemIdx } = found;
-      if (item.itemType !== 'WEAPON' && item.itemType !== 'ARMOR') {
-        player.session.sendLine('Only weapons and armor can be salvaged for materials.');
-        return;
-      }
-      if (item.properties.bound) {
-        player.session.sendLine(`{R${item.shortDesc} is soulbound and cannot be salvaged.{x`);
-        return;
-      }
-
-      player.inventory.splice(itemIdx, 1);
-
-      const minLvl = typeof item.properties.minLevel === 'number' ? item.properties.minLevel : 1;
-      const isMagic = Boolean(
-        item.properties.wearSpell ||
-          item.properties.procSpell ||
-          (Array.isArray(item.properties.wearAffects) && item.properties.wearAffects.length > 0),
-      );
-
-      player.session.sendLine(`{YYou break down ${item.shortDesc} into raw crafting components:{x`);
-      if (isMagic || player.profession?.profession === 'ENCHANTING') {
-        grantMaterial(player, 'arcane_dust', 1 + Math.floor(minLvl / 8));
-        if (minLvl >= 15) grantMaterial(player, 'astral_shard', 1);
-      } else {
-        grantMaterial(player, 'iron_ingot', 1 + Math.floor(minLvl / 8));
-        if (minLvl >= 18) grantMaterial(player, 'wyrm_scale', 1);
-      }
-
-      if (player.profession) {
-        awardProfessionExp(player, 15 + Math.floor(minLvl / 2));
-      }
-      await PlayerPersistence.savePlayer(player);
-    },
-    ['disenchant'],
-    { category: 'Crafting' },
-  );
   registry.register(
     'learn',
     async (player, args) => {
-      if (!args) {
-        player.session.sendLine('Learn which schematic scroll from your inventory?');
-        return;
-      }
-      if (!player.profession) {
-        player.session.sendLine('Join a Crafting Guild (guild join <name>) before studying schematics.');
+      const kw = args.trim().toLowerCase();
+      if (!kw) {
+        player.session.sendLine('Learn which schematic, plans, recipe, or pattern scroll in your inventory?');
         return;
       }
 
-      const kw = args.trim().toLowerCase();
       const found = findInventoryItemWithIndex(player, kw);
       if (!found) {
         player.session.sendLine("You aren't carrying any schematic scroll matching that name.");
@@ -379,25 +208,30 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       }
 
       const { item: scroll, index: idx } = found;
-      if (idx === -1) {
-        player.session.sendLine("You aren't carrying any schematic matching that name.");
+      const recipeKey =
+        typeof scroll.properties.wowRecipeKey === 'string' ? scroll.properties.wowRecipeKey : '';
+      const recipe = WOW_RECIPES[recipeKey];
+      if (!recipe) {
+        player.session.sendLine('That item is not a readable profession schematic.');
         return;
       }
 
-      const recipeKey = typeof scroll.properties.recipeKey === 'string' ? scroll.properties.recipeKey : '';
-      const recipe = GUILD_RECIPES[recipeKey];
-      if (!recipe) {
-        player.session.sendLine('That item is not a readable crafting schematic.');
-        return;
-      }
-      if (recipe.profession !== player.profession.profession) {
+      const profDef = WOW_PROFESSIONS[recipe.profession];
+      const state = getPlayerWowProfessions(player);
+      const profEntry =
+        profDef.category === 'SECONDARY'
+          ? state.secondary[recipe.profession as WowSecondaryProfession]
+          : state.primary[recipe.profession as WowPrimaryProfession];
+
+      if (!profEntry) {
         player.session.sendLine(
-          `{RThis schematic belongs to ${GUILD_INFO[recipe.profession].title} (you are in ${GUILD_INFO[player.profession.profession].title}).{x`,
+          `{RYou must learn ${profDef.name} (\`learnprof ${profDef.name.toLowerCase()}\`) before studying ${scroll.shortDesc}.{x`,
         );
         return;
       }
+
       if (player.knownRecipes.has(recipe.key)) {
-        player.session.sendLine('You already know this schematic!');
+        player.session.sendLine(`You already know '${recipe.name}'!`);
         return;
       }
 
@@ -405,426 +239,467 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       player.knownRecipes.add(recipe.key);
       await PlayerPersistence.savePlayer(player);
       player.session.sendLine(
-        `{M*** You study ${scroll.shortDesc} and permanently learn '${recipe.name}'! ***{x`,
+        `\r\n{M*** You study ${scroll.shortDesc} and permanently unlock '${recipe.name}' (${profDef.name} ${recipe.minSkill})! ***{x`,
       );
     },
-    [],
-    { category: 'Crafting' },
+    ['studyrecipe'],
+    {
+      category: 'Crafting',
+      usage: 'learn <scrollKeyword>',
+      description:
+        'Studies an ultra-rare boss-dropped schematic scroll to permanently unlock its Grand Master recipe.',
+    },
   );
 
   registry.register(
-    'enhance',
-    async (player, args, world) => {
-      if (!player.profession) {
-        player.session.sendLine('Join a Crafting Guild first (guild join <name>).');
-        return;
-      }
+    'professions',
+    (player) => {
+      const state = getPlayerWowProfessions(player);
+      const primaryEntries = Object.entries(state.primary) as Array<
+        [WowPrimaryProfession, { skill: number; maxSkill: number }]
+      >;
+      const secondaryEntries = Object.entries(state.secondary) as Array<
+        [WowSecondaryProfession, { skill: number; maxSkill: number }]
+      >;
 
-      const [recipeKeyRaw, ...itemRest] = args.trim().split(/\s+/);
-      const recipeKey = (recipeKeyRaw || '').toLowerCase();
-      const itemKw = itemRest.join(' ').trim().toLowerCase();
-
-      if (!recipeKey) {
+      player.session.sendLine('\r\n{Y=== Professions & Trade Skills (WoW 1-450 System) ==={x');
+      player.session.sendLine(
+        `  {CPrimary Professions (${primaryEntries.length}/${MAX_PRIMARY_PROFESSIONS} Slots):{x`,
+      );
+      if (primaryEntries.length === 0) {
         player.session.sendLine(
-          'Usage: enhance <recipeKey> [inventoryItemKeyword] (type "guild" to list known recipes)',
+          '    {DNone learned yet. Type `learnprof <name>` at Town Square or a Forge/Lab.{x',
         );
-        return;
-      }
-
-      const recipe = GUILD_RECIPES[recipeKey];
-      if (!recipe || !isRecipeKnownByPlayer(player, recipe)) {
-        player.session.sendLine(
-          `You do not know recipe '${recipeKey}' or lack the required profession rank.`,
-        );
-        return;
-      }
-
-      const station = GUILD_INFO[player.profession.profession].stationFlag;
-      if (!isAtGuildHall(player, world, station)) {
-        player.session.sendLine(`Visit Town Square (#1) or a ${station} station to perform this work.`);
-        return;
-      }
-
-      for (const [matKey, reqQty] of Object.entries(recipe.materials)) {
-        const have = player.materials.get(matKey) ?? 0;
-        if (have < reqQty) {
+      } else {
+        for (const [id, data] of primaryEntries) {
+          const info = WOW_PROFESSIONS[id];
+          const rank = getRankTitleForCap(data.maxSkill);
           player.session.sendLine(
-            `{RMissing materials: requires ${reqQty}x ${MATERIALS[matKey]?.name ?? matKey} (you have ${have}).{x`,
+            `    - {W${info.name.padEnd(16)}{x [{G${rank}{x] Skill: {Y${data.skill}/${data.maxSkill}{x — ${info.summary}`,
+          );
+        }
+      }
+
+      player.session.sendLine('\r\n  {CSecondary Professions (Unlimited):{x');
+      if (secondaryEntries.length === 0) {
+        player.session.sendLine(
+          '    {DNone learned yet. Learn Cooking, First Aid, and Fishing with `learnprof <name>`.{x',
+        );
+      } else {
+        for (const [id, data] of secondaryEntries) {
+          const info = WOW_PROFESSIONS[id];
+          const rank = getRankTitleForCap(data.maxSkill);
+          player.session.sendLine(
+            `    - {W${info.name.padEnd(16)}{x [{G${rank}{x] Skill: {Y${data.skill}/${data.maxSkill}{x — ${info.summary}`,
+          );
+        }
+      }
+
+      player.session.sendLine(
+        '\r\n{DCommands: `learnprof <name>` | `trainprof <name>` | `unlearn <name>` | `craft [prof] [recipe]` | `mine` | `herb` | `skin` | `fish` | `cook` | `bandage`{x',
+      );
+    },
+    ['tradeskills', 'profession', 'prof'],
+    {
+      category: 'Crafting',
+      usage: 'professions',
+      description: 'Displays your 2 Primary Professions, Secondary Professions, and WoW 1-450 skill ranks.',
+    },
+  );
+
+  registry.register(
+    'learnprof',
+    async (player, args, world) => {
+      const raw = args.trim().toUpperCase().replace(/\s+/g, '_');
+      if (!raw) {
+        player.session.sendLine(
+          `Available Professions: ${Object.values(WOW_PROFESSIONS)
+            .map((p) => p.name)
+            .join(', ')}`,
+        );
+        return;
+      }
+      if (!isAtTrainerOrStation(player, world)) {
+        player.session.sendLine('Visit Town Square (#1) or a Forge/Alchemy Hall to train professions.');
+        return;
+      }
+
+      const def = WOW_PROFESSIONS[raw as WowProfessionId];
+      if (!def) {
+        player.session.sendLine(
+          `{RUnknown profession '${args.trim()}'. Type \`learnprof\` to see all 13 professions.{x`,
+        );
+        return;
+      }
+
+      const state = getPlayerWowProfessions(player);
+      if (def.category === 'SECONDARY') {
+        const secKey = def.id as WowSecondaryProfession;
+        if (state.secondary[secKey]) {
+          player.session.sendLine(
+            `You already know ${def.name}! Use \`trainprof ${def.name.toLowerCase()}\` to raise your rank cap.`,
           );
           return;
         }
-      }
-
-      if (recipe.upgradeType === 'ELIXIR') {
-        const basePotion =
-          Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'CONSUMABLE') ??
-          Array.from(world.itemPrototypes.values())[0];
-        if (!basePotion) {
-          player.session.sendLine('{RNo base consumable template exists in the world database.{x');
+        if (player.gold < 25) {
+          player.session.sendLine('{RApprentice training costs 25 gold.{x');
           return;
         }
-
-        for (const [matKey, reqQty] of Object.entries(recipe.materials)) {
-          const nextQty = (player.materials.get(matKey) ?? 0) - reqQty;
-          if (nextQty <= 0) player.materials.delete(matKey);
-          else player.materials.set(matKey, nextQty);
-        }
-
-        player.inventory.push({
-          templateId: basePotion.id,
-          keywords: `elixir draught ${recipe.key}`,
-          shortDesc: `{C${recipe.name}{x`,
-          longDesc: `A masterfully distilled alchemical draught (${recipe.description}).`,
-          itemType: 'CONSUMABLE',
-          wearSlot: null,
-          properties: {
-            healHp: recipe.bonus.elixirHealHp ?? 250,
-            healMana: recipe.bonus.elixirHealMana ?? 250,
-            value: 150,
-          },
-        });
-
-        awardProfessionExp(player, recipe.expGain);
+        player.gold -= 25;
+        state.secondary[secKey] = { skill: 1, maxSkill: 75 };
         await PlayerPersistence.savePlayer(player);
-        player.session.sendLine(`{G*** You distill ${recipe.name} and place it in your pack! ***{x`);
+        player.session.sendLine(`{G*** You have learned Apprentice ${def.name} (1/75)! ***{x`);
         return;
       }
 
-      if (!itemKw) {
+      const priKey = def.id as WowPrimaryProfession;
+      if (state.primary[priKey]) {
+        player.session.sendLine(`You already know ${def.name}!`);
+        return;
+      }
+      if (Object.keys(state.primary).length >= MAX_PRIMARY_PROFESSIONS) {
         player.session.sendLine(
-          `Specify which weapon or armor piece in your inventory to upgrade: enhance ${recipe.key} <item>`,
+          `{RYou already have ${MAX_PRIMARY_PROFESSIONS} Primary Professions! Use \`unlearn <name>\` first.{x`,
         );
         return;
       }
-      const targetItem = findInventoryItem(player, itemKw);
-      if (!targetItem) {
-        player.session.sendLine(
-          "You aren't carrying any item matching that name (unequip it first if worn).",
-        );
-        return;
-      }
-      if (targetItem.itemType !== 'WEAPON' && targetItem.itemType !== 'ARMOR') {
-        player.session.sendLine('Only weapons and armor can be enhanced.');
+      if (player.gold < 25) {
+        player.session.sendLine('{RApprentice training costs 25 gold.{x');
         return;
       }
 
-      const curEnhancements =
-        typeof targetItem.properties.enhancementCount === 'number'
-          ? targetItem.properties.enhancementCount
-          : 0;
-      if (curEnhancements >= MAX_ENHANCEMENTS_PER_ITEM) {
-        player.session.sendLine(
-          `{R${targetItem.shortDesc} has already reached the maximum of +${MAX_ENHANCEMENTS_PER_ITEM} enhancements!{x`,
-        );
-        return;
-      }
-
-      for (const [matKey, reqQty] of Object.entries(recipe.materials)) {
-        const nextQty = (player.materials.get(matKey) ?? 0) - reqQty;
-        if (nextQty <= 0) player.materials.delete(matKey);
-        else player.materials.set(matKey, nextQty);
-      }
-
-      applyUpgradeToItem(targetItem, recipe);
-      awardProfessionExp(player, recipe.expGain);
+      player.gold -= 25;
+      state.primary[priKey] = { skill: 1, maxSkill: 75 };
       await PlayerPersistence.savePlayer(player);
-
-      player.session.sendLine(`{G*** Success! You apply '${recipe.name}' to ${targetItem.shortDesc}! ***{x`);
+      player.session.sendLine(`{G*** You have learned Apprentice ${def.name} (1/75)! ***{x`);
     },
-    ['temper'],
-    { category: 'Crafting' },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'learnprof <professionName>',
+      description: 'Learns up to 2 Primary Professions or any Secondary Profession at a trainer.',
+    },
   );
+
   registry.register(
-    'enchant',
+    'trainprof',
     async (player, args, world) => {
-      if (player.profession?.profession !== 'ENCHANTING') {
+      const raw = args.trim().toUpperCase().replace(/\s+/g, '_');
+      if (!raw || !(raw in WOW_PROFESSIONS)) {
         player.session.sendLine(
-          "{RYou must belong to the Enchanters' Conclave (`guild join enchanting`) to enchant items.{x",
+          'Usage: `trainprof <professionName>` (at Town Square or a Forge/Alchemy Hall)',
         );
         return;
       }
-      if (!isAtGuildHall(player, world, 'ALCHEMY')) {
-        player.session.sendLine('Visit Town Square (#1) or an Alchemy/Enchanting Hall to enchant items.');
-        return;
-      }
-      const itemKw = args.trim().toLowerCase();
-      if (!itemKw) {
+      if (!isAtTrainerOrStation(player, world)) {
         player.session.sendLine(
-          'Usage: `enchant <inventoryItem>` (requires 2x Arcane Dust + 1x Astral Shard)',
+          'Visit Town Square (#1) or a Forge/Alchemy Hall to advance your profession rank.',
         );
         return;
       }
 
-      const found = findInventoryItemWithIndex(player, itemKw);
-      if (!found) {
-        player.session.sendLine(
-          "You aren't carrying any item matching that name (unequip it first if worn).",
-        );
-        return;
-      }
-      const { item, index: itemIdx } = found;
-      if (item.itemType !== 'WEAPON' && item.itemType !== 'ARMOR') {
-        player.session.sendLine('Only weapons and armor can be enchanted.');
-        return;
-      }
+      const def = WOW_PROFESSIONS[raw as WowProfessionId];
+      const state = getPlayerWowProfessions(player);
+      const entry =
+        def.category === 'SECONDARY'
+          ? state.secondary[def.id as WowSecondaryProfession]
+          : state.primary[def.id as WowPrimaryProfession];
 
-      const curEnchant = typeof item.properties.enchantLevel === 'number' ? item.properties.enchantLevel : 0;
-      const maxEnchants = getMaxEnchantsForItem(item);
-      const safeEnchants = getSafeEnchantsForItem(item);
-      if (curEnchant >= maxEnchants) {
+      if (!entry) {
         player.session.sendLine(
-          `{R${item.shortDesc} (Item Lvl ${getItemMinLevel(item)}) has already reached its maximum enchant cap (+${maxEnchants}).{x`,
+          `You haven't learned ${def.name} yet. Use \`learnprof ${def.name.toLowerCase()}\`.`,
         );
         return;
       }
 
-      const dustHave = player.materials.get('arcane_dust') ?? 0;
-      const shardHave = player.materials.get('astral_shard') ?? 0;
-      if (dustHave < 2 || shardHave < 1) {
+      const nextTier = WOW_RANK_TIERS.find((t) => t.cap > entry.maxSkill);
+      if (!nextTier) {
         player.session.sendLine(
-          `{REnchanting requires 2x Arcane Dust (have ${dustHave}) and 1x Astral Shard (have ${shardHave}).{x`,
+          `{YYou have already reached Grand Master ${def.name} (${entry.skill}/450)!{x`,
+        );
+        return;
+      }
+      const reqSkill = entry.maxSkill - 25;
+      if (entry.skill < reqSkill) {
+        player.session.sendLine(
+          `{RYou need at least ${reqSkill} skill in ${def.name} before training ${nextTier.rankName} (currently ${entry.skill}).{x`,
+        );
+        return;
+      }
+      if (player.level < nextTier.requiredPlayerLevel) {
+        player.session.sendLine(
+          `{R${nextTier.rankName} ${def.name} requires character Level ${nextTier.requiredPlayerLevel}.{x`,
+        );
+        return;
+      }
+      if (player.gold < nextTier.trainCostGold) {
+        player.session.sendLine(
+          `{RTraining ${nextTier.rankName} ${def.name} costs ${nextTier.trainCostGold} gold (you have ${player.gold}g).{x`,
         );
         return;
       }
 
-      // Consume reagents
-      if (dustHave - 2 <= 0) player.materials.delete('arcane_dust');
-      else player.materials.set('arcane_dust', dustHave - 2);
-      if (shardHave - 1 <= 0) player.materials.delete('astral_shard');
-      else player.materials.set('astral_shard', shardHave - 1);
-
-      const res = attemptItemEnchant(item, player.profession.level);
-      if (res.destroyed) {
-        player.inventory.splice(itemIdx, 1);
-        await PlayerPersistence.savePlayer(player);
-        player.session.sendLine(
-          `\r\n{R*** CATASTROPHIC FAILURE! (Roll ${res.roll} vs ${res.successChance}%) Unstable arcane energy shatters ${item.shortDesc} into dust! ***{x`,
-        );
-        return;
-      }
-
-      if (!res.success) {
-        await PlayerPersistence.savePlayer(player);
-        player.session.sendLine(
-          `{Y[Enchanting] The enchantment fizzled (Roll ${res.roll} vs ${res.successChance}%), but safe-tier wards (+1..+${safeEnchants}) protected ${item.shortDesc}.{x`,
-        );
-        return;
-      }
-
-      awardProfessionExp(player, 25 + res.newEnchantLevel * 5);
+      player.gold -= nextTier.trainCostGold;
+      entry.maxSkill = nextTier.cap;
       await PlayerPersistence.savePlayer(player);
       player.session.sendLine(
-        `\r\n{G*** ENCHANT SUCCESS! (Roll ${res.roll}/${res.successChance}%) ${item.shortDesc} gained: ${res.upgradedStats.join(', ')}! ***{x`,
+        `{G*** You have trained ${nextTier.rankName} ${def.name} (New Skill Cap: ${entry.maxSkill})! ***{x`,
       );
     },
     [],
     {
       category: 'Crafting',
-      usage: 'enchant <item>',
+      usage: 'trainprof <professionName>',
       description:
-        'Enchants an item up to its item-level cap (+1 per 10 item levels). First 25% of enchants are safe; higher failures destroy the item!',
+        'Promotes your profession rank cap (Apprentice -> Journeyman -> Expert -> Artisan -> Master -> Grand Master).',
     },
   );
 
   registry.register(
-    'punchsocket',
-    async (player, args, world) => {
-      if (
-        player.profession?.profession !== 'BLACKSMITHING' &&
-        player.profession?.profession !== 'ARTIFICING'
-      ) {
-        player.session.sendLine(
-          '{RYou must belong to the Blacksmithing or Artificing guild to punch sockets into gear.{x',
-        );
+    'unlearn',
+    async (player, args) => {
+      const raw = args.trim().toUpperCase().replace(/\s+/g, '_');
+      const def = WOW_PROFESSIONS[raw as WowProfessionId];
+      if (!def) {
+        player.session.sendLine('Usage: `unlearn <professionName>`');
         return;
       }
-      if (!isAtGuildHall(player, world, 'FORGE')) {
-        player.session.sendLine('Visit Town Square (#1) or a Forge to punch sockets.');
-        return;
+      const state = getPlayerWowProfessions(player);
+      if (def.category === 'SECONDARY') {
+        delete state.secondary[def.id as WowSecondaryProfession];
+      } else {
+        delete state.primary[def.id as WowPrimaryProfession];
       }
-      const itemKw = args.trim().toLowerCase();
-      if (!itemKw) {
-        player.session.sendLine(
-          'Usage: `punchsocket <inventoryItem>` (requires 2x Iron Ingot + 1x Rough Gem)',
-        );
-        return;
-      }
-
-      const item = findInventoryItem(player, itemKw);
-      if (!item || (item.itemType !== 'WEAPON' && item.itemType !== 'ARMOR')) {
-        player.session.sendLine('Specify a weapon or armor piece in your inventory (unequip it first).');
-        return;
-      }
-
-      const { socketCount } = getItemSockets(item);
-      const maxSockets = getMaxSocketsForItem(item);
-      if (socketCount >= maxSockets) {
-        player.session.sendLine(
-          `{R${item.shortDesc} (Item Lvl ${getItemMinLevel(item)}) already has the maximum ${maxSockets} socket(s).{x`,
-        );
-        return;
-      }
-
-      const ingotHave = player.materials.get('iron_ingot') ?? 0;
-      const gemHave = player.materials.get('rough_gem') ?? 0;
-      if (ingotHave < 2 || gemHave < 1) {
-        player.session.sendLine(
-          `{RPunching a socket requires 2x Iron Ingot (have ${ingotHave}) and 1x Rough Gem (have ${gemHave}).{x`,
-        );
-        return;
-      }
-
-      if (ingotHave - 2 <= 0) player.materials.delete('iron_ingot');
-      else player.materials.set('iron_ingot', ingotHave - 2);
-      if (gemHave - 1 <= 0) player.materials.delete('rough_gem');
-      else player.materials.set('rough_gem', gemHave - 1);
-
-      item.properties.socketCount = socketCount + 1;
-      if (!Array.isArray(item.properties.socketedGems)) item.properties.socketedGems = [];
-      awardProfessionExp(player, 20);
       await PlayerPersistence.savePlayer(player);
-      player.session.sendLine(
-        `{G*** You punch a precision socket into ${item.shortDesc} (${socketCount + 1}/${maxSockets} sockets)! ***{x`,
-      );
+      player.session.sendLine(`{YYou have unlearned ${def.name}.{x`);
     },
     [],
     {
       category: 'Crafting',
-      usage: 'punchsocket <item>',
-      description: 'Adds a gem socket to a weapon or armor piece (max 1-3 sockets based on item level).',
+      usage: 'unlearn <professionName>',
+      description: 'Forgets a profession to free up one of your 2 Primary Profession slots.',
     },
   );
-
   registry.register(
-    'socket',
-    async (player, args, world) => {
-      if (player.profession?.profession !== 'ENCHANTING' && player.profession?.profession !== 'ARTIFICING') {
+    'materials',
+    (player) => {
+      player.session.sendLine('\r\n{Y=== Crafting Material & Reagent Pouch ==={x');
+      if (player.materials.size === 0) {
         player.session.sendLine(
-          '{RYou must belong to the Enchanting or Artificing guild to socket gems into gear.{x',
-        );
-        return;
-      }
-      if (!isAtGuildHall(player, world)) {
-        player.session.sendLine('Visit Town Square (#1), a Forge, or an Alchemy Hall to socket gems.');
-        return;
-      }
-
-      const [gemKwRaw, ...itemRest] = args.trim().split(/\s+/);
-      const gemKw = (gemKwRaw ?? '').toLowerCase();
-      const itemKw = itemRest.join(' ').trim().toLowerCase();
-      if (!gemKw || !itemKw) {
-        player.session.sendLine('Usage: `socket <gemKeyword> <inventoryItem>`');
-        return;
-      }
-
-      const foundGem = findInventoryItemWithIndex(player, gemKw);
-      if (!foundGem?.item.properties.isSocketGem) {
-        player.session.sendLine("You aren't carrying any socketable gem matching that name.");
-        return;
-      }
-
-      const targetItem = findInventoryItem(player, itemKw);
-      if (!targetItem || (targetItem.itemType !== 'WEAPON' && targetItem.itemType !== 'ARMOR')) {
-        player.session.sendLine("You aren't carrying any socketable weapon or armor matching that name.");
-        return;
-      }
-
-      const { socketCount, socketedGems } = getItemSockets(targetItem);
-      if (socketCount <= 0) {
-        player.session.sendLine(
-          `{R${targetItem.shortDesc} has no sockets! Have a Blacksmith or Artificer run \`punchsocket\` first.{x`,
-        );
-        return;
-      }
-      if (socketedGems.length >= socketCount) {
-        player.session.sendLine(
-          `{RAll ${socketCount} socket(s) on ${targetItem.shortDesc} are already filled. Use \`unsocket\` first.{x`,
+          '  {DYour material pouch is empty. Gather nodes (`mine`, `herb`, `skin`, `fish`), `disenchant` gear, or defeat monsters.{x',
         );
         return;
       }
 
-      const itemLvl = getItemMinLevel(targetItem);
-      const reqLvl =
-        typeof foundGem.item.properties.requiredItemLevel === 'number'
-          ? foundGem.item.properties.requiredItemLevel
-          : 1;
-      if (itemLvl < reqLvl) {
+      for (const [key, qty] of player.materials.entries()) {
+        if (qty <= 0) continue;
+        const def = MATERIALS[key];
+        const name = def?.name ?? key;
+        const rarityColor = def?.rarity === 'EPIC' ? '{M' : def?.rarity === 'RARE' ? '{C' : '{W';
+        const desc = def?.description ? ` {D— ${def.description}{x` : '';
         player.session.sendLine(
-          `{R${foundGem.item.shortDesc} requires an item of at least Level ${reqLvl} (${targetItem.shortDesc} is Level ${itemLvl}).{x`,
+          `  ${rarityColor}${String(qty).padStart(3)}x{x ${rarityColor}${name.padEnd(24)}{x (${key})${desc}`,
         );
-        return;
       }
-
-      player.inventory.splice(foundGem.index, 1);
-      const entry: SocketedGemEntry = {
-        name: foundGem.item.shortDesc,
-        quality: (foundGem.item.properties.gemQuality as SocketedGemEntry['quality']) ?? 'CHIPPED',
-        requiredItemLevel: reqLvl,
-        bonuses: (foundGem.item.properties.gemBonuses as SocketedGemEntry['bonuses']) ?? {},
-        ...(typeof foundGem.item.properties.gemWearAffect === 'string'
-          ? { wearAffect: foundGem.item.properties.gemWearAffect }
-          : {}),
-      };
-      targetItem.properties.socketedGems = [...socketedGems, entry];
-
-      awardProfessionExp(player, 25);
-      await PlayerPersistence.savePlayer(player);
-      player.session.sendLine(
-        `{G*** You set ${foundGem.item.shortDesc} into ${targetItem.shortDesc} (${socketedGems.length + 1}/${socketCount} sockets)! ***{x`,
-      );
     },
-    [],
+    ['mats', 'pouch', 'reagents'],
     {
       category: 'Crafting',
-      usage: 'socket <gem> <item>',
+      usage: 'materials',
       description:
-        'Sockets a gem into an open socket on a weapon or armor piece matching the gem quality item-level requirement.',
+        'Lists all gathered ores, herbs, leather, fish, dust, shards, and gems in your material pouch.',
     },
   );
 
   registry.register(
-    'unsocket',
-    async (player, args, world) => {
-      if (!isAtGuildHall(player, world)) {
+    'mine',
+    async (player, _args, world) => {
+      const mining = getPlayerWowProfessions(player).primary.MINING;
+      if (!mining) {
+        player.session.sendLine('{RYou must learn Mining (learnprof mining) before mining ore veins.{x');
+        return;
+      }
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
+      const harvested = ResourceNodeManager.consumeNode(room, 'MINING');
+      if (!harvested) {
         player.session.sendLine(
-          'Visit Town Square (#1), a Forge, or an Alchemy Hall to extract socketed gems.',
+          '{YThere is no unmined ore vein here. Look for gleaming veins in mountains, caverns, mines, and ridges.{x',
         );
         return;
       }
-      const itemKw = args.trim().toLowerCase();
-      if (!itemKw) {
-        player.session.sendLine('Usage: `unsocket <inventoryItem>`');
+      if (player.moves < 5) {
+        ResourceNodeManager.spawnNodeInRoom(room, world, 'MINING');
+        player.session.sendLine('{YYou are too exhausted to mine (requires 5 moves).{x');
         return;
       }
-      const targetItem = findInventoryItem(player, itemKw);
-      if (!targetItem) {
-        player.session.sendLine("You aren't carrying any item matching that name.");
-        return;
-      }
-      const { socketedGems } = getItemSockets(targetItem);
-      if (socketedGems.length === 0) {
-        player.session.sendLine(`${targetItem.shortDesc} has no socketed gems.`);
-        return;
-      }
-      const baseProtoId =
-        Array.from(world.itemPrototypes.values()).find((it) => it.itemType === 'MISC')?.id ?? 1;
-      for (const sg of socketedGems) {
-        const def = GEM_CATALOG.find((g) => g.name === sg.name);
-        if (def) {
-          player.inventory.push(createGemItemFromDef(def, baseProtoId));
-        }
-      }
-      targetItem.properties.socketedGems = [];
-      await PlayerPersistence.savePlayer(player);
-      player.session.sendLine(
-        `{YYou carefully extract ${socketedGems.length} socketed gem(s) from ${targetItem.shortDesc} into your pack.{x`,
+      player.moves -= 5;
+      room.broadcast(
+        `${player.name} swings a pickaxe into the ore vein, breaking loose raw ore!`,
+        player.characterId,
       );
+      grantMaterial(player, 'iron_ingot', 1 + Math.floor(mining.skill / 150));
+      if ((harvested.isHighTier || mining.skill >= 125) && Math.random() < 0.55) {
+        grantMaterial(player, 'mithril_bar', 1);
+      }
+      if (Math.random() < 0.4) grantMaterial(player, 'rough_gem', 1);
+      trySkillUpWowProf(player, 'MINING', mining.skill < 250 ? 0.8 : 0.45);
+      await PlayerPersistence.savePlayer(player);
     },
     [],
     {
       category: 'Crafting',
-      usage: 'unsocket ',
-      description: 'Extracts all socketed gems from a weapon or armor piece back into your inventory.',
+      usage: 'mine',
+      description: 'Mines an ore vein present in the room using your Mining skill.',
+    },
+  );
+
+  registry.register(
+    'herb',
+    async (player, _args, world) => {
+      const herbalism = getPlayerWowProfessions(player).primary.HERBALISM;
+      if (!herbalism) {
+        player.session.sendLine(
+          '{RYou must learn Herbalism (learnprof herbalism) before harvesting herbs.{x',
+        );
+        return;
+      }
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
+      const harvested = ResourceNodeManager.consumeNode(room, 'HERBALISM');
+      if (!harvested) {
+        player.session.sendLine(
+          '{YThere are no harvestable herbs growing here. Look for blooming herb nodes in forests, groves, meadows, and fens.{x',
+        );
+        return;
+      }
+      if (player.moves < 5) {
+        ResourceNodeManager.spawnNodeInRoom(room, world, 'HERBALISM');
+        player.session.sendLine('{YYou are too exhausted to gather herbs (requires 5 moves).{x');
+        return;
+      }
+      player.moves -= 5;
+      room.broadcast(`${player.name} carefully harvests fresh herbs from the ground.`, player.characterId);
+      grantMaterial(player, 'wild_herb', 1 + Math.floor(herbalism.skill / 150));
+      if ((harvested.isHighTier || herbalism.skill >= 175) && Math.random() < 0.45) {
+        grantMaterial(player, 'black_lotus', 1);
+      }
+      trySkillUpWowProf(player, 'HERBALISM', herbalism.skill < 250 ? 0.8 : 0.45);
+      await PlayerPersistence.savePlayer(player);
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'herb',
+      description: 'Harvests a blooming herb node present in the room using your Herbalism skill.',
+    },
+  );
+
+  registry.register(
+    'skin',
+    async (player, _args, world) => {
+      const state = getPlayerWowProfessions(player);
+      const skinning = state.primary.SKINNING;
+      if (!skinning) {
+        player.session.sendLine(
+          '{RYou must learn Skinning (`learnprof skinning`) before skinning corpses.{x',
+        );
+        return;
+      }
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
+      const corpseIdx = room.items.findIndex((it) => it.keywords.toLowerCase().includes('corpse'));
+      if (corpseIdx === -1) {
+        player.session.sendLine('There is no corpse here to skin.');
+        return;
+      }
+      const corpse = room.items[corpseIdx];
+      if (corpse.properties.skinned) {
+        player.session.sendLine('That corpse has already been skinned.');
+        return;
+      }
+      corpse.properties.skinned = true;
+      grantMaterial(player, 'rugged_leather', 1 + Math.floor(skinning.skill / 150));
+      if (skinning.skill >= 150 && Math.random() < 0.4) {
+        grantMaterial(player, 'wyrm_scale', 1);
+      }
+      trySkillUpWowProf(player, 'SKINNING', skinning.skill < 250 ? 0.8 : 0.45);
+      await PlayerPersistence.savePlayer(player);
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'skin',
+      description: 'Skins a slain creature corpse for leather hides and wyrm scales.',
+    },
+  );
+
+  registry.register(
+    'fish',
+    async (player, _args, world) => {
+      const state = getPlayerWowProfessions(player);
+      const fishing = state.secondary.FISHING;
+      if (!fishing) {
+        player.session.sendLine('{RYou must learn Fishing (`learnprof fishing`) before casting a line.{x');
+        return;
+      }
+      const room = world.rooms.get(player.roomId);
+      if (!room) return;
+      const text = `${room.title} ${room.description}`.toLowerCase();
+      const hasWater =
+        room.flags.includes('WATER') ||
+        /\b(water|river|lake|sea|ocean|dock|pier|stream|pond|fen|bog|trench|harbor|bay)\b/.test(text);
+      if (!hasWater) {
+        player.session.sendLine('You need to be near a river, lake, dock, fen, or body of water to fish.');
+        return;
+      }
+      if (player.moves < 4) {
+        player.session.sendLine('{YYou are too tired to fish (requires 4 moves).{x');
+        return;
+      }
+      player.moves -= 4;
+      grantMaterial(player, 'raw_fish', 1);
+      if (Math.random() < 0.15) {
+        const bonusGold = 15 + Math.floor(fishing.skill * 0.5);
+        player.gold += bonusGold;
+        player.session.sendLine(`{Y[Fishing] You reel up a sunken lockbox containing ${bonusGold} gold!{x`);
+      }
+      trySkillUpWowProf(player, 'FISHING', 0.75);
+      await PlayerPersistence.savePlayer(player);
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'fish',
+      description: 'Casts a fishing line in water rooms to catch fish and sunken treasure.',
+    },
+  );
+
+  registry.register(
+    'cook',
+    async (player, args, world) => {
+      const recipeKey = args.trim().toLowerCase() || 'cook_dragonbreath_chili';
+      await registry.execute(player, `craft ${recipeKey}`, world);
+    },
+    [],
+    {
+      category: 'Crafting',
+      usage: 'cook [recipeKey]',
+      description: 'Cooks hearty meals using your Cooking secondary skill.',
+    },
+  );
+
+  registry.register(
+    'bandage',
+    async (player, args, world) => {
+      const recipeKey = args.trim().toLowerCase() || 'fa_heavy_runecloth_bandage';
+      await registry.execute(player, `craft ${recipeKey}`, world);
+    },
+    ['firstaid'],
+    {
+      category: 'Crafting',
+      usage: 'bandage [recipeKey]',
+      description: 'Applies crafted bandages using your First Aid secondary skill.',
     },
   );
 }

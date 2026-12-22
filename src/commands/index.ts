@@ -48,7 +48,6 @@ import { registerStanceCommands } from './StanceCommands.js';
 import { registerTalentCommands } from './TalentCommands.js';
 import { registerTowerCommands } from './TowerCommands.js';
 import { registerTrainPracticeCommands } from './TrainPracticeCommands.js';
-import { registerWorkOrderCommands } from './WorkOrderCommands.js';
 import { registerWorldEventCommands } from './WorldEventCommands.js';
 
 export function registerAllCoreCommands(registry: CommandRegistry): void {
@@ -63,7 +62,6 @@ export function registerAllCoreCommands(registry: CommandRegistry): void {
   registerCraftingCommands(registry);
   registerProfessionCommands(registry);
   registerRelicCommands(registry);
-  registerWorkOrderCommands(registry);
   registerHousingCommands(registry);
   registerMapCommands(registry);
   registerRunToCommands(registry);

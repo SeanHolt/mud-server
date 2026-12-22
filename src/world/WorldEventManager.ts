@@ -108,6 +108,44 @@ export class WorldEventManager {
     return this.activeEvent;
   }
 
+  public static getActiveInvaderLocations(world: World): Array<{
+    roomId: number;
+    roomTitle: string;
+    enemies: Array<{ shortDesc: string; level: number; isBoss: boolean }>;
+  }> {
+    const ev = this.activeEvent;
+    if (!ev || ev.spawnedInstanceIds.size === 0) return [];
+
+    const results: Array<{
+      roomId: number;
+      roomTitle: string;
+      enemies: Array<{ shortDesc: string; level: number; isBoss: boolean }>;
+    }> = [];
+
+    for (const r of world.rooms.values()) {
+      if (r.zoneId !== ev.zoneId || r.mobs.size === 0) continue;
+      const enemies: Array<{
+        shortDesc: string;
+        level: number;
+        isBoss: boolean;
+      }> = [];
+      for (const m of r.mobs.values()) {
+        if (ev.spawnedInstanceIds.has(m.instanceId) || m.aiFlags.includes('WORLD_EVENT_MOB')) {
+          enemies.push({
+            shortDesc: m.shortDesc,
+            level: m.level,
+            isBoss: m.aiFlags.includes('WORLD_EVENT_BOSS'),
+          });
+        }
+      }
+      if (enemies.length > 0) {
+        results.push({ roomId: r.id, roomTitle: r.title, enemies });
+      }
+    }
+
+    return results.sort((a, b) => a.roomId - b.roomId);
+  }
+
   public static getZoneXpMultiplier(zoneId: number): number {
     if (!this.activeEvent) return 1;
     if (this.activeEvent.zoneId !== zoneId) return 1;
@@ -120,19 +158,52 @@ export class WorldEventManager {
     }
   }
 
-  private static pickEligibleRooms(world: World, zoneId: number): Room[] {
-    const rooms: Room[] = [];
+  private static pickEligibleRooms(world: World, zoneId: number, allowSafeFallback = false): Room[] {
+    const zoneRooms: Room[] = [];
     for (const r of world.rooms.values()) {
-      if (r.id <= 0) continue;
-      if (r.zoneId !== zoneId) continue;
-      if (r.flags.includes('SAFE') || r.flags.includes('NO_MOB')) continue;
-      rooms.push(r);
+      if (r.id > 0 && r.zoneId === zoneId) zoneRooms.push(r);
     }
-    return rooms;
+    if (zoneRooms.length === 0) return [];
+    zoneRooms.sort((a, b) => a.id - b.id);
+
+    // BFS from the zone's entrance room (lowest roomId) so invaders never spawn in disconnected rooms
+    const startId = zoneRooms[0].id;
+    const reachable = new Set<number>([startId]);
+    const queue: number[] = [startId];
+
+    while (queue.length > 0) {
+      const curId = queue.shift()!;
+      const curRoom = world.rooms.get(curId);
+      if (!curRoom) continue;
+      for (const ex of Object.values(curRoom.exits)) {
+        if (reachable.has(ex.targetRoomId)) continue;
+        const target = world.rooms.get(ex.targetRoomId);
+        if (!target || target.zoneId !== zoneId) continue;
+        if (ex.doorFlags?.includes('LOCKED')) continue;
+        reachable.add(ex.targetRoomId);
+        queue.push(ex.targetRoomId);
+      }
+    }
+
+    const eligible: Room[] = [];
+    for (const r of zoneRooms) {
+      if (!reachable.has(r.id)) continue;
+      if (r.flags.includes('SAFE') || r.flags.includes('NO_MOB') || r.flags.includes('FOR_SALE')) {
+        continue;
+      }
+      eligible.push(r);
+    }
+
+    if (eligible.length > 0 || !allowSafeFallback) {
+      return eligible;
+    }
+
+    // Fallback when an admin explicitly forces an invasion in an all-SAFE town zone (exclude Town Square #1)
+    return zoneRooms.filter((r) => reachable.has(r.id) && r.id !== 1 && !r.flags.includes('FOR_SALE'));
   }
 
   private static spawnWave(world: World, ev: ActiveWorldEvent, waveNum: 1 | 2): number {
-    const rooms = this.pickEligibleRooms(world, ev.zoneId);
+    const rooms = this.pickEligibleRooms(world, ev.zoneId, true);
     if (rooms.length === 0) return 0;
 
     const zoneInfo = world.zones.get(ev.zoneId);
@@ -222,16 +293,19 @@ export class WorldEventManager {
 
     let chosenZoneId = requestedZoneId;
     if (!chosenZoneId || !world.zones.has(chosenZoneId)) {
-      const playerZones = Array.from(world.players.values())
+      const combatZoneIds = Array.from(world.zones.keys()).filter(
+        (zid) => this.pickEligibleRooms(world, zid, false).length >= 3,
+      );
+      const playerCombatZones = Array.from(world.players.values())
         .map((p) => world.rooms.get(p.roomId)?.zoneId)
-        .filter((zid): zid is number => typeof zid === 'number' && zid > 0);
-      if (playerZones.length > 0) {
-        chosenZoneId = playerZones[Math.floor(Math.random() * playerZones.length)];
+        .filter((zid): zid is number => typeof zid === 'number' && combatZoneIds.includes(zid));
+
+      if (playerCombatZones.length > 0) {
+        chosenZoneId = playerCombatZones[Math.floor(Math.random() * playerCombatZones.length)];
+      } else if (combatZoneIds.length > 0) {
+        chosenZoneId = combatZoneIds[Math.floor(Math.random() * combatZoneIds.length)];
       } else {
-        const allZoneIds = Array.from(world.zones.keys()).filter(
-          (zid) => this.pickEligibleRooms(world, zid).length >= 3,
-        );
-        chosenZoneId = allZoneIds[Math.floor(Math.random() * allZoneIds.length)] ?? 1;
+        chosenZoneId = 1;
       }
     }
 
@@ -317,7 +391,11 @@ export class WorldEventManager {
     if (isEventMob) {
       ev.spawnedInstanceIds.delete(mob.instanceId);
       const isBoss = mob.aiFlags.includes('WORLD_EVENT_BOSS');
-      const cur = ev.contributions.get(killer.characterId) ?? { name: killer.name, kills: 0, score: 0 };
+      const cur = ev.contributions.get(killer.characterId) ?? {
+        name: killer.name,
+        kills: 0,
+        score: 0,
+      };
       cur.kills += 1;
       cur.score += isBoss ? 5 : 1;
       ev.contributions.set(killer.characterId, cur);

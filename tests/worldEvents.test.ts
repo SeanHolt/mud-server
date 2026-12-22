@@ -6,7 +6,7 @@ describe('Dynamic World Events & Rotating Invasions (`WorldEventManager`)', () =
   it('spawns invasion waves in a target zone, tracks kills, and distributes rewards upon clearing Wave 2', () => {
     const { world, room } = createTestWorld();
     room.flags = [];
-    world.zones.set(1, { name: 'Midgaard', minLevel: 1, maxLevel: 10 });
+    world.zones.set(1, { id: 1, name: 'Midgaard', minLevel: 1, maxLevel: 10, resetIntervalMinutes: 1 });
 
     const player = createTestPlayer({ characterId: 1, name: 'Roland', roomId: 1, gold: 100 });
     room.players.set(player.characterId, player);
