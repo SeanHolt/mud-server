@@ -3,6 +3,7 @@ import { db } from '../db/index.js';
 import { itemTemplates, marketListings } from '../db/schema.js';
 import { FeatureFlags } from '../engine/FeatureFlags.js';
 import type { LivePlayer } from '../world/Entities.js';
+import { getItemSockets } from '../world/GemAndEnchantSystem.js';
 import type { World } from '../world/World.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
@@ -71,7 +72,11 @@ export function registerMarketCommands(registry: CommandRegistry): void {
           sellerName: player.name,
           templateId: item.templateId,
           customName: item.shortDesc,
-          overrides: item.properties,
+          overrides: {
+            ...item.properties,
+            customKeywords: item.keywords,
+            customLongDesc: item.longDesc,
+          },
           price,
           status: 'ACTIVE',
         })
@@ -113,7 +118,124 @@ export function registerMarketCommands(registry: CommandRegistry): void {
           );
         }
         player.session.sendLine(
-          '\r\nUse `market buy <id>` to purchase, `market cancel <id>` to delist, or `collect` to claim gold.',
+          '\r\nUse `market identify <id>` to inspect stats, `market buy <id>` to purchase, `market cancel <id>` to delist, or `collect` to claim gold.',
+        );
+        return;
+      }
+
+      if (action === 'identify' || action === 'inspect' || action === 'info' || action === 'examine') {
+        const id = Number.parseInt(arg ?? '', 10);
+        if (Number.isNaN(id)) {
+          return player.session.sendLine('Usage: market identify <listingId>');
+        }
+
+        const [found] = await db
+          .select({ listing: marketListings, template: itemTemplates })
+          .from(marketListings)
+          .innerJoin(itemTemplates, eq(marketListings.templateId, itemTemplates.id))
+          .where(and(eq(marketListings.id, id), eq(marketListings.status, 'ACTIVE')));
+
+        if (!found) {
+          return player.session.sendLine('That listing is no longer available.');
+        }
+
+        const mergedProps: Record<string, unknown> = {
+          ...found.template.properties,
+          ...found.listing.overrides,
+        };
+        const previewItem = {
+          templateId: found.template.id,
+          keywords: found.template.keywords,
+          shortDesc: found.listing.customName ?? found.template.shortDesc,
+          longDesc: found.template.longDesc,
+          itemType: found.template.itemType,
+          wearSlot: found.template.wearSlot,
+          setName: found.template.setName,
+          properties: mergedProps,
+        };
+
+        const minLvl = typeof mergedProps.minLevel === 'number' ? mergedProps.minLevel : 1;
+        const enchantLvl = typeof mergedProps.enchantLevel === 'number' ? mergedProps.enchantLevel : 0;
+        const { socketCount, socketedGems } = getItemSockets(previewItem);
+
+        player.session.sendLine(`\r\n{Y=== Bazaar Listing #${found.listing.id} — Item Inspection ==={x`);
+        player.session.sendLine(`  {WItem       :{x ${previewItem.shortDesc}`);
+        player.session.sendLine(
+          `  {WSeller     :{x {W${found.listing.sellerName}{x  |  {WPrice:{x {Y${found.listing.price} gold{x`,
+        );
+        player.session.sendLine(
+          `  {WType / Slot:{x {C${previewItem.itemType}{x (${previewItem.wearSlot ?? 'NONE'})  |  {WMin Level:{x ${minLvl}`,
+        );
+        if (previewItem.setName) {
+          player.session.sendLine(`  {WEquip Set  :{x {M${previewItem.setName}{x`);
+        }
+        if (typeof mergedProps.transmogLabel === 'string') {
+          player.session.sendLine(
+            `  {WTransmog   :{x {M${mergedProps.transmogLabel}{x (Base: ${String(mergedProps.baseShortDesc ?? found.template.shortDesc)})`,
+          );
+        }
+        if (enchantLvl > 0) {
+          player.session.sendLine(`  {WEnchantment:{x {M+${enchantLvl} Arcane Infusion{x`);
+        }
+
+        const statKeys: Array<[string, string]> = [
+          ['damageDice', 'Damage Dice'],
+          ['ac', 'Armor Class'],
+          ['hitroll', 'Hitroll'],
+          ['damroll', 'Damroll'],
+          ['str', 'STR'],
+          ['dex', 'DEX'],
+          ['con', 'CON'],
+          ['int', 'INT'],
+          ['wis', 'WIS'],
+          ['maxHp', 'Max HP'],
+          ['maxMana', 'Max Mana'],
+          ['healHp', 'Restores HP'],
+          ['healMana', 'Restores Mana'],
+          ['capacity', 'Bag Capacity'],
+        ];
+        const statParts: string[] = [];
+        for (const [k, label] of statKeys) {
+          const val = mergedProps[k];
+          if (typeof val === 'number' && val !== 0) {
+            statParts.push(`${label}: ${val > 0 ? `+${val}` : val}`);
+          } else if (typeof val === 'string' && val.length > 0) {
+            statParts.push(`${label}: ${val}`);
+          }
+        }
+        if (statParts.length > 0) {
+          player.session.sendLine(`  {WStats      :{x {G${statParts.join(', ')}{x`);
+        }
+
+        if (typeof mergedProps.wearSpell === 'string') {
+          player.session.sendLine(`  {WWear Spell :{x {C${mergedProps.wearSpell}{x`);
+        }
+        if (Array.isArray(mergedProps.wearAffects) && mergedProps.wearAffects.length > 0) {
+          player.session.sendLine(
+            `  {WWear Aura  :{x {C${(mergedProps.wearAffects as string[]).join(', ')}{x`,
+          );
+        }
+        if (typeof mergedProps.procSpell === 'string') {
+          const chance = typeof mergedProps.procChance === 'number' ? mergedProps.procChance : 15;
+          player.session.sendLine(`  {WWeapon Proc:{x {R${mergedProps.procSpell}{x (${chance}% on hit)`);
+        }
+        if (mergedProps.isSocketGem) {
+          const reqItemLvl =
+            typeof mergedProps.requiredItemLevel === 'number' ? mergedProps.requiredItemLevel : 1;
+          player.session.sendLine(
+            `  {WSocket Gem :{x {M${String(mergedProps.gemQuality ?? 'CHIPPED')}{x (Requires Item Level ${reqItemLvl}+)`,
+          );
+        }
+        if (socketCount > 0) {
+          const gemNames = socketedGems.length > 0 ? socketedGems.map((g) => g.name).join(', ') : 'Empty';
+          player.session.sendLine(
+            `  {WSockets    :{x ${socketedGems.length}/${socketCount} filled [${gemNames}]`,
+          );
+        }
+
+        player.session.sendLine(`  {WDescription:{x ${previewItem.longDesc}`);
+        player.session.sendLine(
+          `\r\n{DType \`market buy ${found.listing.id}\` to purchase this item for ${found.listing.price} gold.{x`,
         );
         return;
       }
@@ -141,14 +263,24 @@ export function registerMarketCommands(registry: CommandRegistry): void {
         player.gold -= found.listing.price;
         await db.update(marketListings).set({ status: 'SOLD' }).where(eq(marketListings.id, id));
 
+        const boughtOverrides = found.listing.overrides as Record<string, unknown>;
+        const boughtKeywords =
+          typeof boughtOverrides.customKeywords === 'string' && boughtOverrides.customKeywords.length > 0
+            ? boughtOverrides.customKeywords
+            : found.template.keywords;
+        const boughtLongDesc =
+          typeof boughtOverrides.customLongDesc === 'string' && boughtOverrides.customLongDesc.length > 0
+            ? boughtOverrides.customLongDesc
+            : found.template.longDesc;
+
         player.inventory.push({
           templateId: found.template.id,
-          keywords: found.template.keywords,
+          keywords: boughtKeywords,
           shortDesc: found.listing.customName ?? found.template.shortDesc,
-          longDesc: found.template.longDesc,
+          longDesc: boughtLongDesc,
           itemType: found.template.itemType,
           wearSlot: found.template.wearSlot,
-          properties: { ...found.template.properties, ...found.listing.overrides },
+          properties: { ...found.template.properties, ...boughtOverrides },
         });
 
         player.session.sendLine(
@@ -181,14 +313,24 @@ export function registerMarketCommands(registry: CommandRegistry): void {
         }
 
         await db.delete(marketListings).where(eq(marketListings.id, id));
+        const cancelOverrides = found.listing.overrides as Record<string, unknown>;
+        const restoredKeywords =
+          typeof cancelOverrides.customKeywords === 'string' && cancelOverrides.customKeywords.length > 0
+            ? cancelOverrides.customKeywords
+            : found.template.keywords;
+        const restoredLongDesc =
+          typeof cancelOverrides.customLongDesc === 'string' && cancelOverrides.customLongDesc.length > 0
+            ? cancelOverrides.customLongDesc
+            : found.template.longDesc;
+
         player.inventory.push({
           templateId: found.template.id,
-          keywords: found.template.keywords,
+          keywords: restoredKeywords,
           shortDesc: found.listing.customName ?? found.template.shortDesc,
-          longDesc: found.template.longDesc,
+          longDesc: restoredLongDesc,
           itemType: found.template.itemType,
           wearSlot: found.template.wearSlot,
-          properties: { ...found.template.properties, ...found.listing.overrides },
+          properties: { ...found.template.properties, ...cancelOverrides },
         });
         player.session.sendLine(
           `{YCancelled Listing #${id} and returned ${found.listing.customName ?? found.template.shortDesc} to your inventory.{x`,
@@ -196,7 +338,9 @@ export function registerMarketCommands(registry: CommandRegistry): void {
         return;
       }
 
-      player.session.sendLine('Usage: market list | market buy <id> | market cancel <id>');
+      player.session.sendLine(
+        'Usage: market list | market identify <id> | market buy <id> | market cancel <id>',
+      );
     },
     ['bazaar'],
     { category: 'Shops' },

@@ -2,12 +2,13 @@ import type { LivePlayer } from '../world/Entities.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
 export type AutoOptionKey =
-  'autogold' | 'autoloot' | 'autosac' | 'autoexit' | 'autoassist' | 'brief' | 'color';
+  'autogold' | 'autoloot' | 'autosac' | 'autoskin' | 'autoexit' | 'autoassist' | 'brief' | 'color';
 
 const DEFAULT_PREFS: Record<AutoOptionKey, boolean> = {
   autogold: true,
   autoloot: false,
   autosac: false,
+  autoskin: false,
   autoexit: true,
   autoassist: true,
   brief: false,
@@ -18,6 +19,7 @@ const OPTION_DESCRIPTIONS: Record<AutoOptionKey, string> = {
   autogold: 'Automatically take gold coins from slain corpses.',
   autoloot: 'Automatically loot all items from slain corpses.',
   autosac: 'Automatically sacrifice empty corpses on kill for +1 XP.',
+  autoskin: 'Automatically skins corpses on kill (1/2 tax with autoloot, 1/3 tax without autoloot.',
   autoexit: 'Show available room exits when looking or moving.',
   autoassist: 'Automatically assist group members when they enter combat.',
   brief: 'Hide full room descriptions while moving quickly.',

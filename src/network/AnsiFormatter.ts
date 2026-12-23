@@ -20,9 +20,10 @@ const ANSI_MAP: Record<string, string> = {
 
 export class AnsiFormatter {
   public static format(text: string, enableColor = true): string {
-    if (!enableColor) {
-      return text.replace(/\{[a-zA-Z]/g, '');
-    }
-    return text.replace(/\{[a-zA-Z]/g, (match) => ANSI_MAP[match] ?? match) + '\x1b[0m';
+    const withEscapes = text.replace(/\{\{/g, '\u0000');
+    const colored = enableColor
+      ? `${withEscapes.replace(/\{[a-zA-Z]/g, (match) => ANSI_MAP[match] ?? match)}\x1b[0m`
+      : withEscapes.replace(/\{[a-zA-Z]/g, '');
+    return colored.replace(/\u0000/g, '{');
   }
 }

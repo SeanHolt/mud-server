@@ -77,6 +77,11 @@ export class GameEngine {
       player.roomId = startRoom.id;
       startRoom.players.set(player.characterId, player);
       startRoom.broadcast(`${player.name} appears in a flash of light.`, player.characterId);
+      AdminLogManager.log(
+        this.world,
+        'SECURITY',
+        `Player LOGIN: ${player.name} (Lvl ${player.level} ${player.characterClass}, Role: ${player.role}) entered Room #${player.roomId} (${startRoom?.title ?? 'Unknown'}) via ${player.session.protocol}.`,
+      );
     }
     this.world.players.set(player.characterId, player);
     this.commands.handleLook(player, this.world);

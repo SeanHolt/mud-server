@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { PlayerPersistence } from '../db/PlayerPersistence.js';
 import type { LiveItem, LivePlayer } from '../world/Entities.js';
 import { ItemStats } from '../world/ItemStats.js';
 import type { CommandRegistry } from './CommandRegistry.js';
 
 interface SavedGearSlotEntry {
+  itemUid: string;
   templateId: number;
   shortDesc: string;
   enchantLevel: number;
@@ -22,8 +24,18 @@ function getPlayerGearsets(player: LivePlayer): SavedGearsetsMap {
   return empty;
 }
 
+function ensureItemUid(item: LiveItem): string {
+  if (typeof item.properties.itemUid === 'string' && item.properties.itemUid.length > 0) {
+    return item.properties.itemUid;
+  }
+  const uid = randomUUID();
+  item.properties.itemUid = uid;
+  return uid;
+}
+
 function buildSlotSignature(item: LiveItem): SavedGearSlotEntry {
   return {
+    itemUid: ensureItemUid(item),
     templateId: item.templateId,
     shortDesc: item.shortDesc,
     enchantLevel: typeof item.properties.enchantLevel === 'number' ? item.properties.enchantLevel : 0,
@@ -32,6 +44,11 @@ function buildSlotSignature(item: LiveItem): SavedGearSlotEntry {
 }
 
 function matchesSignature(item: LiveItem, sig: SavedGearSlotEntry): boolean {
+  // Exact instance UID match (prevents protecting duplicate un-saved copies of the same item)
+  if (sig.itemUid) {
+    return item.properties.itemUid === sig.itemUid;
+  }
+  // Legacy fallback for any gearset saved before itemUid was introduced
   if (item.templateId !== sig.templateId) return false;
   if (item.shortDesc === sig.shortDesc) return true;
   const ench = typeof item.properties.enchantLevel === 'number' ? item.properties.enchantLevel : 0;

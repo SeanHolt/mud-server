@@ -324,8 +324,9 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
     description: 'Lists an unbound item on the global Consignment Bazaar for other players to buy.',
   },
   market: {
-    usage: 'market <list|buy|cancel> [id]',
-    description: 'Browses, purchases from, or cancels listings on the global Consignment Bazaar.',
+    usage: 'market list | market identify <id> | market buy <id> | market cancel <id>',
+    description:
+      'Browse Grand Bazaar player listings, inspect full item stats/enchants/sockets before buying, or purchase items.',
   },
   collect: {
     usage: 'collect',
@@ -779,5 +780,25 @@ export const COMMAND_HELP: Record<string, HelpTopic> = {
   transmog: {
     usage: 'transmog <slot|item> <styleKey> | transmog clear <slot|item>',
     description: 'Projects an unlocked account-wide Look-and-Feel appearance onto equipped or carried gear.',
+  },
+  colors: {
+    usage: 'help colors',
+    description:
+      'Displays all MUD ANSI color codes (use {{ to print a literal brace):\n' +
+      '  Standard Colors:  {{d {dDark Gray{x   {{r {rDark Red{x     {{g {gDark Green{x   {{y {yBrown/Gold{x\n' +
+      '                    {{b {bDark Blue{x   {{m {mDark Magenta{x {{c {cDark Cyan{x    {{w {wLight Gray{x\n' +
+      '  Bright / Bold:    {{D {DBold Gray{x   {{R {RBright Red{x   {{G {GBright Green{x {{Y {YBright Yellow{x\n' +
+      '                    {{B {BBright Blue{x {{M {MBright Mag.{x  {{C {CBright Cyan{x  {{W {WBright White{x\n' +
+      '  Reset Code:       {{x  Resets text color back to default terminal color.',
+  },
+  autoskin: {
+    usage: 'autoskin',
+    description:
+      'Toggles automatic corpse skinning upon killing a monster (1/2 tax when combined with autoloot; 1/3 tax without autoloot).',
+  },
+  setprof: {
+    usage: 'setprof all [1-450] | setprof <player> <profession|all> [1-450]',
+    description:
+      'Admin tool to set profession skills. Allows all professions on ADMIN characters while enforcing the 2-primary limit on players.',
   },
 };

@@ -9,6 +9,7 @@ import { WebClientServer } from './network/WebClientServer.js';
 import { WebSocketServer } from './network/WebSocketServer.js';
 import { LoginUsernameState } from './states/AuthStates.js';
 import { SessionRouter } from './states/ConnectionState.js';
+import { AdminLogManager } from './world/AdminLogManager.js';
 import { RiftManager } from './world/RiftGenerator.js';
 import { World } from './world/World.js';
 
@@ -45,6 +46,11 @@ async function bootstrap() {
             await RiftManager.endRun(activeRift, world, `${player.name} disconnected from the Rift.`);
           }
           const room = world.rooms.get(player.roomId);
+          AdminLogManager.log(
+            world,
+            'SECURITY',
+            `Player LOGOUT: ${player.name} (Lvl ${player.level} ${player.characterClass}) disconnected from Room #${player.roomId} (${room?.title ?? 'Unknown'}).`,
+          );
           room?.players.delete(player.characterId);
           room?.broadcast(`${player.name} loses their link to the realm.`, player.characterId);
           world.players.delete(player.characterId);

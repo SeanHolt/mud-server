@@ -63,7 +63,8 @@ export async function handleWowCraftCommand(
   ];
 
   const firstTokenUpper = (tokens[0] ?? '').toUpperCase();
-  const matchedProf = learnedIds.find((id) => id.startsWith(firstTokenUpper));
+  const matchedProf =
+    firstTokenUpper.length > 0 ? learnedIds.find((id) => id.startsWith(firstTokenUpper)) : undefined;
   const recipeArg = matchedProf ? (tokens[1] ?? '').toLowerCase() : (tokens[0] ?? '').toLowerCase();
 
   // If user specified a specific recipe key that isn't a WoW recipe, let legacy DB recipes handle it
@@ -84,8 +85,10 @@ export async function handleWowCraftCommand(
         WOW_PROFESSIONS[r.profession].category === 'SECONDARY'
           ? state.secondary[r.profession as WowSecondaryProfession]
           : state.primary[r.profession as WowPrimaryProfession];
-      if (!profEntry || profEntry.skill < r.minSkill) continue;
-      if (r.bossDropOnly && !player.knownRecipes.has(r.key)) continue;
+      if (!profEntry) continue;
+      const isLearnedRare = Boolean(r.bossDropOnly && player.knownRecipes.has(r.key));
+      if (r.bossDropOnly && !isLearnedRare) continue;
+      if (!isLearnedRare && profEntry.skill < r.minSkill) continue;
 
       const diff = getRecipeDifficultyColor(profEntry.skill, r);
       const mats = Object.entries(r.materials)
@@ -94,8 +97,9 @@ export async function handleWowCraftCommand(
           return `${have >= q ? '{G' : '{R'}${have}/${q}{x ${MATERIALS[k]?.name ?? k}`;
         })
         .join(', ');
+      const skillLockNote = profEntry.skill < r.minSkill ? ` {R[Requires Skill ${r.minSkill}]{x` : '';
       player.session.sendLine(
-        `  ${diff.color}[${diff.label.padEnd(6)}]{x {W${r.key.padEnd(26)}{x (${WOW_PROFESSIONS[r.profession].name} ${r.minSkill}) — ${r.name}`,
+        `  ${diff.color}[${diff.label.padEnd(6)}]{x {W${r.key.padEnd(26)}{x (${WOW_PROFESSIONS[r.profession].name} ${r.minSkill}) — ${r.name}${skillLockNote}`,
       );
       player.session.sendLine(`             Reagents: ${mats} -> ${r.summary}`);
     }
@@ -201,7 +205,13 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
         return;
       }
 
-      const found = findInventoryItemWithIndex(player, kw);
+      const cleanStr = (s: string) => s.replace(/\{[a-zA-Z]/g, '').toLowerCase();
+      const found =
+        findInventoryItemWithIndex(player, kw) ??
+        (() => {
+          const idx = player.inventory.findIndex((it) => cleanStr(it.shortDesc).includes(kw));
+          return idx === -1 ? undefined : { item: player.inventory[idx], index: idx };
+        })();
       if (!found) {
         player.session.sendLine("You aren't carrying any schematic scroll matching that name.");
         return;
@@ -645,10 +655,7 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       }
       const room = world.rooms.get(player.roomId);
       if (!room) return;
-      const text = `${room.title} ${room.description}`.toLowerCase();
-      const hasWater =
-        room.flags.includes('WATER') ||
-        /\b(water|river|lake|sea|ocean|dock|pier|stream|pond|fen|bog|trench|harbor|bay)\b/.test(text);
+      const hasWater = ResourceNodeManager.isFishableRoom(room);
       if (!hasWater) {
         player.session.sendLine('You need to be near a river, lake, dock, fen, or body of water to fish.');
         return;
@@ -700,6 +707,142 @@ export function registerProfessionCommands(registry: CommandRegistry): void {
       category: 'Crafting',
       usage: 'bandage [recipeKey]',
       description: 'Applies crafted bandages using your First Aid secondary skill.',
+    },
+  );
+  registry.register(
+    'setprof',
+    async (player, args, world) => {
+      if (player.role !== 'ADMIN') {
+        player.session.sendLine('{ROnly Admins can use `setprof`.{x');
+        return;
+      }
+
+      const tokens = args.trim().split(/\s+/).filter(Boolean);
+      if (tokens.length === 0) {
+        player.session.sendLine(
+          'Usage: `setprof all [1-450]` | `setprof <profession> <1-450>` | `setprof <player> <profession|all> [1-450]`',
+        );
+        return;
+      }
+
+      // Resolve target player (defaults to self if first token is 'all' or a profession name)
+      let target = player;
+      let restTokens = tokens;
+      const firstUpper = tokens[0].toUpperCase().replace(/\s+/g, '_');
+      if (firstUpper !== 'ALL' && firstUpper !== 'CLEARRECIPES' && !(firstUpper in WOW_PROFESSIONS)) {
+        const targetQuery = tokens[0].toLowerCase();
+        const onlinePlayers = Array.from(world.players.values());
+        const foundTarget =
+          onlinePlayers.find((p) => p.name.toLowerCase() === targetQuery) ??
+          onlinePlayers.find((p) => p.name.toLowerCase().startsWith(targetQuery));
+        if (!foundTarget) {
+          player.session.sendLine(`Player '${tokens[0]}' is not online.`);
+          return;
+        }
+        target = foundTarget;
+        restTokens = tokens.slice(1);
+      }
+
+      if (restTokens.length === 0) {
+        player.session.sendLine('Specify `all [1-450]` or `<professionName> <1-450>`.');
+        return;
+      }
+      if (restTokens[0].toLowerCase() === 'clearrecipes') {
+        target.knownRecipes.clear();
+        await PlayerPersistence.savePlayer(target);
+        player.session.sendLine(`{Y[Admin] Cleared all learned boss-drop recipes on ${target.name}.{x`);
+        return;
+      }
+
+      const profToken = restTokens[0].toUpperCase().replace(/\s+/g, '_');
+      const rawSkill = restTokens[1] ? Number.parseInt(restTokens[1], 10) : 450;
+      if (Number.isNaN(rawSkill) || rawSkill < 1 || rawSkill > 450) {
+        player.session.sendLine('{RSkill level must be between 1 and 450.{x');
+        return;
+      }
+
+      const capForSkill = WOW_RANK_TIERS.find((t) => t.cap >= rawSkill)?.cap ?? 450;
+      const targetState = getPlayerWowProfessions(target);
+
+      // `setprof [target] all [skill]` -> ONLY allowed if target is an ADMIN
+      if (profToken === 'ALL') {
+        if (target.role !== 'ADMIN') {
+          player.session.sendLine(
+            `{RRule Violation: Only ADMIN characters can hold all professions (${target.name} is ${target.role}). Standard players are limited to ${MAX_PRIMARY_PROFESSIONS} Primary Professions.{x`,
+          );
+          return;
+        }
+
+        for (const def of Object.values(WOW_PROFESSIONS)) {
+          if (def.category === 'SECONDARY') {
+            targetState.secondary[def.id as WowSecondaryProfession] = {
+              skill: rawSkill,
+              maxSkill: capForSkill,
+            };
+          } else {
+            targetState.primary[def.id as WowPrimaryProfession] = {
+              skill: rawSkill,
+              maxSkill: capForSkill,
+            };
+          }
+        }
+        await PlayerPersistence.savePlayer(target);
+        player.session.sendLine(
+          `{G[Admin] Set ALL 13 Primary & Secondary professions on ${target.name} to ${rawSkill}/${capForSkill}!{x`,
+        );
+        if (target.characterId !== player.characterId) {
+          target.session.sendLine(
+            `{G[Admin] ${player.name} unlocked all professions on your Admin character at ${rawSkill}/${capForSkill}!{x`,
+          );
+        }
+        return;
+      }
+
+      const def = WOW_PROFESSIONS[profToken as WowProfessionId];
+      if (!def) {
+        player.session.sendLine(`{RUnknown profession '${restTokens[0]}'.{x`);
+        return;
+      }
+
+      if (def.category === 'SECONDARY') {
+        targetState.secondary[def.id as WowSecondaryProfession] = {
+          skill: rawSkill,
+          maxSkill: capForSkill,
+        };
+      } else {
+        const priKey = def.id as WowPrimaryProfession;
+        const alreadyKnown = Boolean(targetState.primary[priKey]);
+        if (
+          !alreadyKnown &&
+          target.role !== 'ADMIN' &&
+          Object.keys(targetState.primary).length >= MAX_PRIMARY_PROFESSIONS
+        ) {
+          player.session.sendLine(
+            `{RRule Violation: ${target.name} already has ${MAX_PRIMARY_PROFESSIONS} Primary Professions (${Object.keys(targetState.primary).join(', ')}). They must \`unlearn\` one first.{x`,
+          );
+          return;
+        }
+        targetState.primary[priKey] = {
+          skill: rawSkill,
+          maxSkill: capForSkill,
+        };
+      }
+
+      await PlayerPersistence.savePlayer(target);
+      player.session.sendLine(`{G[Admin] Set ${def.name} on ${target.name} to ${rawSkill}/${capForSkill}.{x`);
+      if (target.characterId !== player.characterId) {
+        target.session.sendLine(
+          `{G[Admin] ${player.name} set your ${def.name} skill to ${rawSkill}/${capForSkill}!{x`,
+        );
+      }
+    },
+    [],
+    {
+      category: 'OLC / Admin',
+      builderOnly: true,
+      usage: 'setprof all [1-450] | setprof <player> <profession|all> [1-450]',
+      description:
+        'Admin tool to set profession skills. Allows unlocking all professions on ADMIN characters while enforcing standard 2-primary rules on players.',
     },
   );
 }

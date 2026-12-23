@@ -13,6 +13,9 @@ const MINING_TERRAIN_REGEX =
 const HERB_TERRAIN_REGEX =
   /\b(forest|woods|woodland|grove|glade|meadow|fen|bog|swamp|marsh|garden|vale|jungle|thicket|wilds|moss|bloom|herb|orchard)\b/i;
 
+const FISHING_TERRAIN_REGEX =
+  /\b(water|river|lake|sea|ocean|dock|pier|stream|pond|fen|bog|trench|harbor|bay|shore|lagoon|brook|canal)\b/i;
+
 export class ResourceNodeManager {
   public static getRoomNodeKind(room: Room): ResourceNodeKind | null {
     if (room.id <= 1 || room.flags.includes('FOR_SALE')) return null;
@@ -29,6 +32,11 @@ export class ResourceNodeManager {
     if (isMining) return 'MINING';
     if (isHerb) return 'HERBALISM';
     return null;
+  }
+  public static isFishableRoom(room: Room): boolean {
+    if (room.id <= 1 || room.flags.includes('FOR_SALE')) return false;
+    if (room.flags.includes('WATER')) return true;
+    return FISHING_TERRAIN_REGEX.test(`${room.title} ${room.description}`);
   }
 
   public static findActiveNodeInRoom(

@@ -4,7 +4,12 @@ import { grantMaterial } from '../commands/ProfessionCommands.js';
 import { BoonManager } from '../world/BoonManager.js';
 import type { LiveItem, LiveMob, LivePlayer } from '../world/Entities.js';
 import { grantGemDropToPlayer } from '../world/GemAndEnchantSystem.js';
-import { WOW_PROFESSIONS, WOW_RECIPES } from '../world/ProfessionCatalog.js';
+import {
+  getPlayerWowProfessions,
+  MATERIALS,
+  WOW_PROFESSIONS,
+  WOW_RECIPES,
+} from '../world/ProfessionCatalog.js';
 import type { Room } from '../world/Room.js';
 import type { World } from '../world/World.js';
 import { AscensionManager } from './AscensionSinks.js';
@@ -55,12 +60,69 @@ export class LootGenerator {
       killer.session.sendLine(`{YYou loot ${coins} gold coins from ${corpse.shortDesc}.{x`);
     }
 
-    if (getPlayerPref(killer, 'autoloot') && corpse.contents && corpse.contents.length > 0) {
+    const hasAutoLoot = getPlayerPref(killer, 'autoloot');
+    if (hasAutoLoot && corpse.contents && corpse.contents.length > 0) {
       while (corpse.contents.length > 0) {
         const item = corpse.contents.shift()!;
         if (!addKeyToKeyring(killer, item)) {
           killer.inventory.push(item);
           killer.session.sendLine(`{GYou loot ${item.shortDesc} from ${corpse.shortDesc}.{x`);
+        }
+      }
+    }
+
+    if (getPlayerPref(killer, 'autoskin') && !corpse.properties.skinned) {
+      const state = getPlayerWowProfessions(killer);
+      const skinning = state.primary.SKINNING;
+      if (skinning) {
+        corpse.properties.skinned = true;
+        // Exact integer math in sixths: 1/2 tax keeps 3/6; 1/3 tax keeps 4/6
+        const taxFractionLabel = hasAutoLoot ? '1/2' : '1/3';
+        const keepSixths = hasAutoLoot ? 3 : 4;
+        const keepRatio = keepSixths / 6;
+
+        const rawLeather = 1 + Math.floor(skinning.skill / 150);
+        const prevRemSixths =
+          typeof killer.flags['autoskinLeatherSixths'] === 'number'
+            ? (killer.flags['autoskinLeatherSixths'] as number)
+            : 0;
+        const totalSixths = rawLeather * keepSixths + prevRemSixths;
+        const netLeather = Math.floor(totalSixths / 6);
+        killer.flags['autoskinLeatherSixths'] = totalSixths % 6;
+
+        const gotScale = skinning.skill >= 150 && Math.random() < 0.4 * keepRatio ? 1 : 0;
+
+        if (netLeather > 0) {
+          killer.materials.set('rugged_leather', (killer.materials.get('rugged_leather') ?? 0) + netLeather);
+        }
+        if (gotScale > 0) {
+          killer.materials.set('wyrm_scale', (killer.materials.get('wyrm_scale') ?? 0) + gotScale);
+        }
+
+        const gainedParts: string[] = [];
+        if (netLeather > 0) {
+          gainedParts.push(`${netLeather}x ${MATERIALS.rugged_leather?.name ?? 'Rugged Beast Hide'}`);
+        }
+        if (gotScale > 0) {
+          gainedParts.push(`${gotScale}x ${MATERIALS.wyrm_scale?.name ?? 'Hardened Wyrm Scale'}`);
+        }
+
+        if (gainedParts.length > 0) {
+          killer.session.sendLine(
+            `{y[Auto-Skin] Skinned ${corpse.shortDesc} (${taxFractionLabel} guild tax): +${gainedParts.join(', ')}.{x`,
+          );
+        } else {
+          killer.session.sendLine(
+            `{y[Auto-Skin] Skinned ${corpse.shortDesc} (${taxFractionLabel} guild tax claimed the scraps; progress banked).{x`,
+          );
+        }
+
+        const skillUpChance = skinning.skill < 250 ? 0.8 : 0.45;
+        if (skinning.skill < skinning.maxSkill && Math.random() < skillUpChance) {
+          skinning.skill += 1;
+          killer.session.sendLine(
+            `{C[Skill Up] Your skill in Skinning has increased to ${skinning.skill}/${skinning.maxSkill}!{x`,
+          );
         }
       }
     }

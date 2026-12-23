@@ -587,6 +587,12 @@ export class CombatManager {
         AdminLogManager.log(
           world,
           'PROGRESSION',
+          `Player LEVEL-UP: ${member.name} reached Level ${member.level} (${member.characterClass})!`,
+        );
+
+        AdminLogManager.log(
+          world,
+          'PROGRESSION',
           `${member.name} (${member.characterClass}) reached Level ${member.level}!`,
         );
       }
@@ -604,6 +610,11 @@ export class CombatManager {
     if (killerMob.targetId === String(player.characterId)) {
       killerMob.targetId = undefined;
     }
+    AdminLogManager.log(
+      world,
+      'COMBAT',
+      `Player DEATH: ${player.name} (Lvl ${player.level} ${player.characterClass}) was slain by ${killerMob ? killerMob.shortDesc : 'environmental hazards'} in ${room.title} (#${room.id}).`,
+    );
 
     room.broadcast(`{R${player.name} has been slain by ${killerMob.shortDesc}!{x`, player.characterId);
     player.session.sendLine(`\r\n{R*** YOU HAVE BEEN SLAIN BY ${killerMob.shortDesc.toUpperCase()}! ***{x`);

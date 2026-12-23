@@ -106,4 +106,71 @@ describe('World of Warcraft Style Profession System (2 Primary + Secondary, 1-45
     await registry.execute(player, 'craft bs_plan_worldrender', world);
     expect(player.inventory.some((i) => i.shortDesc.includes('Sulfuras'))).toBe(true);
   });
+  it('applies 1/2 tax when autoskin + autoloot are both enabled and 1/3 tax without autoloot', async () => {
+    const { world, room } = createTestWorld();
+    const { LootGenerator } = await import('../src/combat/LootGenerator.js');
+    const registry = new CommandRegistry();
+
+    const player = createTestPlayer({ roomId: 1 });
+    const state = getPlayerWowProfessions(player);
+    state.primary.SKINNING = { skill: 150, maxSkill: 225 }; // base yield = 2 leather per corpse
+
+    const dummyMob = {
+      instanceId: 'm1',
+      templateId: 1,
+      keywords: 'wolf',
+      shortDesc: 'a dire wolf',
+      longDesc: 'A wolf.',
+      level: 10,
+      hp: 0,
+      maxHp: 50,
+      damageDice: '1d6+1',
+      expReward: 20,
+      goldReward: 0,
+      aiFlags: [],
+      roomId: 1,
+    };
+
+    // Case 1: autoskin + autoloot -> 1/2 tax on 2 leather = 1 leather kept
+    await registry.execute(player, 'autoskin', world);
+    await registry.execute(player, 'autoloot', world);
+    LootGenerator.createAndProcessCorpse(player, dummyMob, room, []);
+    expect(player.materials.get('rugged_leather')).toBe(1);
+
+    // Case 2: autoskin WITHOUT autoloot -> 1/3 tax on 3 corpses (3 * 2 = 6 raw -> 4 net kept)
+    player.materials.clear();
+    player.flags['autoskinLeatherRem'] = 0;
+    player.flags['autoskinLeatherSixths'] = 0;
+    await registry.execute(player, 'autoloot', world); // toggles autoloot OFF
+    LootGenerator.createAndProcessCorpse(player, dummyMob, room, []);
+    LootGenerator.createAndProcessCorpse(player, dummyMob, room, []);
+    LootGenerator.createAndProcessCorpse(player, dummyMob, room, []);
+    expect(player.materials.get('rugged_leather')).toBe(4);
+  });
+  it('allows admins to set all professions on ADMIN characters while enforcing the 2-primary cap on regular players', async () => {
+    const { world, room } = createTestWorld();
+    const registry = new CommandRegistry();
+
+    const admin = createTestPlayer({ characterId: 1, name: 'AdminOne', role: 'ADMIN', roomId: 1 });
+    const mortal = createTestPlayer({ characterId: 2, name: 'MortalTwo', role: 'PLAYER', roomId: 1 });
+    room.players.set(admin.characterId, admin);
+    room.players.set(mortal.characterId, mortal);
+    world.players.set(admin.characterId, admin);
+    world.players.set(mortal.characterId, mortal);
+
+    // Admin can grant all 13 professions to themselves
+    await registry.execute(admin, 'setprof all 450', world);
+    const adminProfs = getPlayerWowProfessions(admin);
+    expect(Object.keys(adminProfs.primary).length).toBe(10);
+    expect(Object.keys(adminProfs.secondary).length).toBe(3);
+
+    // Admin cannot grant `all` or >2 primary professions to a mortal PLAYER
+    await registry.execute(admin, 'setprof MortalTwo all 450', world);
+    expect(Object.keys(getPlayerWowProfessions(mortal).primary).length).toBe(0);
+
+    await registry.execute(admin, 'setprof MortalTwo mining 300', world);
+    await registry.execute(admin, 'setprof MortalTwo blacksmithing 300', world);
+    await registry.execute(admin, 'setprof MortalTwo alchemy 300', world);
+    expect(Object.keys(getPlayerWowProfessions(mortal).primary)).toEqual(['MINING', 'BLACKSMITHING']);
+  });
 });

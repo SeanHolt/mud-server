@@ -20,7 +20,9 @@ import { ItemStats } from '../world/ItemStats.js';
 import { MercenaryManager } from '../world/MercenaryManager.js';
 import { getEffectiveMoveCost } from '../world/MountCatalog.js';
 import { movePlayerToRoom, sendLinesPaged } from '../world/PlayerUtils.js';
+import { getPlayerWowProfessions } from '../world/ProfessionCatalog.js';
 import { getPlayerRace } from '../world/Races.js';
+import { ResourceNodeManager } from '../world/ResourceNodeManager.js';
 import { RiftManager } from '../world/RiftGenerator.js';
 import type { Room } from '../world/Room.js';
 import { SocialManager } from '../world/SocialManager.js';
@@ -590,6 +592,17 @@ export class CommandRegistry {
             player.session.sendLine(`  {WDescription:{x ${desc}`);
             return;
           }
+          const standaloneCatalogKey =
+            query in COMMAND_HELP ? query : Object.keys(COMMAND_HELP).find((k) => k.startsWith(query));
+
+          if (standaloneCatalogKey) {
+            const entry = COMMAND_HELP[standaloneCatalogKey];
+            player.session.sendLine(`\r\n{Y=== Help: ${standaloneCatalogKey.toUpperCase()} ==={x`);
+            player.session.sendLine('  {WCategory   :{x {CReference & Formatting{x');
+            player.session.sendLine(`  {WUsage      :{x ${entry.usage}`);
+            player.session.sendLine(`  {WDescription:{x ${entry.description}`);
+            return;
+          }
 
           const ability =
             ABILITIES[query] ?? Object.values(ABILITIES).find((a) => a.name.toLowerCase().startsWith(query));
@@ -914,6 +927,41 @@ export class CommandRegistry {
     for (const entry of groupItemsForDisplay(room.items)) {
       player.session.sendLine(`  {g${entry.floorText}{x`);
     }
+    const wowProfs = getPlayerWowProfessions(player);
+    const harvestHints: string[] = [];
+
+    if (ResourceNodeManager.findActiveNodeInRoom(room, 'MINING')) {
+      harvestHints.push(
+        wowProfs.primary.MINING
+          ? '{Y[Mining Node] Rich ore vein detected — type `mine` to harvest.{x'
+          : '{Y[Mining Node] Rich ore vein detected (requires Mining).{x',
+      );
+    }
+    if (ResourceNodeManager.findActiveNodeInRoom(room, 'HERBALISM')) {
+      harvestHints.push(
+        wowProfs.primary.HERBALISM
+          ? '{G[Herbalism Node] Wild herbs blooming here — type `herb` to gather.{x'
+          : '{G[Herbalism Node] Wild herbs blooming here (requires Herbalism).{x',
+      );
+    }
+    if (ResourceNodeManager.isFishableRoom(room)) {
+      harvestHints.push(
+        wowProfs.secondary.FISHING
+          ? '{C[Fishing Water] Calm waters ripple here — type `fish` to cast a line.{x'
+          : '{C[Fishing Water] Calm waters ripple here (requires Fishing).{x',
+      );
+    }
+    if (
+      wowProfs.primary.SKINNING &&
+      room.items.some((it) => it.keywords.toLowerCase().includes('corpse') && !it.properties.skinned)
+    ) {
+      harvestHints.push('{y[Skinning] Fresh corpse available — type `skin` to harvest hides/scales.{x');
+    }
+
+    for (const hint of harvestHints) {
+      player.session.sendLine(`  ${hint}`);
+    }
+
     for (const mob of room.mobs.values()) {
       player.session.sendLine(`  {R${mob.longDesc}{x`);
     }

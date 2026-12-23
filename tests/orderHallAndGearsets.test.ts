@@ -92,4 +92,44 @@ describe('Class Order Halls, Mission Table & Saved Gearsets', () => {
     expect(player.inventory.includes(sword)).toBe(false);
     expect(room.items.includes(sword)).toBe(true);
   });
+  it('protects only the exact saved item instance and allows dropping duplicate un-saved copies', async () => {
+    const { world, room } = createTestWorld();
+    const registry = new CommandRegistry();
+
+    const savedSword = {
+      templateId: 55,
+      keywords: 'protector blade',
+      shortDesc: 'the Protector Blade',
+      longDesc: 'A cherished sword.',
+      itemType: 'WEAPON' as const,
+      wearSlot: 'WIELD',
+      properties: { damageDice: '3d8+6' },
+    };
+    const duplicateSword = {
+      templateId: 55,
+      keywords: 'protector blade',
+      shortDesc: 'the Protector Blade',
+      longDesc: 'A cherished sword.',
+      itemType: 'WEAPON' as const,
+      wearSlot: 'WIELD',
+      properties: { damageDice: '3d8+6' },
+    };
+
+    const player = createTestPlayer({
+      roomId: 1,
+      equipment: { WIELD: savedSword },
+      inventory: [duplicateSword],
+    });
+    room.players.set(player.characterId, player);
+    world.players.set(player.characterId, player);
+
+    await registry.execute(player, 'gearset save tank', world);
+    delete player.equipment.WIELD;
+    player.inventory.push(savedSword);
+
+    // `drop all` drops ONLY the duplicate copy while keeping `savedSword` protected!
+    await registry.execute(player, 'drop all', world);
+    expect(player.inventory).toEqual([savedSword]);
+    expect(room.items).toEqual([duplicateSword]);
+  });
 });
